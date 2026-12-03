@@ -8,6 +8,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 import 'adblock.dart';
 import 'state.dart';
+import 'system.dart';
 import 'ui/browser.dart';
 import 'ui/common.dart';
 import 'link/manager.dart';
@@ -24,6 +25,8 @@ Future<void> main() async {
   if (const bool.fromEnvironment('LUNA_PERF')) _perf();
   final s = LunaState();
   await s.load();
+  // stan stron z poprzedniego uruchomienia (wstecz, przewinięcie) – przed pierwszym widokiem strony
+  await PageStates.instance.load({for (final t in s.tabs) if (!t.private) t.id});
   var ua = '';
   if (Platform.isAndroid) {
     // Google nie pozwala logować się w „osadzonych” przeglądarkach (znacznik „wv”) – Luna przedstawia się jak Chrome
@@ -55,7 +58,8 @@ class LunaApp extends StatefulWidget {
 }
 
 class _LunaAppState extends State<LunaApp> with WidgetsBindingObserver {
-  late bool _guide = !widget.s.guideDone;
+  // LUNA_SKIP_GUIDE: pomiar płynności w CI (.github/workflows/smoothness.yml) zaczyna od razu od przeglądarki
+  late bool _guide = !widget.s.guideDone && !const bool.fromEnvironment('LUNA_SKIP_GUIDE');
 
   @override
   void initState() {

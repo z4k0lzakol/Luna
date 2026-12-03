@@ -1,0 +1,25 @@
+Luna is a private browser with a dark, minimalist look – the same one as on the desktop. The interface is in Polish.
+
+<b>Privacy</b>
+• The Shield blocks ads and trackers on websites, including YouTube.
+• No accounts, no telemetry and no Luna servers – history, bookmarks and settings stay on your phone.
+• Private tabs keep no history, are hidden in recent apps and can be locked with your fingerprint.
+
+<b>Everyday use</b>
+• Tabs with previews, spaces (e.g. Work, School) and “Later”.
+• Two pages at once – stacked, or side by side in landscape.
+• Long-press link menu: new tab, background tab, copy, share, save image.
+• Find in page, desktop site, reader mode, dark pages, translation.
+• Downloads with progress and a Downloads list.
+• Picture-in-picture videos and YouTube playback in the background.
+• Pages come back after reopening Luna – with back history and scroll position.
+• Clear error pages: no internet, site not found, site not responding.
+
+<b>Connected devices</b>
+• Send a page or files to a computer running Luna on the same Wi-Fi – no cloud.
+• Remote: control a video playing on the computer.
+
+<b>Assistant and messengers</b>
+• AI assistants and messengers in Luna's panel – they run on their own websites with your account; Luna passes them only what you ask for.
+
+Luna is free software under the GNU GPL v3. Source code: https://github.com/z4k0lzakol/Luna

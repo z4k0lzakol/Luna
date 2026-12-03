@@ -1,6 +1,17 @@
 package io.github.z4k0lzakol.luna
 
 import android.app.Activity
+import android.app.DownloadManager
+import android.app.KeyguardManager
+import android.app.PictureInPictureParams
+import android.app.role.RoleManager
+import android.content.res.Configuration
+import android.hardware.biometrics.BiometricPrompt
+import android.os.CancellationSignal
+import android.util.Rational
+import android.view.WindowManager
+import android.webkit.CookieManager
+import android.webkit.URLUtil
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -21,7 +32,9 @@ import io.flutter.plugin.common.MethodChannel
 /** Luna otwiera linki z innych aplikacji (Luna jako przeglądarka): adres trafia do Fluttera kanałem „luna/links”.
  *  Kanał „luna/update”: pobrany Luna-Android.apk trafia do systemowego okna instalacji (lib/update.dart).
  *  Kanał „luna/link”: połączone urządzenia (lib/link/) – wybór plików, zapis do Pobrane/Luna, „Udostępnij → Luna”,
- *  zgoda Wi-Fi na odbieranie ogłoszeń w sieci (multicast). */
+ *  zgoda Wi-Fi na odbieranie ogłoszeń w sieci (multicast).
+ *  Kanał „luna/system”: pobieranie plików (systemowy DownloadManager), udostępnianie, domyślna przeglądarka,
+ *  obraz w obrazie dla filmów, ochrona prywatnych kart (bez podglądu w ostatnich aplikacjach, odblokowanie odciskiem). */
 class MainActivity : FlutterActivity() {
     private var channel: MethodChannel? = null
     private var linkChannel: MethodChannel? = null
@@ -30,6 +43,9 @@ class MainActivity : FlutterActivity() {
     private var sharedAsked = false
     private var pickResult: MethodChannel.Result? = null
     private var multicast: WifiManager.MulticastLock? = null
+    private var systemChannel: MethodChannel? = null
+    private var autoPip = false
+    private var unlockResult: MethodChannel.Result? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -62,6 +78,7 @@ class MainActivity : FlutterActivity() {
                 result.error("install", e.message, null)
             }
         }
+        configureSystem(flutterEngine)
         linkChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "luna/link").also {
             it.setMethodCallHandler { call, result ->
                 try {
@@ -79,6 +96,188 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }
+    }
+
+    private fun configureSystem(flutterEngine: FlutterEngine) {
+        systemChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "luna/system").also {
+            it.setMethodCallHandler { call, result ->
+                try {
+                    when (call.method) {
+                        "download" -> result.success(download(call.argument<String>("url")!!, call.argument<String>("ua") ?: "",
+                            call.argument<String>("disposition"), call.argument<String>("mime"), call.argument<String>("name")))
+                        "downloads" -> result.success(downloads(call.argument<List<Number>>("ids")!!.map { n -> n.toLong() }))
+                        "openDownload" -> result.success(openDownload(call.argument<Number>("id")!!.toLong()))
+                        "removeDownload" -> {
+                            (getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).remove(call.argument<Number>("id")!!.toLong())
+                            result.success(true)
+                        }
+                        "share" -> { share(call.argument<String>("text")!!, call.argument<String>("title")); result.success(true) }
+                        "isDefaultBrowser" -> result.success(isDefaultBrowser())
+                        "askDefaultBrowser" -> { askDefaultBrowser(); result.success(true) }
+                        "online" -> result.success(online())
+                        "secure" -> {
+                            if (call.argument<Boolean>("on") == true) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                            else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                            result.success(true)
+                        }
+                        "autoPip" -> { setAutoPip(call.argument<Boolean>("on") == true); result.success(true) }
+                        "canUnlock" -> result.success(canUnlock())
+                        "unlock" -> unlock(call.argument<String>("title") ?: "Luna", result)
+                        else -> result.notImplemented()
+                    }
+                } catch (e: Exception) {
+                    result.error("system", e.message, null)
+                }
+            }
+        }
+    }
+
+    // --- pobieranie: systemowy menedżer pobierania (postęp w powiadomieniu, pliki w Pobrane/Luna) ---
+    private fun download(url: String, ua: String, disposition: String?, mime: String?, name: String?): Map<String, Any> {
+        var file = (name?.takeIf { it.isNotBlank() } ?: URLUtil.guessFileName(url, disposition, mime))
+            .replace(Regex("[\\\\/:*?\"<>|]"), "_").trim().ifEmpty { "plik" }
+        if (file.length > 120) file = file.takeLast(120)
+        val type = mime?.takeIf { it.isNotBlank() && it != "application/octet-stream" }
+            ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.substringAfterLast('.', "").lowercase())
+            ?: "application/octet-stream"
+        val req = DownloadManager.Request(Uri.parse(url)).apply {
+            setTitle(file)
+            setMimeType(type)
+            CookieManager.getInstance().getCookie(url)?.let { c -> addRequestHeader("Cookie", c) }
+            if (ua.isNotEmpty()) addRequestHeader("User-Agent", ua)
+            setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "Luna/$file")
+            else setDestinationInExternalFilesDir(this@MainActivity, Environment.DIRECTORY_DOWNLOADS, file)
+        }
+        val id = (getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(req)
+        return mapOf("id" to id, "name" to file)
+    }
+
+    private fun downloads(ids: List<Long>): List<Map<String, Any?>> {
+        if (ids.isEmpty()) return emptyList()
+        val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        val out = mutableListOf<Map<String, Any?>>()
+        dm.query(DownloadManager.Query().setFilterById(*ids.toLongArray()))?.use { c ->
+            while (c.moveToNext()) {
+                val status = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                out.add(mapOf(
+                    "id" to c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_ID)),
+                    "name" to c.getString(c.getColumnIndexOrThrow(DownloadManager.COLUMN_TITLE)),
+                    "done" to c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)),
+                    "total" to c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)),
+                    "status" to when (status) {
+                        DownloadManager.STATUS_SUCCESSFUL -> "ok"
+                        DownloadManager.STATUS_FAILED -> "failed"
+                        DownloadManager.STATUS_PAUSED -> "paused"
+                        else -> "running"
+                    },
+                ))
+            }
+        }
+        return out
+    }
+
+    private fun openDownload(id: Long): Boolean {
+        val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        val uri = dm.getUriForDownloadedFile(id) ?: return false
+        startActivity(Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, dm.getMimeTypeForDownloadedFile(id) ?: "*/*")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        })
+        return true
+    }
+
+    private fun share(text: String, title: String?) {
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, text)
+            if (!title.isNullOrBlank()) putExtra(Intent.EXTRA_SUBJECT, title)
+        }
+        startActivity(Intent.createChooser(send, null))
+    }
+
+    // --- domyślna przeglądarka ---
+    private fun isDefaultBrowser(): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val rm = getSystemService(RoleManager::class.java)
+            if (rm != null && rm.isRoleAvailable(RoleManager.ROLE_BROWSER)) return rm.isRoleHeld(RoleManager.ROLE_BROWSER)
+        }
+        val info = packageManager.resolveActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")), 0)
+        return info?.activityInfo?.packageName == packageName
+    }
+
+    @Suppress("DEPRECATION")
+    private fun askDefaultBrowser() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val rm = getSystemService(RoleManager::class.java)
+            if (rm != null && rm.isRoleAvailable(RoleManager.ROLE_BROWSER) && !rm.isRoleHeld(RoleManager.ROLE_BROWSER)) {
+                startActivityForResult(rm.createRequestRoleIntent(RoleManager.ROLE_BROWSER), ROLE)
+                return
+            }
+        }
+        startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
+    }
+
+    private fun online(): Boolean {
+        val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
+        return caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
+
+    // --- obraz w obrazie: gdy na stronie gra film, wyjście z Luny zmniejsza go do okienka ---
+    private fun pipParams(): PictureInPictureParams? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return null
+        val b = PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) b.setAutoEnterEnabled(autoPip).setSeamlessResizeEnabled(false)
+        return b.build()
+    }
+
+    private fun setAutoPip(on: Boolean) {
+        if (autoPip == on) return
+        autoPip = on
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) pipParams()?.let { setPictureInPictureParams(it) }
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        // Android 12+: okienko włącza się samo (setAutoEnterEnabled); starsze – tutaj, przy wyjściu z Luny
+        if (autoPip && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            try { pipParams()?.let { enterPictureInPictureMode(it) } } catch (_: Exception) {}
+        }
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        systemChannel?.invokeMethod("pip", isInPictureInPictureMode)
+    }
+
+    // --- odblokowanie prywatnych kart: odcisk palca, twarz albo blokada ekranu telefonu ---
+    private fun canUnlock(): Boolean = (getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isDeviceSecure
+
+    @Suppress("DEPRECATION")
+    private fun unlock(title: String, result: MethodChannel.Result) {
+        if (!canUnlock()) return result.success(true)
+        unlockResult?.success(false)
+        unlockResult = result
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            BiometricPrompt.Builder(this).setTitle(title)
+                .setAllowedAuthenticators(android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                    android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+                .build().authenticate(CancellationSignal(), mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(r: BiometricPrompt.AuthenticationResult?) = unlocked(true)
+                    override fun onAuthenticationError(code: Int, msg: CharSequence?) = unlocked(false)
+                })
+        } else {
+            val km = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+            val i = km.createConfirmDeviceCredentialIntent(title, null) ?: return unlocked(true)
+            startActivityForResult(i, UNLOCK)
+        }
+    }
+
+    private fun unlocked(ok: Boolean) {
+        val r = unlockResult ?: return
+        unlockResult = null
+        r.success(ok)
     }
 
     /** "settings" – Android wymaga zgody na instalowanie aplikacji z Luny (otwiera jej ustawienie), "ok" – okno instalacji. */
@@ -129,6 +328,8 @@ class MainActivity : FlutterActivity() {
     @Deprecated("FlutterActivity nie ma jeszcze Activity Result API")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == UNLOCK) return unlocked(resultCode == Activity.RESULT_OK)
+        if (requestCode == ROLE) { systemChannel?.invokeMethod("defaultBrowser", isDefaultBrowser()); return }
         if (requestCode != PICK) return
         val r = pickResult ?: return
         pickResult = null
@@ -242,5 +443,7 @@ class MainActivity : FlutterActivity() {
 
     companion object {
         private const val PICK = 4711
+        private const val UNLOCK = 4712
+        private const val ROLE = 4713
     }
 }

@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -16,12 +17,14 @@ import '../link/manager.dart';
 import '../scripts.dart';
 import '../state.dart';
 import '../suggest.dart';
+import '../system.dart';
 import '../thumbs.dart';
 import 'common.dart';
 import 'devices.dart';
 import 'home.dart';
 import 'lists.dart';
 import 'menu.dart';
+import 'page_tools.dart';
 import 'panel.dart';
 import 'tabs.dart';
 import 'updates.dart';
@@ -64,14 +67,29 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
   List<String> _net = [];
   Timer? _netT;
 
+  final _find = <String, FindInteractionController>{};
+  final _errors = <String, PageError>{};   // strona błędu Luny zamiast komunikatu systemowej przeglądarki
+  final _desktop = <String>{};   // karty w wersji na komputer
+  final _media = <String, bool>{};   // na stronie gra film z dźwiękiem (obraz w obrazie po wyjściu z Luny)
+  bool _finding = false;
+  final _findText = TextEditingController();
+  final _findResult = ValueNotifier<(int, int)>((0, 0));
+  Orientation _o = Orientation.portrait;   // układ ekranu (w okienku obrazu w obrazie – ten sprzed okienka)
+  bool _pip = false;
+  final _pageSize = <String, Size>{};   // rozmiar strony przed okienkiem obrazu w obrazie
+  Rect? _pipRect;   // gdzie na stronie jest film (w okienku widać tylko ten fragment)
+
   String? _sTop, _sBot; // dwie strony: górna i dolna
   double _ratio = 0.5;
   double _dir = 0; // kierunek wjazdu strony po przełączeniu karty (-1 / 0 / 1)
 
-  late final UnmodifiableListView<UserScript> _scripts = UnmodifiableListView([
-    UserScript(source: youtubeScript, injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START, forMainFrameOnly: true),
-    UserScript(source: consentScript, injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END, forMainFrameOnly: true),
-  ]);
+  UnmodifiableListView<UserScript> _scripts(TabData t) => UnmodifiableListView([
+        if (_desktop.contains(t.id)) _desktopViewport,
+        UserScript(source: youtubeScript, injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START, forMainFrameOnly: true),
+        UserScript(source: consentScript, injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END, forMainFrameOnly: true),
+        if (Platform.isAndroid) UserScript(source: mediaScript, injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END, forMainFrameOnly: true),
+        if (s.bgPlay) UserScript(source: backgroundPlayScript, injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START, forMainFrameOnly: true),
+      ]);
 
   @override
   void initState() {
@@ -80,6 +98,11 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
     WidgetsBinding.instance.addObserver(this);
     ThumbStore.instance.load({for (final t in s.tabs) t.id});
     _sleepT = Timer.periodic(const Duration(minutes: 1), (_) => _sleepIdle());
+    LunaSystem.init();
+    LunaSystem.pip.addListener(_onPip);
+    LunaSystem.privateLocked.addListener(_rebuild);
+    Favicons.instance.enabled = s.favicons;
+    Future.delayed(const Duration(seconds: 3), _askDefaultBrowser);
     LinkManager.instance?.onSharedFiles = (paths) async {   // „Udostępnij → Luna”: wybór urządzenia
       final m = LinkManager.instance!;
       if (!mounted) return;
@@ -91,7 +114,10 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
   @override
   void dispose() {
     blockerVersion.removeListener(_applyBlocker);
+    LunaSystem.pip.removeListener(_onPip);
+    LunaSystem.privateLocked.removeListener(_rebuild);
     WidgetsBinding.instance.removeObserver(this);
+    _findText.dispose();
     _sleepT?.cancel();
     _netT?.cancel();
     _addr.dispose();
@@ -120,7 +146,16 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
 
   /// Usypia kartę: strona znika z pamięci (podgląd zostaje), przy powrocie wczyta się od nowa.
   void _sleep(String id) {
+    final c = _ctls[id];
+    final t = s.byId(id);
+    if (c != null && t != null && !t.private) {
+      // historia wstecz i przewinięcie zostają – po obudzeniu karta wraca w to samo miejsce
+      c.saveState().then((b) {
+        if (b != null && b.isNotEmpty && s.byId(id) != null) PageStates.instance.keep(id, b);
+      }).catchError((_) {});
+    }
     _alive.remove(id);
+    _find.remove(id);
     _ctls.remove(id);
     _ptr.remove(id);
     _progress.remove(id);
@@ -148,7 +183,12 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
   final Map<String, (DateTime, int, int)> _perfLoad = {};   // pomiar (LUNA_PERF): początek, żądania, zablokowane
 
   InAppWebViewSettings _settings(TabData t) => InAppWebViewSettings(
-        userAgent: Platform.isAndroid && widget.userAgent.isNotEmpty ? widget.userAgent : null,
+        userAgent: _desktop.contains(t.id) && Platform.isAndroid
+            ? desktopUserAgent(widget.userAgent)
+            : (Platform.isAndroid && widget.userAgent.isNotEmpty ? widget.userAgent : null),
+        preferredContentMode: _desktop.contains(t.id) ? UserPreferredContentMode.DESKTOP : UserPreferredContentMode.RECOMMENDED,
+        useOnRenderProcessGone: true,   // awaria strony nie zamyka Luny – zamiast niej strona błędu
+        disableLongPressContextMenuOnLinks: true,   // iOS: menu linku Luny zamiast systemowego
         applicationNameForUserAgent: Platform.isIOS ? 'Version/18.0 Safari/604.1' : null,
         incognito: t.private,
         useShouldOverrideUrlLoading: true,
@@ -177,13 +217,38 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
     return p;
   }
 
+  FindInteractionController _findCtl(String id) => _find.putIfAbsent(
+      id,
+      () => FindInteractionController(onFindResultReceived: (c, active, n, done) {
+            if (id == s.currentId) _findResult.value = (active + 1, n);
+          }));
+
   Widget _webview(TabData t) => InAppWebView(
-        initialUrlRequest: URLRequest(url: WebUri(t.url)),
+        // zapamiętany stan (Luna zamknięta albo karta uśpiona) – przywracany w onWebViewCreated zamiast wczytania adresu
+        initialUrlRequest: !t.private && PageStates.instance.has(t.id) ? null : URLRequest(url: WebUri(t.url)),
         initialSettings: _settings(t),
-        initialUserScripts: _scripts,
+        initialUserScripts: _scripts(t),
         pullToRefreshController: _refresher(t),
-        onWebViewCreated: (c) => _ctls[t.id] = c,
+        findInteractionController: _findCtl(t.id),
+        onWebViewCreated: (c) async {
+          _ctls[t.id] = c;
+          c.addJavaScriptHandler(
+              handlerName: 'lunaMedia',
+              callback: (a) {
+                _media[t.id] = a.isNotEmpty && a.first == true;
+                _syncPip();
+              });
+          final saved = t.private ? null : PageStates.instance.take(t.id);
+          if (saved == null) return;
+          var ok = false;
+          try {
+            ok = await c.restoreState(saved);
+          } catch (_) {}
+          if (!ok) await c.loadUrl(urlRequest: URLRequest(url: WebUri(t.url)));
+        },
         onLoadStart: (c, u) {
+          if (_errors.remove(t.id) != null && mounted) setState(() {});
+          _media.remove(t.id);
           s.blockedByTab[t.id] = 0;
           if (kPerf) _perfLoad[t.id] = (DateTime.now(), 0, 0);
           if (t.id == s.currentId && !_barVisible) setState(() => _barVisible = true);
@@ -201,14 +266,49 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
           if (pl != null) {
             debugPrint('LUNAPERF zaladowana ${u?.host} ${DateTime.now().difference(pl.$1).inMilliseconds} ms, zadan ${pl.$2}, zablokowanych ${pl.$3}');
           }
-          if (u == null) return;
+          if (u == null || _errors.containsKey(t.id)) return;
           final title = await c.getTitle() ?? '';
           s.pageLoaded(t, u.toString(), title);
+          if (!t.private && s.favicons) Favicons.instance.fetch(c, u.host, widget.userAgent);
           if (t.dark) await c.evaluateJavascript(source: darkScript(true));
           Future.delayed(const Duration(milliseconds: 900), () => _thumb(t.id));
         },
-        onReceivedError: (c, req, err) => _ptr[t.id]?.endRefreshing(),
+        onReceivedError: (c, req, err) async {
+          _ptr[t.id]?.endRefreshing();
+          if (req.isForMainFrame != true) return;
+          final type = err.type.toString();
+          const ignore = {'CANCELLED', 'UNKNOWN', 'UNSUPPORTED_SCHEME', 'FRAME_LOAD_INTERRUPTED_BY_POLICY_CHANGE'};
+          if (ignore.contains(type)) return;
+          final online = await LunaSystem.online();
+          final PageProblem kind;
+          if (!online || type.contains('NOT_CONNECTED') || type.contains('CONNECTION_LOST') || type.contains('ROAMING') || type == 'DATA_NOT_ALLOWED') {
+            kind = PageProblem.offline;
+          } else if (type.contains('HOST_LOOKUP') || type.contains('CANNOT_FIND_HOST') || type.contains('DNS')) {
+            kind = PageProblem.notFound;
+          } else if (type.contains('SSL') || type.contains('CERTIFICATE') || type.contains('SECURE_CONNECTION')) {
+            kind = PageProblem.secure;
+          } else {
+            kind = PageProblem.unreachable;
+          }
+          if (!mounted) return;
+          setState(() => _errors[t.id] = PageError(kind, req.url.host, req.url.toString()));
+          if (req.url.host.isNotEmpty) {
+            t.title = req.url.host;
+            s.changed();
+          }
+        },
+        onRenderProcessGone: (c, d) {
+          // proces strony zakończył się (brak pamięci albo awaria): Luna usuwa widok strony i pokazuje stronę błędu
+          if (!mounted) return;
+          setState(() {
+            _ctls.remove(t.id);
+            _find.remove(t.id);
+            _errors[t.id] = PageError(PageProblem.crashed, t.host, t.url);
+          });
+        },
+        onLongPressHitTestResult: (c, hit) => _onLongPress(t, c, hit),
         onTitleChanged: (c, title) {
+          if (_errors.containsKey(t.id)) return;   // tytuł systemowej strony błędu („Webpage not available”)
           if (title != null && title.isNotEmpty && title != t.title) {
             t.title = title;
             s.changed();
@@ -269,11 +369,8 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
           }
           return false;
         },
-        onDownloadStartRequest: (c, r) async {
-          try {
-            await launchUrl(r.url, mode: LaunchMode.externalApplication);
-          } catch (_) {}
-        },
+        onDownloadStartRequest: (c, r) => _download(t, r.url.toString(),
+            disposition: r.contentDisposition, mime: r.mimeType, name: r.suggestedFilename, ua: r.userAgent),
         onPermissionRequest: (c, r) async => PermissionResponse(resources: r.resources, action: PermissionResponseAction.DENY),
       );
 
@@ -295,10 +392,13 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
     }
     final active = t.id == s.currentId;
     final progress = _progress.putIfAbsent(t.id, () => ValueNotifier(1));
-    final landscape = MediaQuery.of(context).orientation == Orientation.landscape;
+    final landscape = _o == Orientation.landscape;
+    final error = _errors[t.id];
     Widget nav(IconData i, String tip, VoidCallback f) => IconButton(
         tooltip: tip, onPressed: f, visualDensity: VisualDensity.compact, icon: Icon(i, size: 18, color: active ? const Color(0xFFBDBDBD) : C.muted));
-    final header = (s.focus || landscape) && !_split
+    final header = _pip
+        ? const SizedBox.shrink()
+        : (s.focus || landscape) && !_split
         ? const SizedBox(height: 4)
         : SizedBox(
             height: 38,
@@ -352,17 +452,22 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
         header,
         Expanded(
           child: Padding(
-            padding: EdgeInsets.fromLTRB(s.focus && !_split ? 0 : 8, landscape && !_split ? 4 : 0, s.focus && !_split ? 0 : 8, landscape ? 8 : 0),
+            padding: _pip
+                ? EdgeInsets.zero
+                : EdgeInsets.fromLTRB(s.focus && !_split ? 0 : 8, landscape && !_split ? 4 : 0, s.focus && !_split ? 0 : 8, landscape ? 8 : 0),
             child: DecoratedBox(
               position: DecorationPosition.foreground,
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(s.focus && !_split ? 0 : 20),
+                borderRadius: BorderRadius.circular(s.focus && !_split || _pip ? 0 : 20),
                 border: Border.all(color: _split && active ? const Color(0xFF8A8A8A) : Colors.transparent),
               ),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(s.focus && !_split ? 0 : 20),
+                borderRadius: BorderRadius.circular(s.focus && !_split || _pip ? 0 : 20),
                 child: Stack(children: [
-                  Positioned.fill(child: _webview(t)),
+                  // po awarii strony jej widok znika (nowy powstaje po „Spróbuj ponownie”)
+                  if (error?.kind != PageProblem.crashed) Positioned.fill(child: _pipFit(t, _webview(t))),
+                  if (error != null)
+                    Positioned.fill(child: ErrorPane(e: error, onRetry: () => _retry(t), onBack: () => _errorBack(t))),
                   Positioned(
                     left: 0,
                     right: 0,
@@ -394,7 +499,7 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
       // osobny klucz dla każdej orientacji: po obrocie telefonu strona dostaje nowy widok (Android nie przenosi widoku
       // strony w trybie tekstury do zupełnie innego układu – zostawał czarny ekran); strona wczytuje się wtedy od nowa
       KeyedSubtree(
-          key: _keys.putIfAbsent('${t.id}-${MediaQuery.of(context).orientation.name}', () => GlobalKey()),
+          key: _keys.putIfAbsent('${t.id}-${_o.name}', () => GlobalKey()),
           child: _frame(t, bottomPane: bottomPane));
 
   Widget _content(TabData cur) {
@@ -403,7 +508,7 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
     if (_split) {
       final top = s.byId(_sTop)!, bot = s.byId(_sBot)!;
       shown.addAll([top.id, bot.id]);
-      final wide = MediaQuery.of(context).orientation == Orientation.landscape;
+      final wide = _o == Orientation.landscape;
       main = LayoutBuilder(builder: (ctx, box) {
         if (wide) {
           return Row(children: [
@@ -451,9 +556,11 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
     // fit: expand – obszar stron zawsze na całe dostępne miejsce. Bez tego poziomo (kolumna nie wymusza szerokości)
     // Stack brał szerokość z ukrytych kart (Offstage = rozmiar 0) i przy kilku kartach strona dostawała 0 px:
     // czarny ekran zamiast strony i wąski pasek gwiazd zamiast ekranu nowej karty.
+    final locked = LunaSystem.privateLocked.value && (cur.private || shown.any((id) => s.byId(id)?.private ?? false));
     return Stack(fit: StackFit.expand, children: [
-      Positioned.fill(child: main),
+      Positioned.fill(child: ExcludeSemantics(excluding: locked, child: main)),
       for (final t in hidden) Offstage(child: _page(t)),
+      if (locked) const Positioned.fill(child: PrivateLockPane()),
     ]);
   }
 
@@ -475,6 +582,10 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
   Future<void> _back() async {
     if (_editing) {
       _stopEditing();
+      return;
+    }
+    if (_finding) {
+      _closeFind();
       return;
     }
     final cur = s.current;
@@ -542,7 +653,7 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
   Future<void> _chooseSplit() async {
     final others = s.openTabs.where((t) => t.id != s.currentId).toList();
     final id = await showLunaSheet<String>(context, heightFactor: 0.6, (ctx) => ListView(padding: const EdgeInsets.symmetric(horizontal: 8), children: [
-          Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 8), child: Text(MediaQuery.of(context).orientation == Orientation.landscape ? 'Druga strona obok' : 'Druga strona pod spodem', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w500))),
+          Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 8), child: Text(_o == Orientation.landscape ? 'Druga strona obok' : 'Druga strona pod spodem', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w500))),
           ListTile(leading: const Icon(Icons.add), title: const Text('Nowa karta'), onTap: () => Navigator.pop(ctx, '+')),
           for (final t in others)
             ListTile(
@@ -674,6 +785,7 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
         (ctx) => MenuSheet(
               onPage: !cur.isHome,
               dark: cur.dark,
+              desktop: _desktop.contains(cur.id),
               focus: s.focus,
               zoom: _zoom[cur.id] ?? 100,
               onZoom: (z) async {
@@ -689,7 +801,7 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
               },
             ));
     if (id == null || !mounted) return;
-    final needsPage = {'later', 'addBookmark', 'reader', 'translate', 'dark', 'copy', 'sendTab'};
+    final needsPage = {'later', 'addBookmark', 'reader', 'translate', 'dark', 'copy', 'sendTab', 'find', 'share', 'desktop'};
     if (needsPage.contains(id) && cur.isHome) {
       toast(context, 'Najpierw otwórz stronę');
       return;
@@ -743,6 +855,14 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
       case 'copy':
         await Clipboard.setData(ClipboardData(text: cur.url));
         if (mounted) toast(context, 'Skopiowano adres');
+      case 'share':
+        if (!await LunaSystem.share(cur.url, title: cur.title) && mounted) toast(context, 'Skopiowano adres');
+      case 'find':
+        _startFind();
+      case 'desktop':
+        _toggleDesktop(cur);
+      case 'downloads':
+        _push(DownloadsScreen(s: s));
       case 'focus':
         s.focus = !s.focus;
         s.changed();
@@ -795,6 +915,246 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
     }
   }
 
+  // ------------------------------------------------------------------ strona: błędy, linki, pobieranie, szukanie
+  void _rebuild() {
+    if (mounted) setState(() {});
+  }
+
+  void _retry(TabData t) {
+    final e = _errors.remove(t.id);
+    setState(() {});
+    if (e?.kind == PageProblem.crashed) return;   // nowy widok strony wczyta adres sam
+    final c = _ctls[t.id];
+    final url = (e?.url.isNotEmpty ?? false) ? e!.url : t.url;
+    c?.loadUrl(urlRequest: URLRequest(url: WebUri(url)));
+  }
+
+  Future<void> _errorBack(TabData t) async {
+    final c = _ctls[t.id];
+    _errors.remove(t.id);
+    if (c != null && await c.canGoBack()) {
+      setState(() {});
+      await c.goBack();
+      return;
+    }
+    // nie ma dokąd wrócić: karta wraca do ekranu nowej karty
+    t.url = '';
+    t.title = 'Nowa karta';
+    _ctls.remove(t.id);
+    _find.remove(t.id);
+    s.changed();
+  }
+
+  Future<void> _onLongPress(TabData t, InAppWebViewController c, InAppWebViewHitTestResult hit) async {
+    String? link, image;
+    final type = hit.type;
+    if (type == InAppWebViewHitTestResultType.SRC_ANCHOR_TYPE) {
+      link = hit.extra;
+    } else if (type == InAppWebViewHitTestResultType.IMAGE_TYPE) {
+      image = hit.extra;
+    } else if (type == InAppWebViewHitTestResultType.SRC_IMAGE_ANCHOR_TYPE) {
+      image = hit.extra;
+      try {
+        link = (await c.requestFocusNodeHref())?.url?.toString();
+      } catch (_) {}
+    } else {
+      return;
+    }
+    if (link != null && !link.startsWith('http')) link = null;
+    if (image != null && !(image.startsWith('http') || image.startsWith('data:image'))) image = null;
+    if (image != null && image.startsWith('data:') && image.length > 2000) image = null;   // obraz osadzony w stronie – bez adresu
+    if ((link == null && image == null) || !mounted) return;
+    final a = await showLinkMenu(context, link: link, image: image, privateTab: t.private);
+    if (a == null || !mounted) return;
+    switch (a) {
+      case LinkAction.open:
+        s.newTab(url: link!, private: t.private);
+      case LinkAction.background:
+        s.newTab(url: link!, private: t.private, activate: false);
+        HapticFeedback.lightImpact();
+        toast(context, 'Otwarto w tle');
+      case LinkAction.private:
+        s.newTab(url: link!, private: true);
+      case LinkAction.copy:
+        await Clipboard.setData(ClipboardData(text: link!));
+        if (mounted) toast(context, 'Skopiowano adres linku');
+      case LinkAction.share:
+        if (!await LunaSystem.share(link!) && mounted) toast(context, 'Skopiowano adres linku');
+      case LinkAction.openImage:
+        s.newTab(url: image!, private: t.private);
+      case LinkAction.saveImage:
+        await _download(t, image!);
+      case LinkAction.copyImage:
+        await Clipboard.setData(ClipboardData(text: image!));
+        if (mounted) toast(context, 'Skopiowano adres obrazu');
+    }
+  }
+
+  Future<void> _download(TabData t, String url, {String? disposition, String? mime, String? name, String? ua}) async {
+    if (!Platform.isAndroid) {
+      try {
+        await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+      } catch (_) {}
+      return;
+    }
+    if (!url.startsWith('http')) {
+      if (mounted) toast(context, 'Ta strona nie pozwala pobrać tego pliku');
+      return;
+    }
+    final agent = (ua != null && ua.isNotEmpty) ? ua : (_desktop.contains(t.id) ? desktopUserAgent(widget.userAgent) : widget.userAgent);
+    final r = await LunaSystem.download(url, ua: agent, disposition: disposition, mime: mime, name: name);
+    if (!mounted) return;
+    if (r == null) {
+      toast(context, 'Nie udało się rozpocząć pobierania');
+      return;
+    }
+    s.downloads.insert(0, {'id': r['id'], 'name': r['name'], 'url': url, 't': DateTime.now().millisecondsSinceEpoch});
+    s.changed();
+    // karta otwarta tylko po to, by pobrać plik (np. link z innej aplikacji) – pusta, więc znika jak w Chrome
+    final c = _ctls[t.id];
+    if (c != null && t.url == url && !await c.canGoBack() && s.byId(t.id) != null) s.close(t.id);
+    if (!mounted) return;
+    HapticFeedback.lightImpact();
+    toast(context, 'Pobieranie: ${r['name']}', action: 'Pobrane', onAction: () => _push(DownloadsScreen(s: s)));
+  }
+
+  void _startFind() {
+    _findText.clear();
+    _findResult.value = (0, 0);
+    setState(() {
+      _finding = true;
+      _barVisible = true;
+    });
+  }
+
+  void _closeFind() {
+    _find[s.currentId]?.clearMatches();
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _finding = false);
+  }
+
+  /// Wersja na komputer: strona dostaje szerokość ekranu komputera (jak w Chrome), a nie szerokość telefonu.
+  static final _desktopViewport = UserScript(
+      groupName: 'desktop',
+      injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+      forMainFrameOnly: true,
+      source: r'''(function(){function f(){var m=document.querySelector('meta[name=viewport]');
+if(!m){m=document.createElement('meta');m.name='viewport';(document.head||document.documentElement).appendChild(m);}
+if(m.content!=='width=1024')m.content='width=1024';}
+f();document.addEventListener('DOMContentLoaded',f);})();''');
+
+  Future<void> _toggleDesktop(TabData t) async {
+    final on = _desktop.add(t.id) || !_desktop.remove(t.id);
+    setState(() {});
+    toast(context, on ? 'Wersja strony na komputer' : 'Wersja strony na telefon');
+    final c = _ctls[t.id];
+    if (c == null) return;
+    try {
+      if (on) {
+        await c.addUserScript(userScript: _desktopViewport);
+      } else {
+        await c.removeUserScriptsByGroupName(groupName: 'desktop');
+      }
+      await c.setSettings(settings: _settings(t));
+      await c.reload();
+    } catch (_) {}
+  }
+
+  /// Gra film na bieżącej karcie – wyjście z Luny zmniejszy go do okienka.
+  void _syncPip() => LunaSystem.autoPip(s.bgPlay && _media[s.currentId] == true && !s.current.isHome);
+
+  /// Okienko obrazu w obrazie: strona zachowuje swój rozmiar (YouTube nie przebudowuje odtwarzacza), a Luna
+  /// powiększa tylko fragment z filmem. Strona nie jest zmieniana – zmiany w niej psuły odtwarzacz YouTube.
+  Widget _pipFit(TabData t, Widget view) => LayoutBuilder(builder: (ctx, box) {
+        final pip = _pip && t.id == s.currentId;
+        if (!pip) _pageSize[t.id] = box.biggest;
+        final size = pip ? (_pageSize[t.id] ?? box.biggest) : box.biggest;
+        var m = Matrix4.identity();
+        if (pip) {
+          final r = _pipRect ?? Rect.fromLTWH(0, 0, size.width, size.width * 9 / 16);
+          final k = math.min(box.maxWidth / r.width, box.maxHeight / r.height);
+          m = Matrix4.translationValues((box.maxWidth - r.width * k) / 2 - r.left * k, (box.maxHeight - r.height * k) / 2 - r.top * k, 0)
+            ..multiply(Matrix4.diagonal3Values(k, k, 1));
+        }
+        return ClipRect(
+          child: OverflowBox(
+            alignment: Alignment.topLeft,
+            minWidth: size.width,
+            maxWidth: size.width,
+            minHeight: size.height,
+            maxHeight: size.height,
+            child: Transform(transform: m, child: view),
+          ),
+        );
+      });
+
+  Future<void> _onPip() async {
+    final on = LunaSystem.pip.value;
+    _pipRect = null;
+    _rebuild();
+    if (!on) return;
+    final id = s.currentId;
+    final c = _ctls[id], size = _pageSize[id];
+    if (c == null || size == null) return;
+    try {
+      final r = await c.evaluateJavascript(source: videoRectScript);
+      if (r is! String || !mounted) return;
+      final v = jsonDecode(r) as Map;
+      final f = size.width / (v['vw'] as num);
+      final rect = Rect.fromLTWH((v['x'] as num) * f, (v['y'] as num) * f, (v['w'] as num) * f, (v['h'] as num) * f).intersect(Offset.zero & size);
+      if (rect.width > 40 && rect.height > 30 && LunaSystem.pip.value) setState(() => _pipRect = rect);
+    } catch (_) {}
+  }
+
+  /// Jednorazowo: propozycja ustawienia Luny jako domyślnej przeglądarki (od drugiego dnia używania).
+  Future<void> _askDefaultBrowser() async {
+    if (!mounted || !Platform.isAndroid || s.defaultAsked || s.activeDays.length < 2) return;
+    if (await LunaSystem.isDefaultBrowser()) return;
+    s.defaultAsked = true;
+    s.changed();
+    if (!mounted) return;
+    final yes = await showLunaSheet<bool>(
+        context,
+        heightFactor: 0.32,
+        (ctx) => Padding(
+              padding: const EdgeInsets.fromLTRB(24, 4, 24, 16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('Luna jako domyślna przeglądarka', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w500)),
+                const SizedBox(height: 10),
+                const Text('Linki z innych aplikacji otworzą się w Lunie – z Tarczą przeciw reklamom i śledzeniu. Zmienisz to w Ustawieniach.',
+                    style: TextStyle(color: C.muted, height: 1.45)),
+                const Spacer(),
+                Row(children: [
+                  TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Nie teraz', style: TextStyle(color: C.text2))),
+                  const Spacer(),
+                  CreamButton('Ustaw', icon: Icons.check, onTap: () => Navigator.pop(ctx, true)),
+                ]),
+              ]),
+            ));
+    if (yes == true) await LunaSystem.askDefaultBrowser();
+  }
+
+  /// Wyjście z Luny: zapis stanu stron (wstecz, przewinięcie) i blokada prywatnych kart.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.paused) return;
+    if (s.lockPrivate && s.privateTabs.isNotEmpty && !_pip) LunaSystem.privateLocked.value = true;
+    _persistPages();
+  }
+
+  Future<void> _persistPages() async {
+    final alive = <String, Uint8List>{};
+    for (final e in _ctls.entries.toList()) {
+      final t = s.byId(e.key);
+      if (t == null || t.private || t.isHome) continue;
+      try {
+        final b = await e.value.saveState();
+        if (b != null && b.isNotEmpty) alive[e.key] = b;
+      } catch (_) {}
+    }
+    await PageStates.instance.persist(alive, {for (final t in s.tabs) if (!t.private && !t.isHome) t.id});
+  }
+
   // ------------------------------------------------------------------ pasek
   Widget _shieldButton(TabData cur) {
     final blocked = s.blockedByTab[cur.id] ?? 0;
@@ -823,6 +1183,25 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
 
   Widget _bar(TabData cur, {bool top = false}) {
     final count = cur.private ? s.privateTabs.length : s.openTabs.length;
+    if (_finding) {
+      final f = _find[cur.id];
+      return FindBar(
+        controller: _findText,
+        result: _findResult,
+        onChanged: (v) {
+          if (v.isEmpty) {
+            f?.clearMatches();
+            _findResult.value = (0, 0);
+          } else {
+            f?.findAll(find: v);
+          }
+        },
+        onStep: (fwd) {
+          if (_findText.text.isNotEmpty) f?.findNext(forward: fwd);
+        },
+        onClose: _closeFind,
+      );
+    }
     if (_editing) {
       final list = (_sugg.isNotEmpty || _net.isNotEmpty)
           ? Container(
@@ -928,7 +1307,10 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
     final tabs = SquareButton(
       label: 'Karty: $count otwarte',
       onTap: _openTabs,
-      onLongPress: () => s.newTab(private: cur.private),
+      onLongPress: () {
+        HapticFeedback.lightImpact();
+        s.newTab(private: cur.private);
+      },
       child: Container(
         width: 22,
         height: 22,
@@ -971,6 +1353,7 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
       onHorizontalDragEnd: (d) {
         final v = d.primaryVelocity ?? 0;
         if (v.abs() > 350) {
+          HapticFeedback.selectionClick();
           _dir = v < 0 ? 1 : -1;
           s.step(v < 0 ? 1 : -1);
           Future.delayed(const Duration(milliseconds: 400), () => _dir = 0);
@@ -993,13 +1376,19 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
         animation: s,
         builder: (ctx, _) {
           final cur = s.current;
-          final o = MediaQuery.of(context).orientation;
+          // okienko obrazu w obrazie: bardzo mały ekran – układ zostaje ten sprzed okienka, żeby strona (i film) nie wczytywały się od nowa
+          _pip = LunaSystem.pip.value || MediaQuery.sizeOf(context).shortestSide < 300;
+          final o = _pip ? (_orient ?? Orientation.portrait) : MediaQuery.of(context).orientation;
+          _o = o;
           if (_orient != null && _orient != o) {
             _ctls.clear();
             _ptr.clear();
+            _find.clear();
             _keys.removeWhere((k, _) => !k.endsWith('-${o.name}'));
           }
           _orient = o;
+          LunaSystem.secure(s.securePrivate && cur.private);
+          _syncPip();
           if (_lastCur != null && _lastCur != cur.id) {
             final prev = _lastCur!;   // podgląd karty, z której odchodzisz (jeszcze żywa w tle)
             Future.microtask(() => _thumb(prev));
@@ -1010,8 +1399,8 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
             _touch(_sTop!);
             _touch(_sBot!);
           }
-          final showBar = _editing || _barVisible || cur.isHome;
-          final landscape = MediaQuery.of(context).orientation == Orientation.landscape;
+          final showBar = !_pip && (_editing || _finding || _barVisible || cur.isHome);
+          final landscape = o == Orientation.landscape;
           if (landscape) {
             // poziomo: jeden pasek u góry (jak na komputerze), strony pod nim
             return PopScope(
@@ -1029,7 +1418,9 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
                       visible: showBar,
                       top: true,
                       child: _bar(cur, top: true),
-                      hidden: GestureDetector(
+                      hidden: _pip
+                          ? const SizedBox.shrink()
+                          : GestureDetector(
                               onTap: () => setState(() => _barVisible = true),
                               child: Container(
                                 height: 12,
@@ -1060,7 +1451,7 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
                   Expanded(
                     child: Stack(children: [
                       Positioned.fill(child: _content(cur)),
-                      if (!cur.isHome && !_editing && showBar)
+                      if (!cur.isHome && !_editing && !_finding && showBar)
                         Positioned(
                           right: 18,
                           bottom: 14,
@@ -1084,7 +1475,9 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
                   BarSlot(
                     visible: showBar,
                     child: SafeArea(top: false, child: _bar(cur)),
-                    hidden: GestureDetector(
+                    hidden: _pip
+                        ? const SizedBox.shrink()
+                        : GestureDetector(
                             onTap: () => setState(() => _barVisible = true),
                             child: Container(
                               height: MediaQuery.of(context).padding.bottom + 10,

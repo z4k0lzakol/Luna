@@ -1,0 +1,25 @@
+Luna to prywatna przeglądarka w ciemnym, minimalistycznym wyglądzie – ta sama co na komputerze.
+
+<b>Prywatność</b>
+• Tarcza blokuje reklamy i elementy śledzące na stronach, także na YouTube.
+• Bez kont, bez telemetrii i bez serwerów Luny – historia, zakładki i ustawienia zostają na telefonie.
+• Prywatne karty bez historii, ukryte w ostatnich aplikacjach i – na życzenie – odblokowywane odciskiem palca.
+
+<b>Wygoda</b>
+• Karty z podglądem, przestrzenie (np. Praca, Szkoła) i „Na później”.
+• Dwie strony naraz – jedna pod drugą albo obok siebie w poziomie.
+• Menu linku po przytrzymaniu: nowa karta, karta w tle, kopiuj, udostępnij, zapisz obraz.
+• Szukanie na stronie, wersja strony na komputer, tryb czytania, ciemny tryb stron, tłumaczenie.
+• Pobieranie plików z postępem i listą „Pobrane”.
+• Filmy w okienku (obraz w obrazie) i YouTube grający w tle.
+• Strony wracają po ponownym otwarciu Luny – razem z historią wstecz i miejscem przewinięcia.
+• Czytelne strony błędu: brak internetu, nie ma takiej strony, strona nie odpowiada.
+
+<b>Połączone urządzenia</b>
+• Wyślij stronę albo pliki na komputer z Luną w tej samej sieci Wi-Fi – bez chmury.
+• Pilot: steruj filmem odtwarzanym na komputerze.
+
+<b>Asystent i komunikatory</b>
+• Asystent AI i komunikatory w panelu Luny – działają na swoich stronach, na Twoim koncie; Luna przekazuje im tylko to, o co poprosisz.
+
+Luna to wolne oprogramowanie na licencji GNU GPL v3. Kod źródłowy: https://github.com/z4k0lzakol/Luna

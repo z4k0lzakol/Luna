@@ -1,9 +1,12 @@
 // Historia, zakładki, notatki, tarcza, ustawienia i tryb czytania.
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 import '../adblock.dart';
 import '../state.dart';
+import '../system.dart';
 import '../update.dart';
 import 'common.dart';
 import 'tabs.dart';
@@ -333,6 +336,43 @@ class SettingsScreen extends StatelessWidget {
                 if (v) Weather.instance.refresh(s, force: true);
               },
             ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Ikony stron'),
+              subtitle: const Text('Ikona pobierana z odwiedzanej strony i zapisywana na tym telefonie. Prywatne karty niczego nie zapisują.',
+                  style: TextStyle(color: C.muted, fontSize: 12.5)),
+              value: s.favicons,
+              onChanged: (v) {
+                s.favicons = v;
+                Favicons.instance.enabled = v;
+                if (!v) Favicons.instance.clear();
+                s.changed();
+              },
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Filmy w tle i w okienku'),
+              subtitle: const Text('YouTube gra dalej po wyjściu z Luny, a grający film zmniejsza się do okienka. Działa na nowo otwartych stronach.',
+                  style: TextStyle(color: C.muted, fontSize: 12.5)),
+              value: s.bgPlay,
+              onChanged: (v) {
+                s.bgPlay = v;
+                if (!v) LunaSystem.autoPip(false);
+                s.changed();
+              },
+            ),
+            if (Platform.isAndroid)
+              FutureBuilder<bool>(
+                future: LunaSystem.isDefaultBrowser(),
+                builder: (ctx, snap) => ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Domyślna przeglądarka'),
+                  subtitle: Text(snap.data == true ? 'Luna otwiera linki z innych aplikacji' : 'Stuknij, aby linki z innych aplikacji otwierały się w Lunie',
+                      style: const TextStyle(color: C.muted, fontSize: 12.5)),
+                  trailing: snap.data == true ? const Icon(Icons.check, color: C.text2) : const Icon(Icons.chevron_right),
+                  onTap: LunaSystem.askDefaultBrowser,
+                ),
+              ),
             ListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Tarcza – blokada reklam'),
@@ -344,6 +384,37 @@ class SettingsScreen extends StatelessWidget {
               Navigator.pop(context);
               onGuide();
             }),
+            const SizedBox(height: 8),
+            const SectionLabel('Prywatne karty'),
+            if (Platform.isAndroid)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Ukryj w ostatnich aplikacjach'),
+                subtitle: const Text('Prywatna karta bez podglądu w przełączniku aplikacji i bez zrzutów ekranu.',
+                    style: TextStyle(color: C.muted, fontSize: 12.5)),
+                value: s.securePrivate,
+                onChanged: (v) {
+                  s.securePrivate = v;
+                  s.changed();
+                },
+              ),
+            if (Platform.isAndroid)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Blokuj odciskiem palca'),
+                subtitle: const Text('Po powrocie do Luny prywatne karty odblokujesz odciskiem palca, twarzą albo blokadą ekranu telefonu.',
+                    style: TextStyle(color: C.muted, fontSize: 12.5)),
+                value: s.lockPrivate,
+                onChanged: (v) async {
+                  if (v && !await LunaSystem.canUnlock()) {
+                    if (context.mounted) toast(context, 'Najpierw ustaw blokadę ekranu w telefonie');
+                    return;
+                  }
+                  s.lockPrivate = v;
+                  if (!v) LunaSystem.privateLocked.value = false;
+                  s.changed();
+                },
+              ),
             const SizedBox(height: 8),
             const SectionLabel('Przestrzenie'),
             for (final sp in s.spaces)
@@ -381,6 +452,8 @@ class SettingsScreen extends StatelessWidget {
               onTap: () {
                 s.history.clear();
                 s.changed();
+                Favicons.instance.clear();   // ikony też zdradzają odwiedzane strony
+                PageStates.instance.clear();
                 toast(context, 'Historia wyczyszczona');
               },
             ),

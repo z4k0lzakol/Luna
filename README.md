@@ -87,6 +87,8 @@
 - Podział ekranu na 2–3 strony z podglądem przy przeciąganiu i zapisanymi układami („Praca: Gmail + Kalendarz + Notion”).
 - Profile – osobna Luna do pracy i do domu, każdy z własnymi kartami, hasłami i logowaniami.
 - Ostatnio zamknięte karty wracają z historią (Ctrl+Shift+T), a ekran główny pokazuje je jednym kliknięciem.
+- Czytelna strona błędu (brak internetu, zły adres, problem z certyfikatem) z „Spróbuj ponownie” i „Wróć”; po awarii karty jedno kliknięcie przywraca stronę, a po awarii Luny – karty i dziennik błędów (zostaje na komputerze).
+- Na Windows: lista skoków na pasku zadań (Nowa karta, Nowe okno prywatne), postęp pobierania na ikonie i powiadomienie o pobranym pliku.
 
 **Prywatność i bezpieczeństwo**
 - Blokada reklam i śledzenia (listy uBlock Origin, EasyList, polskie filtry), także reklam na YouTube i wyskakujących okien. Gdy YouTube po zablokowaniu reklamy każe czekać na start filmu, Luna od razu wczytuje go ponownie w trybie bez reklam (start po ok. 5 s zamiast 11 s), a filmy otwarte z paska adresu czy zakładki uruchamiają się same.
@@ -129,7 +131,7 @@
 
 <p align="center"><img src="docs/img/telefon.jpg" alt="Luna na Androidzie: ekran główny z widgetami, menu Luny, komunikatory z logo, dwie strony na jednym ekranie i widgety"></p>
 
-Ta sama Luna na Androidzie – **[pobierz `Luna-Android.apk`](https://github.com/z4k0lzakol/Luna/releases/latest/download/Luna-Android.apk)** (wersja testowa, Android 7 i nowsze). Ekran główny z widgetami, pasek pod kciukiem (przesuń w bok – sąsiednia karta, w górę – wszystkie karty), menu w arkuszu od dołu, asystent AI i komunikatory, dwie strony na jednym ekranie, podpowiedzi wyszukiwania, układ poziomy z paskiem u góry i blokada reklam także na YouTube. Kod: [`mobile/`](mobile/). Wersja na iPhone'a jest gotowa w kodzie i pojawi się po uzyskaniu podpisu Apple.
+Ta sama Luna na Androidzie – **[pobierz `Luna-Android.apk`](https://github.com/z4k0lzakol/Luna/releases/latest/download/Luna-Android.apk)** (wersja testowa, Android 7 i nowsze). Ekran główny z widgetami, pasek pod kciukiem (przesuń w bok – sąsiednia karta, w górę – wszystkie karty), menu w arkuszu od dołu, asystent AI i komunikatory, dwie strony na jednym ekranie, podpowiedzi wyszukiwania, układ poziomy z paskiem u góry i blokada reklam także na YouTube. Do tego to, czego oczekuje się od dobrej przeglądarki: menu linku po przytrzymaniu (karta w tle, udostępnij, zapisz obraz), ikony stron, szukanie na stronie, wersja strony na komputer, pobieranie z listą „Pobrane”, strony wracające po ponownym otwarciu (z historią wstecz), filmy w okienku i YouTube w tle, czytelne strony błędu oraz prywatne karty ukryte w ostatnich aplikacjach i blokowane odciskiem palca. Kod: [`mobile/`](mobile/). Wersja na iPhone'a jest gotowa w kodzie i pojawi się po uzyskaniu podpisu Apple.
 
 ## Połączone urządzenia
 
@@ -224,6 +226,7 @@ Plany na kolejne wersje:
 - [x] **Wydania na GitHubie** – każda wersja z instrukcją i plikami do pobrania; Luna sama wykrywa nowe wydania.
 - [ ] **Podpis cyfrowy** – Windows i macOS nie pokażą już ostrzeżeń przy pierwszym uruchomieniu.
 - [x] **Luna na Androida** (wersja testowa, [`mobile/`](mobile/)) – ekran główny z widgetami, karty i przestrzenie, menu w arkuszu, asystent AI i komunikatory, dwie strony na ekranie, podpowiedzi wyszukiwania, układ poziomy i blokada reklam.
+- [ ] **Luna w F-Droid i Google Play** – opisy, ikona i zrzuty ekranu są gotowe ([`mobile/SKLEPY.md`](mobile/SKLEPY.md)); zostało zgłoszenie.
 - [ ] **Luna na iPhone'a i iPada** – aplikacja jest gotowa w kodzie; do udostępnienia potrzebny jest podpis Apple.
 - [x] **Połączenie telefonu z komputerem** – parowanie kodem QR, strony, pliki, zakładki, karty, schowek i pilot – bez serwerów Luny.
 - [x] **Luna jako domyślna przeglądarka** – linki z poczty i innych programów otwierają się w Lunie.

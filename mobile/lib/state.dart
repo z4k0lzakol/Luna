@@ -92,6 +92,12 @@ class LunaState extends ChangeNotifier {
   bool adblock = true;
   bool suggestNet = true;
   int sleepMinutes = 10;   // usypianie kart nieużywanych tyle minut (0 = wyłączone)
+  bool favicons = true;   // ikony stron pobierane z odwiedzanej strony (tylko zwykłe karty), trzymane na telefonie
+  bool bgPlay = true;   // YouTube gra dalej po wyjściu z Luny albo w okienku (obraz w obrazie)
+  bool securePrivate = true;   // prywatne karty bez podglądu w ostatnich aplikacjach i bez zrzutów ekranu
+  bool lockPrivate = false;   // prywatne karty odblokowywane odciskiem palca / blokadą ekranu po powrocie do Luny
+  bool defaultAsked = false;   // jednorazowa propozycja: Luna jako domyślna przeglądarka
+  List<Map<String, dynamic>> downloads = [];   // pobrane pliki (id menedżera pobierania Androida, nazwa, adres, czas)
   Set<String> allow = {};
   bool weatherOn = true;
   Map<String, dynamic> city = {'name': 'Warszawa', 'admin': 'mazowieckie', 'lat': 52.2298, 'lon': 21.0118};
@@ -124,6 +130,12 @@ class LunaState extends ChangeNotifier {
         adblock = (m['adblock'] ?? true) as bool;
         suggestNet = (m['suggestNet'] ?? true) as bool;
         sleepMinutes = (m['sleepMin'] ?? 10) as int;
+        favicons = (m['favicons'] ?? true) as bool;
+        bgPlay = (m['bgPlay'] ?? true) as bool;
+        securePrivate = (m['securePrivate'] ?? true) as bool;
+        lockPrivate = (m['lockPrivate'] ?? false) as bool;
+        defaultAsked = (m['defaultAsked'] ?? false) as bool;
+        downloads = [for (final d in (m['downloads'] ?? []) as List) Map<String, dynamic>.from(d as Map)];
         allow = {for (final d in (m['allow'] ?? []) as List) d as String};
         weatherOn = (m['weather'] ?? true) as bool;
         if (m['city'] is Map) city = Map<String, dynamic>.from(m['city'] as Map);
@@ -158,6 +170,12 @@ class LunaState extends ChangeNotifier {
             'adblock': adblock,
             'suggestNet': suggestNet,
             'sleepMin': sleepMinutes,
+            'favicons': favicons,
+            'bgPlay': bgPlay,
+            'securePrivate': securePrivate,
+            'lockPrivate': lockPrivate,
+            'defaultAsked': defaultAsked,
+            'downloads': downloads.take(100).toList(),
             'allow': allow.toList(),
             'weather': weatherOn,
             'city': city,

@@ -87,6 +87,8 @@
 - Split screen with 2–3 pages, a preview while dragging, and saved layouts (“Work: Gmail + Calendar + Notion”).
 - Profiles – a separate Luna for work and for home, each with its own tabs, passwords and logins.
 - Recently closed tabs come back with their history (Ctrl+Shift+T), and the home screen brings them back in one click.
+- A clear error page (no internet, wrong address, certificate problem) with “Try again” and “Back”; after a tab crash one click brings the page back, and after a Luna crash – your tabs and an error log (kept on your computer).
+- On Windows: a taskbar jump list (New tab, New private window), download progress on the icon and a notification when a download finishes.
 
 **Privacy and security**
 - Ad and tracker blocking (uBlock Origin lists, EasyList, Polish filters), including YouTube ads and pop-ups. When YouTube makes you wait for a video to start after an ad is blocked, Luna immediately reloads it in ad-free mode (it starts in about 5 s instead of 11 s), and videos opened from the address bar or a bookmark play on their own.
@@ -129,7 +131,7 @@
 
 <p align="center"><img src="docs/img/telefon.jpg" alt="Luna on Android: home screen with widgets, Luna menu, messengers with logos, two pages on one screen and widgets"></p>
 
-The same Luna on Android – **[download `Luna-Android.apk`](https://github.com/z4k0lzakol/Luna/releases/latest/download/Luna-Android.apk)** (preview, Android 7 and newer). A home screen with widgets, a bar within thumb's reach (swipe sideways for the next tab, up for all tabs), a menu sheet, the AI assistant and messengers, two pages on one screen, search suggestions, a landscape layout with a top bar, and ad blocking, YouTube included. Code: [`mobile/`](mobile/). The iPhone version is ready in the code and will follow once it has an Apple signature.
+The same Luna on Android – **[download `Luna-Android.apk`](https://github.com/z4k0lzakol/Luna/releases/latest/download/Luna-Android.apk)** (preview, Android 7 and newer). A home screen with widgets, a bar within thumb's reach (swipe sideways for the next tab, up for all tabs), a menu sheet, the AI assistant and messengers, two pages on one screen, search suggestions, a landscape layout with a top bar, and ad blocking, YouTube included. Plus what you expect from a good browser: a long-press link menu (background tab, share, save image), site icons, find in page, desktop site, downloads with a Downloads list, pages that come back after reopening (with back history), picture-in-picture and YouTube in the background, clear error pages, and private tabs hidden in recent apps and locked with your fingerprint. Code: [`mobile/`](mobile/). The iPhone version is ready in the code and will follow once it has an Apple signature.
 
 ## Connected devices
 
@@ -224,6 +226,7 @@ Plans for upcoming versions:
 - [x] **Releases on GitHub** – every version with instructions and downloadable files; Luna detects new releases by itself.
 - [ ] **Digital signature** – Windows and macOS will no longer show warnings on first launch.
 - [x] **Luna for Android** (preview, [`mobile/`](mobile/)) – home screen with widgets, tabs and spaces, menu sheet, AI assistant and messengers, two pages on screen, search suggestions, landscape layout and ad blocking.
+- [ ] **Luna on F-Droid and Google Play** – descriptions, icon and screenshots are ready ([`mobile/SKLEPY.md`](mobile/SKLEPY.md), in Polish); submission is left.
 - [ ] **Luna for iPhone and iPad** – the app is ready in the code; publishing it requires an Apple signature.
 - [x] **Pairing your phone with your computer** – QR pairing, pages, files, bookmarks, tabs, clipboard and remote – without Luna servers.
 - [x] **Luna as your default browser** – links from email and other programs open in Luna.

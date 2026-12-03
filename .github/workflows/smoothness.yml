@@ -1,0 +1,77 @@
+# Płynność Luny na telefonie: wersja pomiarowa (LUNA_PERF) w emulatorze Androida – przewijanie strony, karty, menu.
+# Czasy klatek z logcat ocenia tests/perf/frames.py; wynik w podsumowaniu przebiegu. Emulator rysuje programowo,
+# więc progi są łagodne – test ma wyłapać wyraźne pogorszenie po zmianie w wyglądzie lub animacjach.
+name: Płynność (telefon)
+
+on:
+  push:
+    branches: [main]
+    paths: ['mobile/lib/**', 'tests/perf/**', '.github/workflows/smoothness.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smoothness-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.50.1'
+
+jobs:
+  frames:
+    name: Czasy klatek w emulatorze
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ocena pomiarów działa (bez emulatora)
+        run: python3 -I tests/perf/test_frames.py
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Wersja pomiarowa (profile, x86_64)
+        working-directory: mobile
+        run: |
+          flutter pub get
+          flutter build apk --profile --target-platform android-x64 \
+            --dart-define=LUNA_PERF=true --dart-define=LUNA_SKIP_GUIDE=true
+      - name: KVM dla emulatora
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Przewijanie, karty i menu w emulatorze
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            adb install -r mobile/build/app/outputs/flutter-apk/app-profile.apk
+            adb logcat -c
+            adb shell am start -a android.intent.action.VIEW -d https://en.m.wikipedia.org/wiki/Moon io.github.z4k0lzakol.luna
+            sleep 25
+            for i in 1 2 3 4 5 6; do adb shell input swipe 540 1800 540 700 250; sleep 1; adb shell input swipe 540 800 540 1800 250; sleep 1; done
+            for i in 1 2 3; do adb shell input tap 846 2250; sleep 3; adb shell input keyevent 4; sleep 2; done
+            for i in 1 2 3; do adb shell input tap 986 2250; sleep 3; adb shell input keyevent 4; sleep 2; done
+            sleep 3
+            adb logcat -d > logcat.txt
+      - name: Ocena płynności
+        run: python3 -I tests/perf/frames.py logcat.txt --summary "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: logcat-plynnosc
+          path: logcat.txt
+          if-no-files-found: ignore

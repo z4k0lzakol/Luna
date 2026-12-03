@@ -5,6 +5,8 @@ import 'dart:math';
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 
+import '../system.dart';
+
 /// Wersja pomiarowa (--dart-define=LUNA_PERF=true): czasy klatek, ładowania stron i podpowiedzi w logcat (LUNAPERF).
 const kPerf = bool.fromEnvironment('LUNA_PERF');
 
@@ -258,7 +260,33 @@ class SiteLetter extends StatelessWidget {
   const SiteLetter(this.host, {super.key, this.size = 16});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder<int>(
+        valueListenable: Favicons.instance.version,
+        builder: (context, _, __) {
+          final icon = Favicons.instance.get(host);
+          if (icon == null) return _letter();
+          // ikona strony na tym samym jasnym kwadracie co litera – czytelna na czarnym tle
+          return Container(
+            width: size,
+            height: size,
+            padding: EdgeInsets.all(size * 0.1),
+            decoration: BoxDecoration(color: const Color(0xFFF2F2F2), borderRadius: BorderRadius.circular(size / 4)),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(size / 8),
+              child: Image.memory(icon,
+                  width: size,
+                  height: size,
+                  fit: BoxFit.contain,
+                  gaplessPlayback: true,
+                  filterQuality: FilterQuality.medium,
+                  cacheWidth: (size * MediaQuery.devicePixelRatioOf(context)).ceil(),
+                  errorBuilder: (_, __, ___) => _letter()),
+            ),
+          );
+        },
+      );
+
+  Widget _letter() {
     final p = host.split('.').where((x) => x.isNotEmpty).toList();
     var name = p.length >= 2 ? p[p.length - 2] : (p.isEmpty ? '' : p.first);
     if (p.length >= 3 && name.length <= 3 && p.last.length == 2) name = p[p.length - 3]; // np. onet.com.pl
@@ -278,11 +306,12 @@ const monthsPl = ['stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca', 
 
 String two(int n) => n.toString().padLeft(2, '0');
 
-void toast(BuildContext context, String text) {
+void toast(BuildContext context, String text, {String? action, VoidCallback? onAction}) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
       content: Text(text, style: const TextStyle(color: C.text)),
+      action: action == null ? null : SnackBarAction(label: action, textColor: C.cream, onPressed: onAction ?? () {}),
       backgroundColor: const Color(0xFF1C1C1C),
       behavior: SnackBarBehavior.floating,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: C.border2)),

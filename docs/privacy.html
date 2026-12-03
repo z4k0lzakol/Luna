@@ -80,8 +80,12 @@ użytkownika.</p>
 <p>Aplikacja na Androida i iPhone'a łączy się z tymi samymi usługami co Luna na komputerze: listy filtrów pobiera przy pierwszym
 uruchomieniu i co kilka dni (EasyList, EasyPrivacy, Peter Lowe, Oficjalne Polskie Filtry), pogodę z Open-Meteo (współrzędne wybranej
 miejscowości – wyłączysz w Ustawieniach), a podpowiedzi wyszukiwania z wybranej wyszukiwarki (wpisywany tekst – „Podpowiedzi z sieci”
-wyłączysz w Ustawieniach). Asystent AI i komunikatory otwierają swoje strony dopiero po wybraniu. Karty, historia, zakładki, notatki
-i zadania zostają na telefonie. Aplikacja nie ma kont ani telemetrii, a Google Safe Browsing jest wyłączone.</p>
+wyłączysz w Ustawieniach). Ikonę odwiedzanej strony aplikacja pobiera z tej samej strony (adres ikony podany przez stronę,
+najwyżej raz w tygodniu, tylko w zwykłych kartach) i zapisuje na telefonie – „Ikony stron” wyłączysz w Ustawieniach, a „Wyczyść historię”
+usuwa też zapisane ikony. Pobierane pliki ściąga systemowy menedżer pobierania Androida z serwera pliku (z ciasteczkami tej strony,
+jak w każdej przeglądarce) do folderu Pobrane/Luna. Asystent AI i komunikatory otwierają swoje strony dopiero po wybraniu. Karty,
+historia, zakładki, notatki, zadania i zapamiętany stan stron (historia wstecz, miejsce przewinięcia) zostają na telefonie; prywatne
+karty niczego nie zapisują. Aplikacja nie ma kont ani telemetrii, a Google Safe Browsing jest wyłączone.</p>
 
 <h2 id="logowanie">Logowanie na stronach</h2>
 <p>Luna nie ma widgetów ani integracji łączących się z kontami w innych usługach i nie pobiera z nich danych. Logując się na stronie
@@ -119,7 +123,7 @@ data about you. Your history, bookmarks, settings and browser profile stay in <c
 passwords are encrypted by the system (Windows DPAPI, or the system keyring on Linux and macOS). Some features contact third-party services only when used (search suggestions,
 Google Translate, Google Lens, AI and messenger websites, Open-Meteo/ipwho.is for weather, CoinGecko/Yahoo Finance/ExchangeRate-API,
 InPost tracking, DuckDuckGo icons, Have I Been Pwned with a 5-character hash prefix, SponsorBlock, filter-list, dictionary and update
-downloads) – see the table above. Optional sync and backups are encrypted with your own password and stored where you choose.
+downloads) – see the table above. The phone app fetches a visited site's icon from that same site (normal tabs only; can be turned off) and keeps it on the phone. Optional sync and backups are encrypted with your own password and stored where you choose.
 This website is hosted on GitHub Pages and uses no cookies or analytics. Questions:
 <a href="https://github.com/z4k0lzakol/Luna/issues">GitHub issues</a>.</p>
 </article>

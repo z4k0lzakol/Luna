@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../state.dart';
+import '../system.dart';
 import 'common.dart';
 import 'widgets.dart';
 
@@ -131,7 +132,7 @@ class _HomeViewState extends State<HomeView> {
               for (final (i, e) in s.tiles.indexed)
                 Reveal(3 + i,
                     from: const Offset(0, 0.25),
-                    child: _tile(e.title.isEmpty ? '?' : e.title[0].toUpperCase(), e.title, () => widget.onOpen(e.url), () => _tileMenu(e))),
+                    child: _tile(e.title.isEmpty ? '?' : e.title[0].toUpperCase(), e.title, () => widget.onOpen(e.url), () => _tileMenu(e), host: hostOf(e.url))),
               Reveal(3 + s.tiles.length, from: const Offset(0, 0.25), child: _tile('+', 'Dodaj', _addTile, null)),
             ]),
           ),
@@ -207,7 +208,7 @@ class _HomeViewState extends State<HomeView> {
         ),
       );
 
-  Widget _tile(String letter, String name, VoidCallback onTap, VoidCallback? onLong) => SizedBox(
+  Widget _tile(String letter, String name, VoidCallback onTap, VoidCallback? onLong, {String host = ''}) => SizedBox(
         width: 66,
         child: InkWell(
           onTap: onTap,
@@ -219,7 +220,13 @@ class _HomeViewState extends State<HomeView> {
               height: 56,
               alignment: Alignment.center,
               decoration: BoxDecoration(color: C.card2, borderRadius: BorderRadius.circular(16), border: Border.all(color: C.border2)),
-              child: Text(letter, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+              // ikona strony, gdy Luna już ją zna (strona była odwiedzona); inaczej litera
+              child: ValueListenableBuilder<int>(
+                valueListenable: Favicons.instance.version,
+                builder: (_, _, _) => Favicons.instance.get(host) != null
+                    ? SiteLetter(host, size: 28)
+                    : Text(letter, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+              ),
             ),
             const SizedBox(height: 7),
             Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: C.text2)),

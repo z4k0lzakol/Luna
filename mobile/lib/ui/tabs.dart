@@ -1,10 +1,11 @@
 // Karty i przestrzenie: Otwarte · Na później · Prywatne, wyszukiwanie, menu karty po przytrzymaniu.
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../state.dart';
+import '../system.dart';
 import 'common.dart';
+import 'page_tools.dart';
 
 class TabsScreen extends StatefulWidget {
   final LunaState s;
@@ -52,6 +53,7 @@ class _TabsScreenState extends State<TabsScreen> {
   }
 
   void _tabMenu(TabData t) {
+    HapticFeedback.mediumImpact();
     showLunaSheet(context, heightFactor: 0.45, (ctx) => ListView(children: [
           ListTile(title: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis), subtitle: Text(hostOf(t.url))),
           if (!t.isHome && !t.private)
@@ -74,6 +76,7 @@ class _TabsScreenState extends State<TabsScreen> {
               widget.onSplit(t.id);
             }),
           ListTile(leading: const Icon(Icons.close), title: const Text('Zamknij'), onTap: () {
+            HapticFeedback.lightImpact();
             s.close(t.id);
             Navigator.pop(ctx);
           }),
@@ -134,6 +137,17 @@ class _TabsScreenState extends State<TabsScreen> {
               Expanded(
                 child: _seg == 1
                     ? _laterList(later)
+                    : _seg == 2 && LunaSystem.privateLocked.value && s.privateTabs.isNotEmpty
+                    ? ValueListenableBuilder<bool>(
+                        valueListenable: LunaSystem.privateLocked,
+                        builder: (_, locked, __) {
+                          if (!locked) {
+                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                              if (mounted) setState(() {});
+                            });
+                          }
+                          return const PrivateLockPane();
+                        })
                     : GridView.count(
                         padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
                         // telefon: 2 kolumny; tablet i poziomo: tyle, ile się zmieści (karta ok. 220 px)
@@ -205,7 +219,10 @@ class _TabsScreenState extends State<TabsScreen> {
               IconButton(
                 tooltip: 'Zamknij kartę',
                 visualDensity: VisualDensity.compact,
-                onPressed: () => s.close(t.id),
+                onPressed: () {
+                  HapticFeedback.lightImpact();
+                  s.close(t.id);
+                },
                 icon: const Icon(Icons.close, size: 15, color: C.muted),
               ),
             ]),

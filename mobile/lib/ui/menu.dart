@@ -28,6 +28,7 @@ const _sections = <(String, List<MenuItemDef>)>[
   ('Twoje rzeczy', [
     MenuItemDef('bookmarks', Icons.bookmark_border, 'Zakładki'),
     MenuItemDef('addBookmark', Icons.bookmark_add_outlined, 'Dodaj zakładkę'),
+    MenuItemDef('downloads', Icons.download_outlined, 'Pobrane', ['pliki', 'pobieranie']),
     MenuItemDef('notes', Icons.sticky_note_2_outlined, 'Notatki'),
     MenuItemDef('widgets', Icons.grid_view_outlined, 'Widgety', ['pogoda', 'zadania']),
     MenuItemDef('devices', Icons.devices_outlined, 'Urządzenia', ['połączone', 'komputer', 'telefon', 'synchronizacja', 'parowanie']),
@@ -38,6 +39,9 @@ const _sections = <(String, List<MenuItemDef>)>[
     MenuItemDef('reader', Icons.chrome_reader_mode_outlined, 'Czytanie'),
     MenuItemDef('translate', Icons.translate, 'Tłumacz'),
     MenuItemDef('dark', Icons.dark_mode_outlined, 'Ciemny tryb'),
+    MenuItemDef('find', Icons.find_in_page_outlined, 'Znajdź', ['szukaj na stronie', 'tekst']),
+    MenuItemDef('share', Icons.share_outlined, 'Udostępnij', ['wyślij', 'link']),
+    MenuItemDef('desktop', Icons.desktop_windows_outlined, 'Wersja na PC', ['komputer', 'pełna wersja', 'desktop', 'wersja na komputer']),
     MenuItemDef('copy', Icons.link, 'Kopiuj adres', ['udostępnij']),
     MenuItemDef('sendTab', Icons.send_to_mobile_outlined, 'Na urządzenie', ['wyślij', 'komputer', 'udostępnij']),
   ]),
@@ -54,9 +58,10 @@ class MenuSheet extends StatefulWidget {
   final bool onPage;
   final bool dark;
   final bool focus;
+  final bool desktop;
   final int zoom;
   final ValueChanged<int> onZoom;
-  const MenuSheet({super.key, required this.onPage, required this.dark, required this.focus, required this.zoom, required this.onZoom});
+  const MenuSheet({super.key, required this.onPage, required this.dark, required this.focus, this.desktop = false, required this.zoom, required this.onZoom});
 
   @override
   State<MenuSheet> createState() => _MenuSheetState();
@@ -66,7 +71,7 @@ class _MenuSheetState extends State<MenuSheet> {
   String _q = '';
   late int _zoom = widget.zoom;
 
-  bool _active(String id) => (id == 'dark' && widget.dark) || (id == 'focus' && widget.focus);
+  bool _active(String id) => (id == 'dark' && widget.dark) || (id == 'focus' && widget.focus) || (id == 'desktop' && widget.desktop);
 
   Widget _grid(List<MenuItemDef> items) => GridView.count(
         crossAxisCount: 4,
