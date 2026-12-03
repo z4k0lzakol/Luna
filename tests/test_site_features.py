@@ -259,6 +259,7 @@ def EXTRA(t):
     palette()
     read_later()
     error_guard()
+    resilience()
     pdf_viewer()
     context_menu()
     site_zoom()
@@ -646,6 +647,113 @@ def error_guard():
     log = luna.ERROR_LOG.read_text(encoding="utf-8") if luna.ERROR_LOG.exists() else ""
     check("unhandled error in a Qt slot is logged, Luna keeps running", "ZeroDivisionError" in log and w.isVisible())
     check("running marker set (crash detection)", w.store.settings.get("running") is True)
+
+
+def resilience():
+    """Strona błędu Luny, zasłona po awarii procesu strony, polecenia listy skoków, pasek zadań, dziennik awarii."""
+    import socket
+    from PyQt6.QtCore import QUrl
+    from PyQt6.QtWebEngineCore import QWebEnginePage
+    # wolny port, na którym nikt nie słucha → ERR_CONNECTION_REFUSED
+    sk = socket.socket(); sk.bind(("127.0.0.1", 0)); port = sk.getsockname()[1]; sk.close()
+    t = open_tab(f"http://site-err.localhost:{PORT}/")
+    t.web.setUrl(QUrl(f"http://site-err.localhost:{port}/"))
+    shown = until(lambda: runjs(t.web, "document.getElementById('lr') ? document.querySelector('h1').textContent : ''"), 15000)
+    title = runjs(t.web, "document.querySelector('h1') ? document.querySelector('h1').textContent : ''")
+    check("load error: Luna error page in Polish", shown and title == "Serwer odmówił połączenia", title)
+    check("load error: address bar keeps the real address", t.web.url().port() == port, t.web.url().toString())
+    btns = runjs(t.web, "Array.from(document.querySelectorAll('button')).map(function(b){return b.textContent}).join('|')")
+    check("load error: Spróbuj ponownie + Wróć", btns == "Spróbuj ponownie|Wróć", btns)
+    bg = runjs(t.web, "getComputedStyle(document.body).backgroundColor")
+    check("load error: dark Luna style applied", bg == "rgb(17, 17, 17)", bg)
+    # serwer wstaje na tym porcie → „Spróbuj ponownie” wczytuje prawdziwą stronę
+    import socketserver as _ss
+    s2 = _ss.ThreadingTCPServer(("127.0.0.1", port), H); s2.daemon_threads = True
+    threading.Thread(target=s2.serve_forever, daemon=True).start()
+    runjs(t.web, "document.getElementById('lr').click();1")
+    ok = until(lambda: runjs(t.web, "document.getElementById('vid') ? 1 : 0") == 1, 15000)
+    check("load error: retry loads the page once the server is up", ok, t.web.url().toString())
+    s2.shutdown(); s2.server_close()
+    # „Wróć”: powrót do poprzedniej strony karty
+    t.web.setUrl(QUrl(f"http://site-err.localhost:{port}/x"))
+    until(lambda: runjs(t.web, "document.getElementById('lb') ? 1 : 0") == 1, 15000)
+    runjs(t.web, "document.getElementById('lb').click();1")
+    ok = until(lambda: t.web.url().port() == port and t.web.url().path() == "/"
+               and runjs(t.web, "document.getElementById('vid') ? 1 : 0") == 1, 15000)
+    check("load error: Wróć goes back in the tab history", ok, t.web.url().toString())
+    texts = [luna.net_error_text(c, "x.pl")[1] for c in (-106, -105, -102, -118, -201, -3000)]
+    check("error texts: offline, DNS, refused, timeout, certificate, other",
+          texts == ["Brak połączenia z internetem", "Nie można znaleźć strony", "Serwer odmówił połączenia",
+                    "Strona nie odpowiada", "Połączenie nie jest bezpieczne", "Nie udało się otworzyć strony"], texts)
+    # awaria procesu strony → zasłona, jedno kliknięcie przywraca stronę
+    t = open_tab(f"http://site-crash.localhost:{PORT}/")
+    t.web.page().renderProcessTerminated.emit(QWebEnginePage.RenderProcessTerminationStatus.CrashedTerminationStatus, 1)
+    until(lambda: getattr(t.web, "_crash_cover", None) is not None, 3000)
+    cov = getattr(t.web, "_crash_cover", None)
+    labels = sorted(b.text() for b in cov.findChildren(QPushButton)) if cov is not None else []
+    check("renderer crash: Luna cover with Spróbuj ponownie / Wróć", cov is not None and cov.isVisible()
+          and labels == ["Spróbuj ponownie", "Wróć"], labels)
+    log = luna.ERROR_LOG.read_text(encoding="utf-8") if luna.ERROR_LOG.exists() else ""
+    check("renderer crash logged (host only)", "site-crash.localhost" in log and "CrashedTerminationStatus" in log)
+    if cov is not None:
+        next(b for b in cov.findChildren(QPushButton) if b.text() == "Spróbuj ponownie").click()
+    ok = until(lambda: getattr(t.web, "_crash_cover", None) is None and runjs(t.web, "document.getElementById('vid') ? 1 : 0") == 1, 15000)
+    check("renderer crash: one click reloads the tab", ok)
+    t.web.page().renderProcessTerminated.emit(QWebEnginePage.RenderProcessTerminationStatus.NormalTerminationStatus, 0)
+    wait(100)
+    check("normal renderer exit (sleeping tab) shows no cover", getattr(t.web, "_crash_cover", None) is None)
+    # lista skoków: polecenia przez mechanizm jednej instancji (własna nazwa – nie dotyka działającej Luny)
+    luna.instance_name = lambda: "luna-test-%d" % os.getpid()
+    srv2 = luna.listen_for_instances(app, w)
+    n0 = len(w.all_tabs())
+    def fwd(cmd):   # jak drugi proces: osobny wątek z blokującym gniazdem (serwer obsługuje je w pętli zdarzeń)
+        res = []
+        threading.Thread(target=lambda: res.append(luna.forward_to_running([], cmd)), daemon=True).start()
+        until(lambda: res, 5000)
+        return bool(res and res[0])
+    sent = fwd("new-tab")
+    ok = until(lambda: (len(w.all_tabs())) == n0 + 1, 5000)
+    check("jump list: --luna-new-tab opens a tab in the running Luna", sent and ok)
+    nw = len(luna.WINDOWS)
+    fwd("private")
+    ok = until(lambda: len(luna.WINDOWS) == nw + 1 and luna.WINDOWS[-1].private, 5000)
+    check("jump list: --luna-private opens a private window", ok)
+    if ok:
+        luna.WINDOWS[-1].close(); wait(300)
+    srv2.close()
+    tasks = luna.jump_list_tasks()
+    check("jump list tasks: Nowa karta, Nowe okno prywatne", [x[0] for x in tasks] == ["Nowa karta", "Nowe okno prywatne"]
+          and "--luna-new-tab" in tasks[0][2] and "--luna-private" in tasks[1][2], tasks)
+    check("startup command parsed", luna.startup_cmd(["x", "--luna-private"]) == "private"
+          and luna.startup_cmd(["x", "--luna-new-tab"]) == "new-tab" and luna.startup_cmd(["x"]) == "")
+    # postęp pobierania na pasku zadań
+    if sys.platform == "win32":
+        luna.taskbar_progress(w, 0.42)
+        check("taskbar progress set (ITaskbarList3)", getattr(w, "_tb_progress", None) == 420 and not luna.TASKBAR.get("off"))
+        luna.taskbar_progress(w, None)
+        check("taskbar progress cleared", w._tb_progress is None)
+    # koniec pobierania: sygnał, komunikat w oknie albo dymek systemu (podmieniony – bez prawdziwego dymka)
+    got, toasts = [], []
+    orig = luna.SiteNotifications.toast
+    luna.SiteNotifications.toast = classmethod(lambda cls, *a, **k: toasts.append(a))
+    dm = luna.DOWNLOADS[0]; dm.finished.connect(got.append)
+    fake = type("Req", (), {"downloadFileName": lambda s: "plik.txt", "downloadDirectory": lambda s: HOMEDIR})()
+    w.activateWindow(); wait(200)
+    dm._state(fake, luna.QWebEngineDownloadRequest.DownloadState.DownloadCompleted)
+    wait(100)
+    luna.SiteNotifications.toast = orig
+    note = w.notice.isVisible() and "Pobrano: plik.txt" in w.notice.text.text()
+    check("download finished: in-app notice or system notification", got == [fake] and (note or toasts), (got, note, toasts))
+    # awaria natywna z poprzedniego uruchomienia → dziennik błędów
+    luna.CRASH_LOG.write_text("Fatal Python error: test-awaria\n", encoding="utf-8")
+    luna.install_crash_log()
+    luna.record_previous_crash()
+    log = luna.ERROR_LOG.read_text(encoding="utf-8")
+    check("native crash from last run moved to the error log", "test-awaria" in log and "awarią" in log)
+    check("crash log file reset and armed", luna.CRASH_LOG.exists() and luna.CRASH_LOG.stat().st_size == 0)
+    th = threading.Thread(target=lambda: (_ for _ in ()).throw(ValueError("watek-test"))); th.start(); th.join()
+    log = luna.ERROR_LOG.read_text(encoding="utf-8")
+    check("error in a background thread is logged", "watek-test" in log)
 
 
 def pdf_viewer():

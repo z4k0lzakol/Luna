@@ -45,27 +45,41 @@ if sys.platform == "win32":   # właściwości pliku Luna.exe (Szczegóły w Eks
         VarFileInfo([VarStruct('Translation', [0x0415, 1200])])])
 """)
 
+# Moduły PyQt6, których Luna nie importuje (QML/Qt Quick od strony Pythona, OpenGL, testy…). QtPositioning zostaje –
+# jego hak dołącza wtyczki położenia, z których silnik korzysta przy navigator.geolocation. Biblioteki Qt
+# potrzebne silnikowi stron (Qt6Quick, Qt6Qml, Qt6Positioning, Qt6OpenGL…) i tak trafiają do pakietu jako zależności
+# Qt6WebEngineCore.dll – tu odpadają tylko nakładki Pythona i dodatki QML dociągane przez haki PyInstallera.
+QT_UNUSED_PY = ["PyQt6." + m for m in ("QtQml", "QtQuick", "QtQuickWidgets", "QtQuick3D", "QtOpenGL", "QtOpenGLWidgets",
+                                        "QtWebEngineQuick", "QtPdf", "QtPdfWidgets", "QtTest", "QtDesigner",
+                                        "QtHelp", "QtSql", "QtXml", "QtBluetooth", "QtNfc", "QtSensors", "QtSerialPort",
+                                        "QtRemoteObjects", "QtTextToSpeech", "QtSpatialAudio", "QtStateMachine", "QtDBus")]
 a = Analysis([os.path.join(ROOT, "luna.py")], pathex=[ROOT], binaries=binaries, datas=datas, hiddenimports=hidden,
-             excludes=["tkinter", "unittest", "pydoc"])
+             excludes=["tkinter", "unittest", "pydoc"] + QT_UNUSED_PY)
 # Odchudzenie: biblioteki Qt, których Luna nie używa (3D, kontrolki QML, czujniki, Bluetooth…), i tłumaczenia Qt /
 # silnika poza polskim i angielskim – bez nich pakiet jest o kilkaset MB mniejszy.
 UNUSED = re.compile(r"(?:^|[/\\])(?:lib)?Qt6?(?:Quick3D|QuickControls2|QuickDialogs2|QuickTest|QuickTimeline|QuickParticles|"
                     r"QuickVectorImage|RemoteObjects|PdfQuick|MultimediaQuick|PositioningQuick|Designer|Sensors|Bluetooth|"
                     r"Nfc|SerialPort|SerialBus|Charts|DataVisualization|Graphs|SpatialAudio|TextToSpeech|Scxml|StateMachine|"
-                    r"VirtualKeyboard|Location|3D|Test)", re.I)
+                    r"VirtualKeyboard|Location|3D|Test|"
+                    # tylko dla dokumentów QML (Luna ich nie ma; widok stron Qt WebEngine Widgets ich nie ładuje):
+                    r"QuickTemplates2|QuickLayouts|QuickShapes|QuickEffects|ShaderTools|WebEngineQuick|"
+                    r"WebChannelQuick|WebSockets|"
+                    # Qt PDF (QPdfDocument) – czytnik PDF w kartach jest częścią silnika Chromium, nie tej biblioteki:
+                    r"Pdf)", re.I)
 
 
 def keep(dest):
     d = dest.replace("\\", "/")
     if UNUSED.search(d) or re.search(r"\.debug\.(pak|bin)$", d):   # zasoby silnika dla wersji debug (~75 MB)
         return False
+    if "/qml/" in d or d.startswith("qml/"):   # moduły QML – Luna nie uruchamia żadnego dokumentu QML
+        return False
+    if re.search(r"/plugins/imageformats/q?pdf\.", d) or re.search(r"/translations/qt_help_", d):
+        return False   # podgląd PDF jako obrazka (wymaga Qt PDF) i tłumaczenia Qt Help
     if "/translations/qtwebengine_locales/" in d:
         return d.rsplit("/", 1)[-1] in ("pl.pak", "en-US.pak")
     if "/translations/" in d and d.endswith(".qm"):
         return bool(re.search(r"_(pl|en)\.qm$", d))
-    if "/qml/" in d and re.search(r"/qml/(QtQuick3D|QtQuick/Controls|QtQuick/Dialogs|QtQuick/Particles|QtQuick/Timeline|"
-                                  r"QtTest|QtRemoteObjects|QtCharts|QtDataVisualization|QtGraphs|QtSensors|Qt3D)", d):
-        return False
     return True
 
 

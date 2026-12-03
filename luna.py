@@ -51,6 +51,10 @@ try:   # Qt 6.8+: uprawnienia stron (kamera, mikrofon, powiadomienia…) i wybó
     from PyQt6.QtWebEngineCore import QWebEnginePermission
 except ImportError:
     QWebEnginePermission = None
+try:   # Qt 6.4+: szczegóły nieudanego wczytania strony (kod błędu sieci) – własna strona błędu Luny
+    from PyQt6.QtWebEngineCore import QWebEngineLoadingInfo
+except ImportError:
+    QWebEngineLoadingInfo = None
 try:   # systemowe sterowanie multimediami Windows (SMTC): pip install winrt-Windows.Media.Control winrt-Windows.Storage.Streams
     import asyncio, threading
     from winrt.windows.media.control import (GlobalSystemMediaTransportControlsSessionManager as _SMTC,
@@ -1661,6 +1665,185 @@ def dark_for(url):
     return DARK["on"] and base_domain(QUrl(url).host()) not in DARK["except"]
 
 
+# Własna strona błędu: gdy strona się nie wczyta (brak internetu, zły adres, serwer nie odpowiada, zły certyfikat),
+# Luna zastępuje treść domyślnej strony błędu silnika polskim komunikatem w swoim stylu. Adres karty zostaje prawdziwy,
+# więc „Spróbuj ponownie” i przycisk Odśwież wczytują stronę jeszcze raz, a historia (Wstecz) działa jak zwykle.
+ERROR_ICONS = {
+    "offline": '<path d="M2 8.8a15 15 0 0 1 4.3-2.7"/><path d="M10.4 5.1A15 15 0 0 1 22 8.8"/><path d="M5 12.6a10 10 0 0 1 3.5-2.2"/>'
+               '<path d="M15.3 10.3a10 10 0 0 1 3.7 2.3"/><path d="M8.5 16.2a5 5 0 0 1 7 0"/><path d="M12 20h.01"/><path d="M3 3l18 18"/>',
+    "search": '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/><path d="M9.3 9.2a1.8 1.8 0 1 1 2.5 1.7c-.5.2-.8.6-.8 1.1"/>'
+              '<path d="M11 14.2h.01"/>',
+    "plug": '<path d="M9 2v5"/><path d="M15 2v5"/><path d="M6 7h12v4a6 6 0 0 1-12 0z"/><path d="M12 17v5"/>',
+    "clock": '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/>',
+    "lock": '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/><path d="M12 15v2.5"/>',
+    "shield": '<path d="M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6z"/><path d="m9.5 9.5 5 5"/><path d="m14.5 9.5-5 5"/>',
+    "alert": '<circle cx="12" cy="12" r="9"/><path d="M12 7.5V13"/><path d="M12 16.5h.01"/>',
+    "crash": '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="m9.5 12.5 5 5"/><path d="m14.5 12.5-5 5"/>',
+}
+
+
+def error_icon_svg(kind, color="currentColor"):
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{color}" stroke-width="1.6" '
+            f'stroke-linecap="round" stroke-linejoin="round">{ERROR_ICONS.get(kind, ERROR_ICONS["alert"])}</svg>')
+
+
+def net_error_text(code, host, cert=False):
+    """(ikona, tytuł, opis, ponów_po_powrocie_sieci) dla kodu błędu sieci Chromium (net::ERR_…)."""
+    h = host or "ta strona"
+    if cert or -299 <= code <= -200:
+        return ("lock", "Połączenie nie jest bezpieczne",
+                f"Certyfikat strony {h} jest nieprawidłowy, wygasł albo należy do innej strony. Luna jej nie otworzyła, "
+                "żeby nikt nie mógł podejrzeć ani podmienić przesyłanych danych.", False)
+    if code == -106:
+        return ("offline", "Brak połączenia z internetem",
+                "Sprawdź Wi-Fi albo kabel sieciowy. Strona wczyta się sama, gdy połączenie wróci.", True)
+    if code in (-105, -137):
+        return ("search", "Nie można znaleźć strony",
+                f"Adres {h} nie istnieje albo serwer nazw (DNS) nie odpowiada. Sprawdź, czy adres jest wpisany poprawnie.", True)
+    if code == -102:
+        return ("plug", "Serwer odmówił połączenia",
+                f"{h} nie przyjmuje teraz połączeń. Strona może być wyłączona albo działać pod innym adresem.", False)
+    if code in (-7, -118):
+        return ("clock", "Strona nie odpowiada",
+                f"{h} zbyt długo nie odpowiada. Serwer może być przeciążony – spróbuj ponownie za chwilę.", True)
+    if code in (-21, -100, -101, -109, -324):
+        return ("offline", "Połączenie zostało przerwane",
+                f"Połączenie z {h} zostało nieoczekiwanie zerwane. Zwykle pomaga ponowne wczytanie strony.", True)
+    if code == -20:
+        return ("shield", "Strona zablokowana",
+                f"Wczytanie {h} zablokowała Tarcza Luny albo rozszerzenie.", False)
+    if code == -310:
+        return ("alert", "Za dużo przekierowań",
+                f"{h} przekierowuje w kółko i nie da się jej otworzyć. Często pomaga usunięcie ciasteczek tej strony.", False)
+    if code in (-107, -113, -150):
+        return ("lock", "Nie udało się nawiązać bezpiecznego połączenia",
+                f"{h} używa nieobsługiwanego albo przestarzałego szyfrowania.", False)
+    return ("alert", "Nie udało się otworzyć strony", f"Nie można teraz wczytać {h}.", False)
+
+
+ERROR_PAGE_CSS = """:root{color-scheme:dark}
+html,body{margin:0;height:100%;background:#111111;color:#ececec;font-family:"Inter","Segoe UI","Roboto","Noto Sans",sans-serif}
+body{display:flex;align-items:center;justify-content:center}
+.w{max-width:500px;padding:32px;text-align:center;animation:in .22s ease-out}
+@keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.i{width:64px;height:64px;margin:0 auto 22px;border-radius:32px;background:#161616;border:1px solid #262626;
+display:flex;align-items:center;justify-content:center;color:#c9c9c9}
+.i svg{width:28px;height:28px}
+h1{font-family:"Playfair Display","Playfair","Georgia","Times New Roman",serif;font-weight:500;font-size:28px;margin:0 0 12px}
+p{margin:0 auto;color:#9a9a9a;font-size:14.5px;line-height:1.65}
+.d{margin-top:14px;color:#5f5f5f;font-size:12px;word-break:break-all}
+.b{margin-top:26px;display:flex;gap:10px;justify-content:center}
+button{font:inherit;font-size:14px;font-weight:600;border-radius:18px;padding:9px 20px;cursor:pointer;border:1px solid #2d2d2d;
+background:#1b1b1b;color:#ececec;transition:background .15s}
+button:hover{background:#232323}
+button.p{background:#ececec;color:#111111;border-color:#ececec}
+button.p:hover{background:#ffffff}
+button:focus-visible{outline:2px solid #6a6a6a;outline-offset:2px}"""
+
+
+def error_page_js(key, url, code, err_string, cert=False):
+    """Skrypt podmieniający domyślną stronę błędu silnika (chrome-error://) na stronę Luny. Na zwykłej stronie nic nie robi."""
+    host = QUrl(url).host() or QUrl(url).toString()
+    icon, title, text, auto = net_error_text(code, host, cert)
+    esc = html.escape
+    detail = esc(host) + (" · " + esc(err_string) if err_string else "")
+    body = (f'<div class="w"><div class="i">{error_icon_svg(icon)}</div><h1>{esc(title)}</h1><p>{esc(text)}</p>'
+            f'<div class="d">{detail}</div><div class="b"><button class="p" id="lr">Spróbuj ponownie</button>'
+            f'<button id="lb">Wróć</button></div></div>')
+    return ("(function(){if(location.protocol!=='chrome-error:')return 'no';"
+            f"var K={json.dumps(key)},t=document.title;"
+            f"document.head.innerHTML='<meta charset=\"utf-8\"><style>'+{json.dumps(ERROR_PAGE_CSS)}+'</style>';document.title=t;"
+            "document.documentElement.removeAttribute('style');var b=document.body;b.className='';b.removeAttribute('style');"
+            f"b.innerHTML={json.dumps(body)};"
+            "document.getElementById('lr').onclick=function(){console.log(K+'err:retry')};"
+            "document.getElementById('lb').onclick=function(){console.log(K+'err:back')};"
+            "document.getElementById('lr').focus();"
+            + ("window.addEventListener('online',function(){console.log(K+'err:retry')});" if auto else "")
+            + "return 'ok'})()")
+
+
+def page_go_back_or_home(page):
+    """„Wróć” na stronie błędu: poprzednia strona albo (gdy jej nie ma) ekran nowej karty."""
+    if page.history().canGoBack():
+        page.triggerAction(QWebEnginePage.WebAction.Back); return
+    view = QWebEngineView.forPage(page); tab = getattr(view, "owner", None); b = getattr(tab, "browser", None)
+    if tab is None or b is None or view is not getattr(tab, "main", None):
+        return
+    if tab is b.cur():
+        b.go_home()
+    else:
+        tab.show_home()
+
+
+class CrashCover(QWidget):
+    """Proces strony przestał działać (awaria, brak pamięci): zasłona w stylu Luny nad stroną. „Spróbuj ponownie”
+    uruchamia stronę od nowa w tej samej karcie (z historią), „Wróć” – poprzednia strona. Znika przy każdym wczytaniu."""
+
+    def __init__(self, view, page):
+        super().__init__(view); self.view, self.page = view, page
+        self.setObjectName("crashcover"); self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.setStyleSheet("QWidget#crashcover{background:#111111;}"
+                           "QLabel#ct{font-family:" + SERIF + ";font-size:28px;color:#ececec;}"
+                           "QLabel#cd{color:#9a9a9a;font-size:14px;}"
+                           "QLabel#ci{background:#161616;border:1px solid #262626;border-radius:32px;}"
+                           "QPushButton{font-size:14px;font-weight:600;border-radius:18px;padding:9px 20px;"
+                           "border:1px solid #2d2d2d;background:#1b1b1b;color:#ececec;}"
+                           "QPushButton:hover{background:#232323;}"
+                           "QPushButton#cp{background:#ececec;color:#111111;border-color:#ececec;}"
+                           "QPushButton#cp:hover{background:#ffffff;}")
+        lay = QVBoxLayout(self); lay.addStretch(3)
+        ic = QLabel(); ic.setObjectName("ci"); ic.setFixedSize(64, 64); ic.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        if QSvgRenderer is not None:
+            dpr = self.devicePixelRatioF() or 1.0
+            pm = QPixmap(int(28 * dpr), int(28 * dpr)); pm.fill(Qt.GlobalColor.transparent)
+            p = QPainter(pm); QSvgRenderer(error_icon_svg("crash", "#c9c9c9").encode("utf-8")).render(p); p.end()
+            pm.setDevicePixelRatio(dpr); ic.setPixmap(pm)
+        row = QHBoxLayout(); row.addStretch(); row.addWidget(ic); row.addStretch(); lay.addLayout(row); lay.addSpacing(20)
+        t = QLabel("Ta strona przestała działać"); t.setObjectName("ct"); t.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        d = QLabel("Proces strony został nieoczekiwanie zamknięty, np. z braku pamięci. Pozostałe karty działają normalnie."
+                   " Wczytaj stronę ponownie – historia karty zostaje.")
+        d.setObjectName("cd"); d.setWordWrap(True); d.setAlignment(Qt.AlignmentFlag.AlignCenter); d.setFixedWidth(440)
+        lay.addWidget(t); lay.addSpacing(10)
+        row = QHBoxLayout(); row.addStretch(); row.addWidget(d); row.addStretch(); lay.addLayout(row); lay.addSpacing(24)
+        retry = QPushButton("Spróbuj ponownie"); retry.setObjectName("cp"); back = QPushButton("Wróć")
+        for btn in (retry, back):
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        retry.clicked.connect(self.retry); back.clicked.connect(self.back)
+        row = QHBoxLayout(); row.addStretch(); row.addWidget(retry); row.addSpacing(10); row.addWidget(back); row.addStretch()
+        lay.addLayout(row); lay.addStretch(4)
+        page.loadStarted.connect(self.dismiss)
+        view.installEventFilter(self); self.setGeometry(view.rect()); self.show(); self.raise_(); retry.setFocus()
+
+    @classmethod
+    def show_on(cls, view, page):
+        try:
+            old = getattr(view, "_crash_cover", None)
+            if old is not None:
+                old.raise_(); return
+            view._crash_cover = cls(view, page)
+        except RuntimeError:   # karta już zamknięta
+            pass
+
+    def eventFilter(self, obj, ev):
+        if obj is self.view and ev.type() == QEvent.Type.Resize:
+            self.setGeometry(self.view.rect())
+        return False
+
+    def retry(self):
+        self.view.reload()
+
+    def back(self):
+        page_go_back_or_home(self.page)
+
+    def dismiss(self, *_):
+        try:
+            if getattr(self.view, "_crash_cover", None) is self:
+                self.view._crash_cover = None
+            self.view.removeEventFilter(self); self.hide(); self.deleteLater()
+        except RuntimeError:
+            pass
+
+
 class LunaPage(QWebEnginePage):
     """Strona z kanałem zwrotnym z naszych skryptów (hasła, token DuckDuckGo) przez komunikaty konsoli z kluczem sesji.
     Pilnuje też ciemnego trybu: włączony w silniku przed wczytaniem strony (wyjątki dla wybranych domen)."""
@@ -1672,6 +1855,10 @@ class LunaPage(QWebEnginePage):
     def __init__(self, profile, parent=None):
         super().__init__(profile, parent); LUNA_PAGES.add(self)
         self.fullScreenRequested.connect(self._fullscreen)
+        self._err = None   # (adres, kod, opis) – na karcie jest strona błędu Luny
+        if QWebEngineLoadingInfo is not None:
+            self.loadingChanged.connect(self._loading_changed)
+        self.renderProcessTerminated.connect(self._render_gone)
         if QWebEnginePermission is not None:
             self.permissionRequested.connect(lambda p: ask_permission(self, p))
             self.desktopMediaRequested.connect(lambda r: choose_screen(self, r))
@@ -1700,6 +1887,54 @@ class LunaPage(QWebEnginePage):
         if hasattr(A, "ForceDarkMode"):   # działa od razu, bez przeładowania
             self.settings().setAttribute(A.ForceDarkMode, dark_for(url if url is not None else self.url().toString()))
 
+    def _loading_changed(self, info):
+        """Nieudane wczytanie (brak sieci, DNS, odmowa, limit czasu, certyfikat) → strona błędu Luny zamiast silnika."""
+        try:
+            St = QWebEngineLoadingInfo.LoadStatus
+            if info.status() == St.LoadStartedStatus:
+                self._err = None; return
+            if info.status() != St.LoadFailedStatus or not info.isErrorPage() or info.isDownload() or info.errorCode() == -3:
+                return   # -3: przerwane (Stop, nowa nawigacja) – bez komunikatu
+            cert = info.errorDomain() == QWebEngineLoadingInfo.ErrorDomain.CertificateErrorDomain
+            self._err = err = (info.url(), info.errorCode(), info.errorString(), cert)
+            self._show_error(err, 0)
+        except Exception:
+            pass
+
+    def _show_error(self, err, tries):
+        if self._err is not err:
+            return
+        url, code, text, cert = err
+
+        def done(res):
+            if res != "ok" and tries < 5:   # strona błędu silnika jeszcze się nie pokazała
+                QTimer.singleShot(120, lambda: self._show_error(err, tries + 1))
+        try:
+            self.runJavaScript(error_page_js(PW_KEY, url.toString(), code, text, cert), done)
+        except RuntimeError:
+            pass
+
+    def _error_action(self, what):
+        if self._err is None or self.url() != self._err[0]:
+            return
+        if what == "retry":
+            self.triggerAction(QWebEnginePage.WebAction.Reload)
+        elif what == "back":
+            page_go_back_or_home(self)
+
+    def _render_gone(self, status, code):
+        """Proces strony zakończył się awarią (albo zabił go system) → zasłona „Ta strona przestała działać”.
+        Zwykłe zakończenie (np. uśpienie karty) pomijamy."""
+        if status == QWebEnginePage.RenderProcessTerminationStatus.NormalTerminationStatus or QApplication.closingDown():
+            return
+        try:
+            log_error(f"Proces strony zakończył się nieoczekiwanie ({status.name}, kod {code}) – {self.url().host() or '?'}")
+        except Exception:
+            pass
+        view = QWebEngineView.forPage(self)
+        if view is not None:
+            QTimer.singleShot(0, lambda: CrashCover.show_on(view, self))
+
     def acceptNavigationRequest(self, url, nav_type, is_main_frame):
         if is_main_frame:
             self.apply_dark(url.toString())
@@ -1713,6 +1948,9 @@ class LunaPage(QWebEnginePage):
         if not msg.startswith(PW_KEY):
             return super().javaScriptConsoleMessage(level, msg, line, src)
         body = msg[len(PW_KEY):]
+        if body.startswith("err:"):   # przyciski strony błędu Luny
+            QTimer.singleShot(0, lambda w=body[4:].strip(): self._error_action(w))
+            return
         if body.startswith("reader:"):
             try:
                 d = json.loads(body[7:])
@@ -1914,8 +2152,21 @@ class SiteNotifications(QObject):
         super().__init__(QApplication.instance())
         from PyQt6.QtWidgets import QSystemTrayIcon
         self.tray = QSystemTrayIcon(app_icon(), self); self.tray.setToolTip("Luna")
-        self.last = None
+        self.last = None; self.cb = None
         self.tray.messageClicked.connect(self._clicked)
+
+    @classmethod
+    def toast(cls, title, text, on_click=None):
+        """Dymek systemu od samej Luny (np. koniec pobierania); kliknięcie wywołuje on_click."""
+        try:
+            if cls._inst is None:
+                cls._inst = SiteNotifications()
+            s = cls._inst; s.last = None; s.cb = on_click
+            if not s.tray.isVisible():
+                s.tray.show()
+            s.tray.showMessage(title, text, app_icon(), 6000)
+        except Exception:
+            pass
 
     @classmethod
     def present(cls, n):
@@ -1924,7 +2175,7 @@ class SiteNotifications(QObject):
         try:
             if cls._inst is None:
                 cls._inst = SiteNotifications()
-            s = cls._inst; s.last = n
+            s = cls._inst; s.last = n; s.cb = None
             if not s.tray.isVisible():
                 s.tray.show()
             host = n.origin().host()
@@ -1936,7 +2187,9 @@ class SiteNotifications(QObject):
 
     def _clicked(self):
         try:
-            if self.last is not None:
+            if self.cb is not None:
+                self.cb()
+            elif self.last is not None:
                 self.last.click()
         except Exception:
             pass
@@ -7684,6 +7937,7 @@ class DownloadManager(QObject):
     """Pobieranie plików ze wszystkich profili (także kontenerów i okien prywatnych) do folderu Pobrane."""
     started = pyqtSignal(str)
     changed = pyqtSignal()
+    finished = pyqtSignal(object)   # pobieranie skończone (QWebEngineDownloadRequest)
 
     def __init__(self):
         super().__init__(QApplication.instance())   # żyje tak długo jak aplikacja (wszystkie okna)
@@ -7707,11 +7961,21 @@ class DownloadManager(QObject):
         req.receivedBytesChanged.connect(self.changed); req.stateChanged.connect(lambda _: self.changed.emit())
         req.stateChanged.connect(lambda st, r=req: st == QWebEngineDownloadRequest.DownloadState.DownloadCompleted and LINK
                                  and LINK[0].notify_phones("Pobieranie skończone", r.downloadFileName(), "download"))
+        req.stateChanged.connect(lambda st, r=req: self._state(r, st))
         req.accept(); self.items.insert(0, req); del self.items[50:]
         self.started.emit(req.downloadFileName()); self.changed.emit()
 
     def path(self, req):
         return str(Path(req.downloadDirectory()) / req.downloadFileName())
+
+    def _state(self, req, st):
+        if st != QWebEngineDownloadRequest.DownloadState.DownloadCompleted:
+            return
+        self.finished.emit(req)
+        # Luna w tle (inny program na wierzchu): dymek systemu; kliknięcie pokazuje plik w folderze
+        if QApplication.activeWindow() is None and not focus_active():
+            p = self.path(req)
+            SiteNotifications.toast("Pobieranie zakończone", req.downloadFileName(), lambda p=p: show_in_folder(p))
 
 
 DOWNLOADS = []
@@ -13911,14 +14175,24 @@ class Browser(QMainWindow):
             prev = dict(self.store.settings.get("session") or {})
             self.restore_session()
             self.store.settings["running"] = True; self.store.save_soon()
+            if crashed:
+                record_previous_crash()   # zapis awarii procesu z poprzedniego uruchomienia → dziennik błędów
             if crashed and not self.store.feature("restore_tabs") and prev.get("tabs"):
                 n = len(prev["tabs"])
                 QTimer.singleShot(800, lambda: self.notice.ask(
                     f"Luna nie zamknęła się poprawnie. Przywrócić karty z poprzedniej sesji ({n})?",
                     [("Przywróć karty", lambda: self.restore_session(prev), True), ("Nie", None, False)], icon="reload"))
+            elif crashed and prev.get("tabs"):   # karty wróciły same – krótka informacja, dziennik pod ręką
+                QTimer.singleShot(800, lambda: self.notice.ask(
+                    "Luna nie zamknęła się poprawnie – karty z poprzedniej sesji zostały przywrócone.",
+                    [("OK", None, True)] + ([("Dziennik błędów", open_error_log, False)] if ERROR_LOG.exists() else []),
+                    icon="reload"))
         else:
             self.new_tab()
         DOWNLOADS[0].started.connect(self.on_download)
+        DOWNLOADS[0].finished.connect(self.on_download_done)
+        if self.primary and "--luna-smoke-test" not in sys.argv:
+            QTimer.singleShot(4000, set_jump_list)   # Windows: „Nowa karta”, „Nowe okno prywatne” pod ikoną na pasku
         self.apply_features(); self.host.sync()
         if SHIELD:
             QTimer.singleShot(8000, SHIELD[0].maybe_update)   # lista domen raz w tygodniu, po starcie
@@ -14565,6 +14839,8 @@ class Browser(QMainWindow):
         except (TypeError, RuntimeError):
             pass
         safe_disconnect(DOWNLOADS[0].changed, self._dl_changed)
+        safe_disconnect(DOWNLOADS[0].finished, self.on_download_done)
+        taskbar_progress(self, None)
         if self.primary:
             self.store.settings["session"] = self.session_data(); self._save_geometry()
             self.store.settings["running"] = False   # poprawne zamknięcie (brak pytania o przywrócenie kart)
@@ -15347,14 +15623,16 @@ class Browser(QMainWindow):
     def update_dl_btn(self):
         dm = DOWNLOADS[0]; S = QWebEngineDownloadRequest.DownloadState
         if not dm.items:
-            self.dl_btn.hide(); return
+            self.dl_btn.hide(); taskbar_progress(self, None); return
         act = [r for r in dm.items if r.state() == S.DownloadInProgress]
         if act:
             tot = sum(r.totalBytes() for r in act if r.totalBytes() > 0); got = sum(r.receivedBytes() for r in act if r.totalBytes() > 0)
             frac = got / tot if tot else 0.05
             self.dl_btn.setIcon(download_icon(frac)); self.dl_btn.setToolTip(f"Pobieranie: {len(act)} · {round(frac * 100)}%")
+            taskbar_progress(self, frac if tot else -1)   # postęp na ikonie Luny na pasku zadań Windows
         else:
             self.dl_btn.setIcon(download_icon(done=True)); self.dl_btn.setToolTip("Pobrane pliki")
+            taskbar_progress(self, None)
         self.dl_btn.show()
 
     def downloads_menu(self):
@@ -15376,6 +15654,17 @@ class Browser(QMainWindow):
         if self.isActiveWindow():
             self.notice.ask(f"Pobieranie: {name}", [("Pokaż pobrane", self.show_downloads, True), ("OK", None, False)],
                             icon="download")
+
+    def on_download_done(self, req):
+        """Pobieranie skończone, okno na wierzchu: komunikat z „Otwórz” (gdy Luna w tle – dymek systemu)."""
+        if not self.isActiveWindow():
+            return
+        try:
+            p = DOWNLOADS[0].path(req); name = req.downloadFileName()
+        except RuntimeError:
+            return
+        self.notice.ask(f"Pobrano: {name}", [("Otwórz", lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(p)), True),
+                                             ("Pokaż w folderze", lambda: show_in_folder(p), False)], icon="download")
 
     def clear_data(self):
         ClearDataDialog(self).exec()
@@ -16028,6 +16317,7 @@ class Browser(QMainWindow):
                 ("layouts", "Zapisz układ podziału ekranu", "", self.save_layout),
                 ("star", "Co nowego w Lunie", "", lambda: self.show_whats_new()),
                 ("download", "Pobrane pliki", "Ctrl+Shift+Y", self.show_downloads),
+                ("help", "Dziennik błędów (tylko na tym komputerze)", "", open_error_log),
                 ("book", "Do przeczytania – lista", "", self.show_read_later),
                 ("edit", "Zakreślenia i notatki", "", self.show_highlights),
                 ("download", "Importuj z innej przeglądarki (Brave, Chrome, Edge)", "", lambda: ImportDialog(self).exec()),
@@ -17090,6 +17380,8 @@ class Browser(QMainWindow):
             self.update_shield(); self.update_page_bg()
             if ok:
                 self.offer_translation(view)
+            elif not self.address.hasFocus():   # strona błędu: adres zostaje widoczny (literówkę można poprawić)
+                self.sync_address()
         elif tab is self.cur() and tab.sides:   # inna strona podziału – jej kolor ma swój panel boczny
             self.update_page_bg()
         if ok and view is not None and getattr(tab, "scroll_sync", False) and tab.sides:
@@ -17345,13 +17637,37 @@ def instance_name():
     return "luna-" + re.sub(r"\W", "_", f"{os.environ.get('USERNAME') or os.environ.get('USER') or 'u'}-{PROFILE or 'glowny'}")
 
 
-def forward_to_running(urls):
+def startup_cmd(argv):
+    """Polecenie z listy skoków Windows (prawy przycisk na ikonie Luny): nowa karta albo nowe okno prywatne."""
+    return "new-tab" if "--luna-new-tab" in argv else "private" if "--luna-private" in argv else ""
+
+
+def run_instance_cmd(w, cmd):
+    """Wykonuje polecenie z listy skoków w oknie w. Zwraca okno, które ma trafić na wierzch."""
+    if cmd == "new-tab":
+        w.new_tab()
+    elif cmd == "private":
+        w.new_window(True)
+        return WINDOWS[-1] if WINDOWS else w
+    return w
+
+
+def forward_to_running(urls, cmd=""):
     """Luna z tym profilem już działa: przekaż jej linki (albo prośbę o pokazanie okna). True = przekazano."""
     from PyQt6.QtNetwork import QLocalSocket
     sock = QLocalSocket(); sock.connectToServer(instance_name())
     if not sock.waitForConnected(1500):
         return False
-    sock.write(json.dumps({"urls": urls}).encode("utf-8")); sock.flush(); sock.waitForBytesWritten(1500)
+    if sys.platform == "win32":   # działająca Luna może wyjść na wierzch (Windows blokuje to obcym procesom)
+        try:
+            import ctypes
+            ctypes.windll.user32.AllowSetForegroundWindow(-1)
+        except Exception:
+            pass
+    msg = {"urls": urls}
+    if cmd:
+        msg["cmd"] = cmd
+    sock.write(json.dumps(msg).encode("utf-8")); sock.flush(); sock.waitForBytesWritten(1500)
     sock.disconnectFromServer()
     return True
 
@@ -17375,9 +17691,10 @@ def listen_for_instances(app, main=None):
         def done():
             read()
             try:
-                urls = json.loads(bytes(buf).decode("utf-8")).get("urls") or []
-            except ValueError:
-                urls = []
+                data = json.loads(bytes(buf).decode("utf-8"))
+                urls = data.get("urls") or []; cmd = str(data.get("cmd") or "")
+            except (ValueError, AttributeError):
+                urls, cmd = [], ""
             wins = ([main] if main is not None else []) + list(WINDOWS)   # główne okno nie jest na liście WINDOWS
             alive = []
             for x in wins:
@@ -17392,6 +17709,7 @@ def listen_for_instances(app, main=None):
                 w.open_url_new_tab(u)
             if w.isMinimized():
                 w.showNormal()
+            w = run_instance_cmd(w, cmd) if cmd else w
             w.raise_(); w.activateWindow()
         c.readyRead.connect(read); c.disconnected.connect(done)
     srv.newConnection.connect(got)
@@ -17425,12 +17743,32 @@ def self_uninstall(ask=True):
 
 
 ERROR_LOG = HOME / ".luna_bledy.log"
+CRASH_LOG = HOME / ".luna_awaria.log"   # zapis awarii samego procesu (faulthandler) – przenoszony do ERROR_LOG
+PREV_FATAL = []   # (czas, treść) awarii z poprzedniego uruchomienia
+
+
+def log_error(text, when=None):
+    """Wpis w dzienniku błędów ~/.luna_bledy.log (max ok. 256 KB, starsze wpisy obcinane). Dziennik zostaje
+    na tym komputerze – Luna nigdzie go nie wysyła."""
+    try:
+        old = ERROR_LOG.read_text(encoding="utf-8") if ERROR_LOG.exists() else ""
+        entry = f"--- {(when or datetime.now()).strftime('%Y-%m-%d %H:%M:%S')} · Luna {VERSION}\n{text.rstrip()}\n\n"
+        ERROR_LOG.write_text((old + entry)[-256 * 1024:], encoding="utf-8")
+    except Exception:
+        pass
+
+
+def open_error_log():
+    if ERROR_LOG.exists():
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(ERROR_LOG)))
+    else:
+        QMessageBox.information(None, "Dziennik błędów", "Dziennik błędów jest pusty – Luna nie zapisała żadnego błędu.")
 
 
 def install_error_guard():
-    """Nieobsłużony wyjątek w slocie/timerze Qt nie zamyka już całej Luny (PyQt6 domyślnie wtedy przerywa proces):
-    trafia do dziennika ~/.luna_bledy.log (max ok. 256 KB, starsze wpisy obcinane) i na stderr."""
-    import traceback
+    """Nieobsłużony wyjątek w slocie/timerze Qt albo w wątku w tle nie zamyka już całej Luny (PyQt6 domyślnie wtedy
+    przerywa proces): trafia do dziennika ~/.luna_bledy.log i na stderr."""
+    import threading, traceback
 
     def hook(etype, value, tb):
         text = "".join(traceback.format_exception(etype, value, tb))
@@ -17438,13 +17776,178 @@ def install_error_guard():
             sys.__stderr__ and sys.__stderr__.write(text)
         except Exception:
             pass
+        log_error(text)
+    sys.excepthook = hook
+
+    def thread_hook(args):
+        if args.exc_type is not SystemExit:
+            hook(args.exc_type, args.exc_value, args.exc_traceback)
+    threading.excepthook = thread_hook
+
+
+def install_crash_log():
+    """Awaria całego procesu (błąd w kodzie natywnym – Python nie zdąży już nic zapisać): faulthandler zapisuje stos
+    do ~/.luna_awaria.log. Po kolejnym starcie, jeśli Luna nie zamknęła się poprawnie, zapis trafia do dziennika błędów.
+    Wywoływane po zajęciu profilu (drugi proces tego samego profilu nie może wyczyścić pliku działającej Luny)."""
+    import faulthandler
+    try:
+        HOME.mkdir(parents=True, exist_ok=True)
+        if CRASH_LOG.exists() and CRASH_LOG.stat().st_size:
+            PREV_FATAL.append((datetime.fromtimestamp(CRASH_LOG.stat().st_mtime),
+                               CRASH_LOG.read_text(encoding="utf-8", errors="replace")[-64 * 1024:]))
+        f = open(CRASH_LOG, "w", encoding="utf-8")
+        faulthandler.enable(f, all_threads=True)
+        globals()["_CRASH_FILE"] = f   # plik musi zostać otwarty przez cały czas działania
+    except Exception:
+        pass
+
+
+def record_previous_crash():
+    """Poprzednie uruchomienie skończyło się awarią: jej zapis (jeśli jest) → dziennik błędów."""
+    while PREV_FATAL:
+        when, text = PREV_FATAL.pop(0)
+        log_error("Luna zakończyła się awarią:\n" + text, when)
+
+
+# --- Pasek zadań Windows: postęp pobierania na ikonie i lista skoków – przez COM w ctypes, bez dodatkowych bibliotek ---
+import ctypes
+
+
+class _GUID(ctypes.Structure):
+    _fields_ = [("d1", ctypes.c_ulong), ("d2", ctypes.c_ushort), ("d3", ctypes.c_ushort), ("d4", ctypes.c_ubyte * 8)]
+
+
+class _PROPKEY(ctypes.Structure):
+    _fields_ = [("fmtid", _GUID), ("pid", ctypes.c_ulong)]
+
+
+class _PROPVARIANT(ctypes.Structure):
+    _fields_ = [("vt", ctypes.c_ushort), ("r1", ctypes.c_ushort), ("r2", ctypes.c_ushort), ("r3", ctypes.c_ushort),
+                ("p", ctypes.c_void_p), ("p2", ctypes.c_void_p)]
+
+
+def _guid(s):
+    import uuid
+    g = _GUID(); ctypes.memmove(ctypes.byref(g), uuid.UUID(s).bytes_le, 16)
+    return g
+
+
+class _Com:
+    """Wskaźnik na obiekt COM: wywołanie metody o numerze z tabeli wirtualnej (0–2 to IUnknown)."""
+
+    def __init__(self, clsid=None, iid=None, ptr=None):
+        if ptr is None:
+            ole = ctypes.windll.ole32
+            ole.CoInitialize(None)   # Qt już to zrobił w tym wątku – wtedy nic nie zmienia
+            ptr = ctypes.c_void_p()
+            hr = ole.CoCreateInstance(ctypes.byref(_guid(clsid)), None, 1, ctypes.byref(_guid(iid)), ctypes.byref(ptr))
+            if hr != 0 or not ptr.value:
+                raise OSError(f"CoCreateInstance {hr:#x}")
+        self.p = ptr
+
+    def call(self, idx, *args, argtypes=()):
+        vt = ctypes.cast(self.p, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p))).contents
+        fn = ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_void_p, *argtypes)(vt[idx])
+        return fn(self.p, *args)
+
+    def query(self, iid):
+        out = ctypes.c_void_p()
+        hr = self.call(0, ctypes.byref(_guid(iid)), ctypes.byref(out), argtypes=(ctypes.c_void_p, ctypes.c_void_p))
+        if hr != 0 or not out.value:
+            raise OSError(f"QueryInterface {hr:#x}")
+        return _Com(ptr=out)
+
+    def release(self):
+        self.call(2)
+
+
+_IID_OBJECT_ARRAY = "{92ca9dcd-5622-4bba-a805-5e9f541bd8c9}"
+TASKBAR = {}
+
+
+def taskbar_progress(win, frac):
+    """Postęp na przycisku okna na pasku zadań: None – brak, -1 – nieokreślony, 0…1 – część całości.
+    Wywoływane tylko przy zmianie pobierania (bez odpytywania w tle)."""
+    if sys.platform != "win32" or TASKBAR.get("off"):
+        return
+    key = None if frac is None else (-1 if frac < 0 else int(frac * 1000))
+    if getattr(win, "_tb_progress", None) == key:
+        return
+    try:
+        tb = TASKBAR.get("tb")
+        if tb is None:
+            tb = _Com("{56FDF344-FD6D-11d0-958A-006097C9A090}", "{ea1afb91-9e28-4b86-90e9-9e9f8a5eefaf}")   # ITaskbarList3
+            tb.call(3); TASKBAR["tb"] = tb   # HrInit
+        hwnd = ctypes.c_void_p(int(win.winId()))
+        state = 0 if key is None else 1 if key < 0 else 2   # TBPF_NOPROGRESS / INDETERMINATE / NORMAL
+        tb.call(10, hwnd, state, argtypes=(ctypes.c_void_p, ctypes.c_int))
+        if state == 2:
+            tb.call(9, hwnd, ctypes.c_ulonglong(key), ctypes.c_ulonglong(1000),
+                    argtypes=(ctypes.c_void_p, ctypes.c_ulonglong, ctypes.c_ulonglong))
+        win._tb_progress = key
+    except Exception:
+        TASKBAR["off"] = True   # brak paska zadań (np. inna powłoka) – bez kolejnych prób
+
+
+def app_user_model_id():
+    return "pl.luna.browser" + ("." + PROFILE if PROFILE else "")
+
+
+def jump_list_tasks():
+    """(tytuł, program, argumenty, ikona, opis) zadań listy skoków."""
+    if getattr(sys, "frozen", False):
+        exe, pre, ico = sys.executable, "", sys.executable
+    else:   # uruchomienie ze źródeł (LUNA_JUMPLIST=1, testy)
+        pw = Path(sys.executable).with_name("pythonw.exe")
+        exe = str(pw) if pw.exists() else sys.executable
+        pre = f'"{os.path.abspath(__file__)}" '; ico = str(Path(__file__).with_name("luna.ico"))
+    prof = f' "--luna-profile={PROFILE}"' if PROFILE else ""
+    return [("Nowa karta", exe, pre + "--luna-new-tab" + prof, ico, "Otwiera nową kartę w Lunie"),
+            ("Nowe okno prywatne", exe, pre + "--luna-private" + prof, ico,
+             "Okno bez zapisywania historii, ciasteczek i haseł")]
+
+
+def set_jump_list():
+    """Windows: zadania „Nowa karta” i „Nowe okno prywatne” po kliknięciu prawym przyciskiem ikony Luny na pasku zadań.
+    Działa w zainstalowanej Lunie (Luna.exe); ze źródeł tylko z LUNA_JUMPLIST=1, żeby nie nadpisać listy zainstalowanej."""
+    if sys.platform != "win32" or not (getattr(sys, "frozen", False) or os.environ.get("LUNA_JUMPLIST")):
+        return False
+    vp = ctypes.c_void_p; wp = ctypes.c_wchar_p
+    try:
+        lst = _Com("{77f10cf0-3db5-4966-b520-b7c54fd35ed6}", "{6332debf-87b5-4670-90c0-5e57b408a49e}")   # DestinationList
+    except Exception:
+        return False
+    try:
+        lst.call(3, app_user_model_id(), argtypes=(wp,))   # SetAppID – ta sama co AppUserModelID procesu
+        slots, removed = ctypes.c_uint(), vp()
+        if lst.call(4, ctypes.byref(slots), ctypes.byref(_guid(_IID_OBJECT_ARRAY)), ctypes.byref(removed),
+                    argtypes=(vp, vp, vp)) != 0:   # BeginList
+            return False
+        _Com(ptr=removed).release()
+        col = _Com("{2d3468c1-36a7-43b6-ac24-d3f02fd9607a}", "{5632b1a4-e38a-400a-928a-d4cd63230295}")   # IObjectCollection
+        title_key = _PROPKEY(_guid("{F29F85E0-4FF9-1068-AB91-08002B27B3D9}"), 2)   # PKEY_Title
+        for title, exe, args, ico, desc in jump_list_tasks():
+            link = _Com("{00021401-0000-0000-C000-000000000046}", "{000214F9-0000-0000-C000-000000000046}")   # IShellLinkW
+            link.call(20, exe, argtypes=(wp,))            # SetPath
+            link.call(11, args, argtypes=(wp,))           # SetArguments
+            link.call(7, desc, argtypes=(wp,))            # SetDescription
+            link.call(17, ico, 0, argtypes=(wp, ctypes.c_int))   # SetIconLocation
+            store = link.query("{886d8eeb-8cf2-4446-8d02-cdba1dbdcf99}")   # IPropertyStore
+            buf = ctypes.create_unicode_buffer(title); pv = _PROPVARIANT(); pv.vt = 31; pv.p = ctypes.cast(buf, vp).value
+            store.call(6, ctypes.byref(title_key), ctypes.byref(pv), argtypes=(vp, vp)); store.call(7); store.release()
+            col.call(5, link.p, argtypes=(vp,)); link.release()   # AddObject
+        arr = col.query(_IID_OBJECT_ARRAY)
+        ok = lst.call(7, arr.p, argtypes=(vp,)) == 0 and lst.call(8) == 0   # AddUserTasks, CommitList
+        arr.release(); col.release()
+        return ok
+    except Exception:
         try:
-            old = ERROR_LOG.read_text(encoding="utf-8") if ERROR_LOG.exists() else ""
-            entry = f"--- {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n{text}\n"
-            ERROR_LOG.write_text((old + entry)[-256 * 1024:], encoding="utf-8")
+            lst.call(11)   # AbortList
         except Exception:
             pass
-    sys.excepthook = hook
+        return False
+    finally:
+        lst.release()
 
 
 if __name__ == "__main__":
@@ -17458,7 +17961,7 @@ if __name__ == "__main__":
     if sys.platform == "win32":  # własna ikona na pasku zadań (a nie ikona Pythona)
         try:
             import ctypes
-            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("pl.luna.browser" + ("." + PROFILE if PROFILE else ""))
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(app_user_model_id())
         except Exception:
             pass
     install_error_guard()
@@ -17474,12 +17977,13 @@ if __name__ == "__main__":
         self_uninstall("--quiet" not in sys.argv)
         sys.exit(0)
     _lock = profile_lock(PROFILE)   # ten sam profil w dwóch procesach zepsułby dane przeglądarki
-    _urls = startup_urls(sys.argv)
+    _urls = startup_urls(sys.argv); _cmd = startup_cmd(sys.argv)
     if not _lock.tryLock(200):
-        if forward_to_running(_urls):   # Luna już działa – link otworzy się tam w nowej karcie
+        if forward_to_running(_urls, _cmd):   # Luna już działa – link (albo polecenie z listy skoków) trafia tam
             sys.exit(0)
         QMessageBox.information(None, "Luna", f"Profil „{PROFILE or 'Główny'}” jest już otwarty w innym oknie Luny.")
         sys.exit(0)
+    install_crash_log()
     migrate_old_data()
     load_local_fonts()
     app.setApplicationName("Luna"); app.setWindowIcon(app_icon())
@@ -17488,6 +17992,8 @@ if __name__ == "__main__":
     _srv = listen_for_instances(app, w)
     for _u in _urls:   # link, którym uruchomiono Lunę (np. z innego programu)
         QTimer.singleShot(300, lambda u=_u: w.open_url_new_tab(u))
+    if _cmd:   # start z listy skoków, gdy Luna nie działała
+        QTimer.singleShot(400, lambda: run_instance_cmd(w, _cmd))
     if "--luna-smoke-test" in sys.argv:   # budowanie wydania: start, wczytanie strony, zamknięcie (kod 0 = działa)
         def _smoke_done():
             t = w.cur()
