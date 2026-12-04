@@ -1,6 +1,7 @@
 """Pakiet MSIX Luny dla Sklepu Microsoft – z gotowego folderu dist/Luna (PyInstaller).
 
 Użycie:  python packaging/msix/build_msix.py --version 1.0.18 [--name ...] [--publisher ...] [--publisher-name ...]
+         [--display-name ...]
 Wynik:   dist/sklep/Luna-<wersja>-Windows-Store.msix – BEZ podpisu: Sklep Microsoft podpisuje pakiet sam przy
          wysłaniu. Tożsamość (--name, --publisher, --publisher-name) podaje Partner Center → Tożsamość produktu;
          bez niej powstaje pakiet testowy (tożsamość „Luna.Test”), którego Sklep nie przyjmie.
@@ -44,9 +45,10 @@ def xml_attr(s):
     return s.replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;").replace(">", "&gt;")
 
 
-def manifest(name, publisher, publisher_name, version):
+def manifest(name, publisher, publisher_name, version, display_name="Luna"):
     t = (HERE / "AppxManifest.xml").read_text(encoding="utf-8")
-    for k, v in (("NAME", name), ("PUBLISHER", publisher), ("PUBLISHER_NAME", publisher_name), ("VERSION", version)):
+    for k, v in (("NAME", name), ("PUBLISHER", publisher), ("PUBLISHER_NAME", publisher_name), ("VERSION", version),
+                 ("DISPLAY_NAME", display_name)):
         t = t.replace("{{" + k + "}}", xml_attr(v))
     if re.search(r"\{\{[A-Z_]+\}\}", t):
         raise SystemExit("W manifeście zostało niewypełnione pole")
@@ -79,6 +81,7 @@ def main():
     ap.add_argument("--name", default="")
     ap.add_argument("--publisher", default="")
     ap.add_argument("--publisher-name", default="")
+    ap.add_argument("--display-name", default="", help="nazwa zarezerwowana w Partner Center")
     ap.add_argument("--src", default=str(ROOT / "dist" / "Luna"))
     ap.add_argument("--out", default=str(ROOT / "dist" / "sklep"))
     ap.add_argument("--manifest-only", action="store_true", help="tylko folder z manifestem i ikonami (sprawdzanie)")
@@ -96,7 +99,7 @@ def main():
         if not (src / "Luna.exe").is_file():
             raise SystemExit(f"Brak {src / 'Luna.exe'} – najpierw zbuduj Lunę (PyInstaller)")
         shutil.copytree(src, stage)
-    (stage / "AppxManifest.xml").write_text(manifest(name, publisher, publisher_name, ver), encoding="utf-8")
+    (stage / "AppxManifest.xml").write_text(manifest(name, publisher, publisher_name, ver, a.display_name or "Luna"), encoding="utf-8")
     make_assets(stage / "Assets")
     if a.manifest_only:
         print(stage); return

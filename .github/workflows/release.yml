@@ -188,7 +188,8 @@ jobs:
           Write-Host "Samoinstalacja z .zip, uruchomienie i odinstalowanie działają."
 
       # Sklep Microsoft: pakiet MSIX bez podpisu – podpisuje go Sklep przy wysłaniu (instrukcja: packaging/msix/SKLEP.md).
-      # Tożsamość z Partner Center w zmiennych repozytorium MSIX_IDENTITY_NAME, MSIX_PUBLISHER, MSIX_PUBLISHER_NAME;
+      # Tożsamość z Partner Center w zmiennych repozytorium MSIX_IDENTITY_NAME, MSIX_PUBLISHER, MSIX_PUBLISHER_NAME
+      # i nazwa zarezerwowana w Sklepie MSIX_DISPLAY_NAME;
       # bez nich powstaje pakiet testowy. Pakiet nie trafia do wydania na GitHubie – tylko do plików przebiegu.
       - name: Pakiet MSIX (Sklep Microsoft)
         if: runner.os == 'Windows'
@@ -197,7 +198,8 @@ jobs:
           MSIX_NAME: ${{ vars.MSIX_IDENTITY_NAME }}
           MSIX_PUB: ${{ vars.MSIX_PUBLISHER }}
           MSIX_PUB_NAME: ${{ vars.MSIX_PUBLISHER_NAME }}
-        run: python packaging/msix/build_msix.py --version "${{ steps.ver.outputs.v }}" --name "$env:MSIX_NAME" --publisher "$env:MSIX_PUB" --publisher-name "$env:MSIX_PUB_NAME"
+          MSIX_DISPLAY: ${{ vars.MSIX_DISPLAY_NAME }}
+        run: python packaging/msix/build_msix.py --version "${{ steps.ver.outputs.v }}" --name "$env:MSIX_NAME" --publisher "$env:MSIX_PUB" --publisher-name "$env:MSIX_PUB_NAME" --display-name "$env:MSIX_DISPLAY"
 
       - name: Test pakietu MSIX (instalacja, uruchomienie jako aplikacja ze Sklepu, odinstalowanie)
         if: runner.os == 'Windows'

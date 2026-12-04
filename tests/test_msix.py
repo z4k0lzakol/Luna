@@ -23,11 +23,13 @@ def check(name, cond, detail=""):
 
 check("version 1.0.18 -> 1.0.18.0", bm.msix_version("1.0.18") == "1.0.18.0")
 check("version 2.3.4-beta -> 2.3.4.0", bm.msix_version("2.3.4") == "2.3.4.0")
-m = bm.manifest("12345Kasper.Luna", "CN=ABCD-1234", "Kasper & Co", "1.0.18.0")
+m = bm.manifest("12345Kasper.Luna", "CN=ABCD-1234", "Kasper & Co", "1.0.18.0", "Luna Web Browser")
 doc = xml.dom.minidom.parseString(m.encode("utf-8"))
 ident = doc.getElementsByTagName("Identity")[0]
 check("identity filled", ident.getAttribute("Name") == "12345Kasper.Luna" and ident.getAttribute("Publisher") == "CN=ABCD-1234"
       and ident.getAttribute("Version") == "1.0.18.0")
+check("display name = reserved Store name", doc.getElementsByTagName("DisplayName")[0].firstChild.data == "Luna Web Browser"
+      and doc.getElementsByTagName("uap:VisualElements")[0].getAttribute("DisplayName") == "Luna Web Browser")
 check("publisher name escaped", doc.getElementsByTagName("PublisherDisplayName")[0].firstChild.data == "Kasper & Co")
 apps = doc.getElementsByTagName("Application")
 check("one full-trust app with id Luna", len(apps) == 1 and apps[0].getAttribute("Id") == "Luna"

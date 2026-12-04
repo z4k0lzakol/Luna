@@ -24,7 +24,8 @@ Co Luna robi inaczej, gdy działa jako aplikacja ze Sklepu (rozpoznaje to sama �
    `Package/Identity/Name`, `Package/Identity/Publisher` (zaczyna się od `CN=`) i
    `Package/Properties/PublisherDisplayName`. To nie są hasła – możesz je wkleić mi w czacie, a ustawię je w GitHubie,
    albo sam dodaj je w repozytorium: Settings → Secrets and variables → Actions → **Variables**:
-   `MSIX_IDENTITY_NAME`, `MSIX_PUBLISHER`, `MSIX_PUBLISHER_NAME`.
+   `MSIX_IDENTITY_NAME`, `MSIX_PUBLISHER`, `MSIX_PUBLISHER_NAME`, a także `MSIX_DISPLAY_NAME` – nazwę zarezerwowaną
+   w kroku 2 (pakiet musi nosić dokładnie tę nazwę). **Stan:** zarezerwowano „Luna Web Browser”, zmienne są ustawione.
 4. **Pakiet:** Actions → „Wydanie Luny” → Run workflow (albo nowy tag `v…`). Po przebiegu w plikach przebiegu jest
    `Sklep-Microsoft-MSIX` z plikiem `Luna-<wersja>-Windows-Store.msix`. CI sprawdza go przed udostępnieniem:
    instaluje kopię podpisaną certyfikatem testowym, uruchamia Lunę jako aplikację z pakietu i odinstalowuje.
