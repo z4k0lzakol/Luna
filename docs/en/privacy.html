@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy policy – Luna</title>
+<meta name="description" content="How Luna treats your data: everything stays on your computer, with no accounts and no Luna servers.">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta name="theme-color" content="#0a0a0a">
+<link rel="alternate" hreflang="pl" href="https://z4k0lzakol.github.io/Luna/privacy.html">
+<link rel="alternate" hreflang="en" href="https://z4k0lzakol.github.io/Luna/en/privacy.html">
+<link rel="stylesheet" href="../legal.css">
+</head>
+<body>
+<nav><div class="wrap">
+  <a class="brand" href="./"><img src="../img/logo.png" alt="">Luna</a>
+  <div class="links"><a href="./">Home</a><a class="on" href="privacy.html">Privacy</a>
+    <a href="terms.html">Terms</a><a href="licenses.html">Licenses</a><a href="../privacy.html" lang="pl" title="Polski">PL</a></div>
+</div></nav>
+
+<div class="page">
+<aside class="toc"><b>On this page</b>
+  <a href="#summary">In short</a><a href="#who">Who is responsible</a><a href="#local">Data on your computer</a>
+  <a href="#services">Third-party services</a><a href="#phone">Luna on your phone</a><a href="#signin">Signing in to websites</a>
+  <a href="#sync">Sync and backup</a><a href="#website">This website</a><a href="#rights">Your rights</a><a href="#children">Children</a>
+  <a href="#changes">Changes and contact</a></aside>
+
+<article>
+<h1>Privacy policy</h1>
+<p class="meta">Effective from 14 November 2026 (update: Linux and macOS versions) · applies to the Luna program and the website z4k0lzakol.github.io/Luna ·
+  this is a translation; the <a href="../privacy.html">Polish version</a> is authoritative</p>
+
+<div class="box hi" id="summary">
+<p><b>In short:</b> Luna runs entirely on your computer. There are no accounts, no servers of its own, no ads and no analytics.
+Luna's author does not collect, receive or sell any of your data. Third-party services receive only what is needed for the
+feature you use (e.g. a page's text goes to the translator after you click “Translate”) – the list is below.</p>
+</div>
+
+<h2 id="who">Who is responsible for Luna</h2>
+<p>Luna is made by the author of the project published on GitHub as
+<a href="https://github.com/z4k0lzakol/Luna">z4k0lzakol/Luna</a> (the “Author”). Because Luna sends no data to the Author,
+the Author does not process your personal data in connection with your use of the program. The data you enter and browse in Luna
+is under your control on your computer. Third-party services you connect to through Luna process data according to their own
+privacy policies.</p>
+
+<h2 id="local">Data stored on your computer</h2>
+<p>In your user folder (files and folders starting with <code>.luna</code>) Luna stores:</p>
+<ul>
+  <li>tiles, bookmarks, browsing history, the “Read later” list, highlights and notes, settings and the tab session;</li>
+  <li>the browser profile: cookies, website sign-ins, cache, site permissions;</li>
+  <li>saved passwords, 2FA codes and addresses – <b>encrypted</b> by the operating system (Windows DPAPI; on Linux and macOS – the system keyring), accessible only to your account;</li>
+  <li>the program's error log (<code>.luna_bledy.log</code>) – local only, never sent anywhere.</li>
+</ul>
+<p>You can delete history, cookies, cache and passwords from Luna's menu (Clear browsing data, Ctrl+Shift+Del), and all data by deleting these files.
+Luna profiles keep separate data in the <code>.luna_profile_uzytkownikow</code> folder.</p>
+
+<h2 id="services">Connections to third-party services</h2>
+<p>Like any browser, Luna connects to the websites you open – they see your IP address and the data you send them.
+In addition, some of Luna's features use third-party services:</p>
+<div class="tablewrap"><table>
+<tr><th>Feature</th><th>Service</th><th>What the service receives</th><th>When / how to turn it off</th></tr>
+<tr><td>Search and suggestions</td><td>the search engine you chose (Brave, Google, DuckDuckGo…)</td><td>the text you type</td><td>while typing; turn off “Web suggestions” in Settings → Features</td></tr>
+<tr><td>Translating pages and selections</td><td>Google Translate</td><td>the page or selected text</td><td>only after you click “Translate”</td></tr>
+<tr><td>Translator widget</td><td>MyMemory (translated.net)</td><td>the text you type</td><td>only when you use the widget</td></tr>
+<tr><td>Search by image</td><td>Google Lens</td><td>the selected part of the page or the image</td><td>only when you choose this option</td></tr>
+<tr><td>AI panel and messengers</td><td>the service you chose (e.g. ChatGPT, Claude, WhatsApp)</td><td>what you type; with “Summarize page” – the page's text</td><td>only when you use the panel; the features can be turned off in Settings</td></tr>
+<tr><td>Weather</td><td>Open-Meteo; ipwho.is</td><td>the city's coordinates; your IP address to estimate an approximate location when no city is chosen</td><td>when the Weather widget is on; choose a city to avoid IP-based location</td></tr>
+<tr><td>Markets and currencies</td><td>CoinGecko, Yahoo Finance, ExchangeRate-API</td><td>ticker names (no data about you)</td><td>when the widget is on</td></tr>
+<tr><td>Parcels</td><td>InPost (API); carriers' websites</td><td>the tracking number you enter</td><td>when you track a parcel</td></tr>
+<tr><td>Tile icons</td><td>the tile's website; DuckDuckGo icon service</td><td>the tile's domain name</td><td>when you add a tile</td></tr>
+<tr><td>Password leak check</td><td>Have I Been Pwned</td><td>the first 5 characters of the password's SHA-1 hash (never the password)</td><td>only after you click “Check”</td></tr>
+<tr><td>Skipping sponsor segments on YouTube</td><td>SponsorBlock (sponsor.ajay.app)</td><td>4 characters of the video ID's hash</td><td>on YouTube; turn off in Settings → Features</td></tr>
+<tr><td>Ad blocking</td><td>filter-list servers (GitHub, EasyList and others)</td><td>a plain download of the list file</td><td>every few days</td></tr>
+<tr><td>Spelling dictionaries, fonts</td><td>Google servers</td><td>a plain file download</td><td>once</td></tr>
+<tr><td>Updates</td><td>GitHub</td><td>a plain check of the latest version number (no data about you)</td><td>after start-up and every 12 hours; turn off in Settings → Features. Luna from the Microsoft Store does not check GitHub – the Store updates it</td></tr>
+</table></div>
+<p>These services operate under their own terms and privacy policies. Luna adds no user identifiers to the requests.</p>
+
+<h2 id="phone">Luna on your phone (preview)</h2>
+<p>The Android and iPhone app connects to the same services as Luna on the computer: it downloads filter lists on first launch and
+every few days (EasyList, EasyPrivacy, Peter Lowe, Polish Filters), weather from Open-Meteo (the coordinates of the chosen place –
+can be turned off in Settings) and search suggestions from the chosen search engine (the text you type – turn off “Web suggestions”
+in Settings). The app fetches a visited site's icon from that same site (the icon address given by the site, at most once a week,
+in normal tabs only) and keeps it on the phone – turn off “Site icons” in Settings; “Clear history” also deletes stored icons.
+Downloads are fetched by Android's system download manager from the file's server (with that site's cookies, as in any browser)
+into the Downloads/Luna folder. The AI assistant and messengers open their websites only after you choose them. Tabs, history,
+bookmarks, notes, tasks and the remembered state of pages (back history, scroll position) stay on the phone; private tabs save
+nothing. The app has no accounts and no telemetry, and Google Safe Browsing is turned off.</p>
+
+<h2 id="signin">Signing in to websites</h2>
+<p>Luna has no widgets or integrations that connect to your accounts in other services, and it does not download data from them.
+When you sign in to a website (e.g. Gmail, Discord, Claude) in a Luna tab or panel, you sign in directly on that website, as in any
+browser – the session stays in Luna's local profile.</p>
+
+<h2 id="sync">Sync and backup</h2>
+<p>Sync (optional) saves Luna's data in a folder you choose – e.g. OneDrive or Google Drive on your computer. The file is encrypted
+with a sync password that the Author does not know. A backup goes only where you save it and is also encrypted with your password.
+A forgotten password cannot be recovered.</p>
+
+<h2 id="website">This website</h2>
+<p>The website z4k0lzakol.github.io/Luna is hosted by GitHub Pages (GitHub, Inc.). It uses no cookies, analytics or tracking scripts
+and needs no cookie consent. GitHub may record technical visit data (e.g. the IP address) for security purposes – in line with
+<a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">GitHub's privacy statement</a>.</p>
+
+<h2 id="rights">Your rights</h2>
+<p>Because the Author does not have your data, you don't need to ask for anything: you can review, export (backup, bookmark export)
+and delete all your data yourself in Luna at any time. Your GDPR rights (access, rectification, erasure, objection, a complaint to a
+data protection authority) regarding third-party services are exercised with their providers.</p>
+
+<h2 id="children">Children</h2>
+<p>Luna is not directed at children under 13. Younger children should use it under the supervision of a parent or guardian.</p>
+
+<h2 id="changes">Changes and contact</h2>
+<p>Changes to this policy are indicated by the date at the top of the page, and important changes are described in the “What's new”
+window in Luna. Questions and reports: <a href="https://github.com/z4k0lzakol/Luna/issues">Luna project issues on GitHub</a>.
+See also the <a href="terms.html">terms of use</a> and <a href="licenses.html">licenses</a>.</p>
+</article>
+</div>
+
+<footer><div class="wrap">
+  <a class="brand" href="./" style="font-size:15px"><img src="../img/logo.png" alt="" style="width:22px;height:22px">Luna</a>
+  <span>Free software under the GNU GPL v3.</span>
+  <span style="margin-left:auto"><a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a> ·
+    <a href="licenses.html">Licenses</a> · <a href="https://github.com/z4k0lzakol/Luna">GitHub</a></span>
+</div></footer>
+</body>
+</html>
