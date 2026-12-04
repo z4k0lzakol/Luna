@@ -80,6 +80,10 @@ Klucze są tylko w sekretach GitHuba – nigdy w repozytorium.
    `MSSTORE_TENANT_ID`, `MSSTORE_SELLER_ID`, `MSSTORE_CLIENT_ID`, `MSSTORE_CLIENT_SECRET`.
    Zmienna `MSSTORE_PRODUCT_ID` (9N8CKGTBW088) jest już ustawiona.
 
+**Stan (04.12.2026):** skonfigurowane – katalog LunaBrowser.onmicrosoft.com, aplikacja „Luna GitHub” (Manager),
+wszystkie cztery sekrety w GitHubie. Połączenie sprawdza ręczny przebieg „Sklep Microsoft – test połączenia”
+(`.github/workflows/store-check.yml`) – tylko logowanie i stan zgłoszenia, niczego nie wysyła.
+
 Klucz ma datę ważności (zwykle 1–2 lata) – po wygaśnięciu wysyłka zgłosi błąd logowania i trzeba dodać nowy.
 
 ## A plik do pobrania z GitHuba?
