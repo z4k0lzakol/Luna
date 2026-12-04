@@ -38,7 +38,8 @@ Co Luna robi inaczej, gdy działa jako aplikacja ze Sklepu (rozpoznaje to sama �
      „Luna is a desktop web browser built with Qt WebEngine (Chromium). It is a classic Win32 desktop application
      packaged as MSIX; runFullTrust is required to run the browser executable and its Chromium helper processes.”
    - *Opis w sklepie:* teksty z `mobile/fastlane/metadata/android/pl-PL` i `en-US` (pełny opis pasuje także do
-     komputera), zrzuty ekranu komputera – co najmniej jeden, najlepiej 1920 × 1080.
+     komputera), zrzuty ekranu komputera – gotowe w `packaging/msix/zrzuty/` (1920 × 1080: ekran startowy, strona,
+     dwie strony obok siebie, tryb czytania; zrobione na czystym profilu, bez niczyich danych).
 6. **Certyfikacja** trwa zwykle od kilku godzin do kilku dni. Po przyjęciu Luna jest w Sklepie, podpisana przez
    Microsoft.
 
