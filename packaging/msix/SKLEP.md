@@ -53,10 +53,34 @@ certyfikacja zakwestionuje wersję, w uwagach dla testerów warto napisać o pop
 przenosi je z bieżącego Chromium), a w razie odmowy – podnieść PyQt6 do nowszego wydania (patrz uwaga o Smart App
 Control w `packaging/requirements-build.txt`).
 
-## Każda nowa wersja
+## Każda nowa wersja – automatycznie
 
-Podnieś `VERSION` w `luna.py`, zbuduj (tag `v…`), a w Partner Center utwórz nowe zgłoszenie z nowym plikiem `.msix`.
-Sklep sam rozsyła aktualizację użytkownikom wersji ze Sklepu.
+Tag `v…` buduje pakiet, a zadanie „Wysłanie do Sklepu Microsoft” w `release.yml` tworzy nowe zgłoszenie
+(`msstore publish`) i wysyła je do certyfikacji. Po przejściu certyfikacji Sklep sam rozsyła aktualizację. Wersja w
+pakiecie pochodzi z `VERSION` w `luna.py` – każda nowa musi być wyższa od poprzedniej.
+
+Ograniczenia: pierwsze wydanie trzeba było zrobić ręcznie (zrobione); nowe zgłoszenie nie powstanie, dopóki
+poprzednie jest w certyfikacji – wtedy zadanie kończy się błędem i wystarczy je później uruchomić ponownie
+(Actions → przebieg → „Re-run failed jobs”). Opis, zrzuty i logo zostają z poprzedniego zgłoszenia.
+
+### Jednorazowa konfiguracja kluczy (Twoje kroki)
+
+Wysyłkę wykonuje aplikacja Microsoft Entra ID (dawniej Azure AD) z uprawnieniami do Twojego konta w Partner Center.
+Klucze są tylko w sekretach GitHuba – nigdy w repozytorium.
+
+1. **Katalog Entra:** Partner Center → ikona koła zębatego → Account settings → **Tenants**. Jeśli nie ma żadnego,
+   „Create new” (darmowy katalog; konto Microsoft prywatne nie wystarcza do logowania API).
+2. **Aplikacja:** Account settings → **User management** → zakładka **Microsoft Entra applications** →
+   „Create Microsoft Entra application” (albo dodaj istniejącą), nazwa np. `Luna GitHub`, rola **Manager**.
+3. **Klucz:** w szczegółach tej aplikacji w Partner Center „Add new key” (albo w https://entra.microsoft.com →
+   App registrations → aplikacja → Certificates & secrets → New client secret). Skopiuj wartość od razu – później
+   nie da się jej zobaczyć. Zapisz też **Client ID** (Application ID) i **Tenant ID** z tej samej strony.
+4. **Seller ID:** Account settings → Legal info / Developer settings → **Seller ID**.
+5. **GitHub:** repozytorium → Settings → Secrets and variables → Actions → **Secrets** → dodaj:
+   `MSSTORE_TENANT_ID`, `MSSTORE_SELLER_ID`, `MSSTORE_CLIENT_ID`, `MSSTORE_CLIENT_SECRET`.
+   Zmienna `MSSTORE_PRODUCT_ID` (9N8CKGTBW088) jest już ustawiona.
+
+Klucz ma datę ważności (zwykle 1–2 lata) – po wygaśnięciu wysyłka zgłosi błąd logowania i trzeba dodać nowy.
 
 ## A plik do pobrania z GitHuba?
 
