@@ -224,7 +224,8 @@ Plany na kolejne wersje:
 
 - [x] **Instalator** dla Windows, AppImage dla Linuksa i obraz .dmg dla macOS – bez instalowania Pythona.
 - [x] **Wydania na GitHubie** – każda wersja z instrukcją i plikami do pobrania; Luna sama wykrywa nowe wydania.
-- [ ] **Podpis cyfrowy** – Windows i macOS nie pokażą już ostrzeżeń przy pierwszym uruchomieniu.
+- [ ] **Luna w Sklepie Microsoft** jako „Luna Web Browser” – wersja podpisana przez Microsoft, której nie blokuje Inteligentna kontrola aplikacji; aktualizacje wysyła sam GitHub ([`packaging/msix/SKLEP.md`](packaging/msix/SKLEP.md)). Zgłoszona, czeka na certyfikację.
+- [ ] **Podpis cyfrowy plików z GitHuba** – Windows i macOS nie pokażą już ostrzeżeń przy pierwszym uruchomieniu.
 - [x] **Luna na Androida** (wersja testowa, [`mobile/`](mobile/)) – ekran główny z widgetami, karty i przestrzenie, menu w arkuszu, asystent AI i komunikatory, dwie strony na ekranie, podpowiedzi wyszukiwania, układ poziomy i blokada reklam.
 - [ ] **Luna w F-Droid i Google Play** – opisy, ikona i zrzuty ekranu są gotowe ([`mobile/SKLEPY.md`](mobile/SKLEPY.md)); zostało zgłoszenie.
 - [ ] **Luna na iPhone'a i iPada** – aplikacja jest gotowa w kodzie; do udostępnienia potrzebny jest podpis Apple.
@@ -252,7 +253,7 @@ Zasady podpisywania kodu (code signing policy) wydań Luny dla Windows.
 
 Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
 
-> **Stan:** obecne wydania nie są jeszcze podpisane. W przygotowaniu jest wersja w Sklepie Microsoft – podpisana przez Microsoft – oraz zgłoszenie do SignPath Foundation dla plików z GitHuba.
+> **Stan:** pliki z GitHuba nie są jeszcze podpisane. Wersja w Sklepie Microsoft – podpisana przez Microsoft – jest zgłoszona i czeka na certyfikację; zgłoszenie do SignPath Foundation dla plików z GitHuba jest w przygotowaniu.
 
 - **Co jest podpisywane:** tylko pliki zbudowane automatycznie z kodu źródłowego tego repozytorium przez GitHub Actions (`.github/workflows/release.yml`): `Luna.exe` i instalator `Luna-Windows-Setup.exe`. Biblioteki innych projektów (np. Qt, PyQt6, Python) są dołączane bez zmian.
 - **Committers and reviewers:** [z4k0lzakol](https://github.com/z4k0lzakol) – Luna to projekt jednoosobowy; zmiany od innych osób (pull requesty) są przeglądane przed włączeniem.

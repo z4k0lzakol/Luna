@@ -325,7 +325,7 @@
       <div class="card"><div class="ico"><svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10 18.5h4"/></svg></div>
         <h3>Android (wersja testowa)</h3><p>Na telefonie pobierz <a href="https://github.com/z4k0lzakol/Luna/releases/latest/download/Luna-Android.apk"><code>Luna-Android.apk</code></a> i otwórz – Android zapyta o zgodę na instalację spoza Sklepu Play. Wersja na iPhone'a pojawi się później (wymaga podpisu Apple).</p></div>
     </div>
-    <p class="note"><b>Inteligentna kontrola aplikacji (Windows 11):</b> jeśli jest u Ciebie włączona, Windows na razie zablokuje Lunę z wydania – nie pozwala uruchamiać nowych programów bez podpisu cyfrowego, a podpis Luny jest w przygotowaniu. Do tego czasu uruchom Lunę z kodu źródłowego (poniżej). Bez podpisu przy pierwszym uruchomieniu Windows może pokazać „System Windows ochronił ten komputer”
+    <p class="note"><b>Inteligentna kontrola aplikacji (Windows 11):</b> jeśli jest u Ciebie włączona, Windows na razie zablokuje Lunę z wydania – nie pozwala uruchamiać nowych programów bez podpisu cyfrowego. Rozwiązaniem będzie <b>Luna Web Browser ze Sklepu Microsoft</b> – wersja podpisana przez Microsoft, aktualizowana przez Sklep; jest teraz w certyfikacji i pojawi się w Sklepie po jej zakończeniu. Do tego czasu uruchom Lunę z kodu źródłowego (poniżej). Bez podpisu przy pierwszym uruchomieniu Windows może pokazać „System Windows ochronił ten komputer”
       (kliknij <b>Więcej informacji → Uruchom mimo to</b>), a macOS – „Rzecz »Luna« nie została otwarta” (obejście – w karcie macOS wyżej). Pierwsze uruchomienie otworzy przewodnik,
       który pokaże, co gdzie jest, i przeniesie Twoje zakładki, historię i hasła. Nowe wersje Luna pobiera i instaluje sama
       (na Windows, macOS i Linuksie – po sprawdzeniu sumy kontrolnej, przy zamknięciu; wyłączysz to w Ustawienia → Aktualizacje).</p>
@@ -347,13 +347,13 @@ python luna.py<button class="copy">Kopiuj</button></div>
       <div class="phase now"><span class="tag">Teraz</span><h3>Luna 1.0</h3><ul>
         <li>instalator Windows, AppImage dla Linuksa, .dmg dla macOS,</li><li>podział ekranu, profile, AI, komunikatory,</li>
         <li>blokada reklam, hasła, 2FA,</li><li>nowy wygląd, dźwięki i automatyczne aktualizacje,</li>
-        <li>Luna na Androida (wersja testowa).</li></ul></div>
+        <li>Luna na Androida (wersja testowa),</li><li>połączone urządzenia: parowanie kodem QR, strony i pliki między telefonem a komputerem.</li></ul></div>
       <div class="phase"><span class="tag">Wkrótce</span><h3>Podpis i wygoda</h3><ul>
-        <li>podpis cyfrowy (bez ostrzeżeń przy instalacji),</li>
+        <li>Luna w Sklepie Microsoft – podpisana przez Microsoft (w certyfikacji),</li>
+        <li>podpis cyfrowy plików z GitHuba (bez ostrzeżeń przy instalacji),</li>
         <li>jasny motyw i kolor akcentu.</li></ul></div>
-      <div class="phase"><span class="tag">Później</span><h3>iPhone i połączenie urządzeń</h3><ul>
-        <li>aplikacja na iPhone'a i iPada,</li><li>Luna na Androida w Sklepie Play,</li>
-        <li>połączenie z komputerem kodem QR.</li></ul></div>
+      <div class="phase"><span class="tag">Później</span><h3>iPhone i Sklep Play</h3><ul>
+        <li>aplikacja na iPhone'a i iPada,</li><li>Luna na Androida w Sklepie Play.</li></ul></div>
     </div>
     <div class="flow"><span class="box">Pobierz Lunę</span><span class="arr">→</span>
       <span class="box">Zainstaluj</span><span class="arr">→</span><span class="box">Przewodnik pokazuje Lunę i przenosi dane</span>
@@ -409,7 +409,7 @@ python luna.py<button class="copy">Kopiuj</button></div>
     <div class="card" style="max-width:860px">
       <p style="color:#d9d9d9">Free code signing provided by <a href="https://about.signpath.io">SignPath.io</a>, certificate by
         <a href="https://signpath.org">SignPath Foundation</a>.</p>
-      <p><b style="color:#f0b232">Stan:</b> obecne wydania nie są jeszcze podpisane. W przygotowaniu jest wersja w Sklepie Microsoft – podpisana przez Microsoft – oraz zgłoszenie do SignPath Foundation dla plików z GitHuba.</p>
+      <p><b style="color:#f0b232">Stan:</b> pliki z GitHuba nie są jeszcze podpisane. Wersja w Sklepie Microsoft – podpisana przez Microsoft – jest zgłoszona i czeka na certyfikację; zgłoszenie do SignPath Foundation dla plików z GitHuba jest w przygotowaniu.</p>
       <ul style="color:#a9a9a9; font-size:15px; line-height:1.7; padding-left:20px">
         <li><b>Co jest podpisywane:</b> tylko pliki zbudowane automatycznie z kodu źródłowego
           <a href="https://github.com/z4k0lzakol/Luna">repozytorium Luny</a> przez GitHub Actions – <code>Luna.exe</code> i instalator
