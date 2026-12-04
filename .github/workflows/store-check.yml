@@ -1,0 +1,31 @@
+# Sklep Microsoft: test połączenia z Partner Center (ręcznie, Actions → Run workflow). Tylko logowanie kluczami
+# MSSTORE_* i odczyt stanu zgłoszenia Luny – niczego nie wysyła. Wysyłka nowych wersji jest w release.yml (zadanie „sklep”).
+name: Sklep Microsoft – test połączenia
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Logowanie i stan zgłoszenia
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      MSSTORE_TENANT_ID: ${{ secrets.MSSTORE_TENANT_ID }}
+      MSSTORE_SELLER_ID: ${{ secrets.MSSTORE_SELLER_ID }}
+      MSSTORE_CLIENT_ID: ${{ secrets.MSSTORE_CLIENT_ID }}
+      MSSTORE_CLIENT_SECRET: ${{ secrets.MSSTORE_CLIENT_SECRET }}
+      MSSTORE_PRODUCT_ID: ${{ vars.MSSTORE_PRODUCT_ID }}
+    steps:
+      - uses: microsoft/microsoft-store-apppublisher@v1.4
+      - name: Logowanie do Partner Center
+        shell: pwsh
+        run: msstore reconfigure --tenantId $env:MSSTORE_TENANT_ID --sellerId $env:MSSTORE_SELLER_ID --clientId $env:MSSTORE_CLIENT_ID --clientSecret $env:MSSTORE_CLIENT_SECRET
+      - name: Stan zgłoszenia Luny
+        shell: pwsh
+        run: |
+          msstore submission status $env:MSSTORE_PRODUCT_ID
+          if ($LASTEXITCODE -ne 0) { throw "Nie udało się odczytać stanu zgłoszenia" }
