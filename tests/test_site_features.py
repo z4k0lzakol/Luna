@@ -724,6 +724,8 @@ def resilience():
     tasks = luna.jump_list_tasks()
     check("jump list tasks: Nowa karta, Nowe okno prywatne", [x[0] for x in tasks] == ["Nowa karta", "Nowe okno prywatne"]
           and "--luna-new-tab" in tasks[0][2] and "--luna-private" in tasks[1][2], tasks)
+    check("not an MSIX package when run from source", luna.msix_family() == ""
+          and luna.app_user_model_id().startswith("pl.luna.browser") and luna.can_self_install() is False)
     check("startup command parsed", luna.startup_cmd(["x", "--luna-private"]) == "private"
           and luna.startup_cmd(["x", "--luna-new-tab"]) == "new-tab" and luna.startup_cmd(["x"]) == "")
     # postęp pobierania na pasku zadań

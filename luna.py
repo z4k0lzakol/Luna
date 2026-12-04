@@ -6937,6 +6937,11 @@ def page_updates(dlg):
     w, l = page_box("Aktualizacje", "Luna aktualizuje się z repozytorium na GitHubie: pobiera nowe zmiany i uruchamia się "
                                     "ponownie z tymi samymi kartami.")
     st, up = dlg.store, updater()
+    if msix_family():   # Luna ze Sklepu Microsoft: aktualizuje Sklep, nie Luna
+        l.addWidget(lbl("Lunę zainstalowaną ze Sklepu Microsoft aktualizuje Sklep – nowe wersje przychodzą same, "
+                        "podpisane przez Microsoft. Twoje dane zostają.", "muted2", wrap=True))
+        l.addStretch(1)
+        return scroll_page(w)
     name, desc, _ = FEATURES["updates"]
     l.addWidget(switch_row(name, desc, st.feature("updates"), lambda v: st.set_feature("updates", v)))
     if not up.available():
@@ -10957,7 +10962,7 @@ class AutoInstaller(QObject):
         if not getattr(sys, "frozen", False):
             return None
         if sys.platform == "win32":
-            return None if can_self_install() else "win"
+            return None if (can_self_install() or msix_family()) else "win"
         if sys.platform == "darwin":
             return "mac" if mac_app_bundle() else None
         if sys.platform.startswith("linux"):
@@ -14218,7 +14223,7 @@ class Browser(QMainWindow):
             QTimer.singleShot(3000, lambda: up.changes_since(self.store.settings.get("seen_head", "")))
         if len(WINDOWS) <= 1 and self.store.feature("updates") and up.available() and not up.state:
             QTimer.singleShot(20000, lambda: self.store.feature("updates") and up.check())   # po starcie, w tle
-        elif self.primary and getattr(sys, "frozen", False) and not RELEASE_CHECK:   # zainstalowana Luna: wydania z GitHuba
+        elif self.primary and getattr(sys, "frozen", False) and not msix_family() and not RELEASE_CHECK:   # zainstalowana Luna: wydania z GitHuba
             rc = ReleaseCheck(QApplication.instance()); RELEASE_CHECK.append(rc); rc.found.connect(self.on_new_release)
             t = QTimer(rc); t.timeout.connect(lambda: self.store.feature("updates") and rc.check()); t.start(12 * 3600 * 1000)
             QTimer.singleShot(4000, lambda: self.store.feature("updates") and rc.check())   # zaraz po starcie: nowe wydanie pobiera się od razu
@@ -17462,6 +17467,32 @@ def wait_for_previous():
 INSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{6F1B9C2E-3D4A-4E8B-9C7D-2A5E1F0B8C31}_is1"
 
 
+_MSIX = []
+
+
+def msix_family():
+    """Nazwa rodziny pakietu MSIX, gdy Luna działa jako aplikacja ze Sklepu Microsoft (np. "Luna_abc123"), inaczej "".
+    Taką Lunę podpisał Microsoft, aktualizuje Sklep, a folder programu jest tylko do odczytu."""
+    if not _MSIX:
+        fam = ""
+        if sys.platform == "win32" and getattr(sys, "frozen", False):
+            try:
+                import ctypes
+                n = ctypes.c_uint32(0)
+                k32 = ctypes.windll.kernel32
+                if k32.GetCurrentPackageFamilyName(ctypes.byref(n), None) == 122 and n.value:   # ERROR_INSUFFICIENT_BUFFER
+                    buf = ctypes.create_unicode_buffer(n.value)
+                    if k32.GetCurrentPackageFamilyName(ctypes.byref(n), buf) == 0:
+                        fam = buf.value
+            except Exception:
+                fam = ""
+        _MSIX.append(fam)
+    return _MSIX[0]
+
+
+MSIX_APP_ID = "Luna"   # Application Id w packaging/msix/AppxManifest.xml
+
+
 def install_dir():
     return Path(os.environ.get("LUNA_INSTALL_DIR") or Path(os.environ.get("LOCALAPPDATA", str(BASE_HOME))) / "Programs" / "Luna")
 
@@ -17472,7 +17503,7 @@ def app_dir():
 
 def can_self_install():
     """Zbudowana Luna na Windows, uruchomiona spoza folderu instalacji (np. z rozpakowanego .zip)."""
-    if not (getattr(sys, "frozen", False) and sys.platform == "win32"):
+    if not (getattr(sys, "frozen", False) and sys.platform == "win32") or msix_family():
         return False
     try:
         return app_dir() != install_dir().resolve()
@@ -17545,6 +17576,8 @@ def register_default_browser():
     i plików .html/.htm/.pdf. Wybór domyślnej przeglądarki zostaje po stronie użytkownika (Ustawienia Windows)."""
     if sys.platform != "win32":
         return False
+    if msix_family():   # Luna ze Sklepu: skojarzenia http/https i plików deklaruje manifest pakietu
+        return True
     import winreg
     cmd, icon = _luna_open_command()
 
@@ -17608,7 +17641,12 @@ def is_default_browser():
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
                             r"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\https\UserChoice") as k:
-            return winreg.QueryValueEx(k, "ProgId")[0] == PROGID
+            prog = winreg.QueryValueEx(k, "ProgId")[0]
+        if not msix_family():
+            return prog == PROGID
+        # Luna ze Sklepu: ProgId nadaje Windows (AppX…), a jego AppUserModelID wskazuje pakiet
+        with winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, prog + r"\Application") as k:
+            return winreg.QueryValueEx(k, "AppUserModelID")[0].lower().startswith(msix_family().lower() + "!")
     except OSError:
         return False
 
@@ -17616,7 +17654,9 @@ def is_default_browser():
 def make_default_browser():
     """Rejestracja + otwarcie właściwej strony Ustawień Windows (Windows 10/11 nie pozwala programom zmienić tego samemu)."""
     ok = register_default_browser()
-    QDesktopServices.openUrl(QUrl("ms-settings:defaultapps?registeredAppUser=Luna"))
+    fam = msix_family()
+    QDesktopServices.openUrl(QUrl(f"ms-settings:defaultapps?registeredAUMID={fam}!{MSIX_APP_ID}" if fam
+                                  else "ms-settings:defaultapps?registeredAppUser=Luna"))
     return ok
 
 
@@ -17890,6 +17930,8 @@ def taskbar_progress(win, frac):
 
 
 def app_user_model_id():
+    if msix_family() and not PROFILE:   # Luna ze Sklepu: identyfikator nadany pakietowi (przypięcia, lista skoków)
+        return f"{msix_family()}!{MSIX_APP_ID}"
     return "pl.luna.browser" + ("." + PROFILE if PROFILE else "")
 
 
@@ -17961,7 +18003,8 @@ if __name__ == "__main__":
     if sys.platform == "win32":  # własna ikona na pasku zadań (a nie ikona Pythona)
         try:
             import ctypes
-            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(app_user_model_id())
+            if not (msix_family() and not PROFILE):   # pakiet MSIX ma już własny identyfikator
+                ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(app_user_model_id())
         except Exception:
             pass
     install_error_guard()
@@ -18006,7 +18049,15 @@ if __name__ == "__main__":
                     why = f"{type(e).__name__}: {e}"
             if why:
                 print("LUNA SMOKE: połączone urządzenia nie działają –", why, flush=True); ok = False
-            print("LUNA SMOKE", "OK" if ok else "FAIL", VERSION, flush=True)
+            if os.environ.get("LUNA_SMOKE_EXPECT_MSIX") and not msix_family():   # test pakietu dla Sklepu Microsoft
+                print("LUNA SMOKE: Luna nie działa jako pakiet MSIX", flush=True); ok = False
+            print("LUNA SMOKE", "OK" if ok else "FAIL", VERSION, msix_family(), flush=True)
+            if os.environ.get("LUNA_SMOKE_REPORT"):   # wynik do pliku (gdy wyjście programu okienkowego nie dociera)
+                try:
+                    Path(os.environ["LUNA_SMOKE_REPORT"]).write_text(
+                        f"{'OK' if ok else 'FAIL'} {VERSION} {msix_family()}\n", encoding="utf-8")
+                except OSError:
+                    pass
             w.quit_all(); QTimer.singleShot(1500, lambda: os._exit(0 if ok else 1))
         QTimer.singleShot(12000, _smoke_done)
     sys.exit(app.exec())

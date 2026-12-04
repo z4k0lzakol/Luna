@@ -85,7 +85,7 @@ jobs:
         if: runner.os == 'Windows' && vars.SIGNPATH_PROJECT_SLUG != ''
         uses: actions/upload-artifact@v4
         with:
-          name: Luna-exe-do-podpisu
+          name: SignPath-Luna-exe
           path: dist/Luna/Luna.exe
 
       - name: Podpis Luna.exe (SignPath)
@@ -129,7 +129,7 @@ jobs:
         if: runner.os == 'Windows' && vars.SIGNPATH_PROJECT_SLUG != ''
         uses: actions/upload-artifact@v4
         with:
-          name: Luna-Setup-do-podpisu
+          name: SignPath-Luna-Setup
           path: dist/Luna-Setup.exe
 
       - name: Podpis instalatora (SignPath)
@@ -187,6 +187,62 @@ jobs:
           if ((Test-Path "$T\Programs\Luna") -or (Test-Path "HKCU:\Software\LunaInstallTest")) { throw "Odinstalowanie nie usunęło Luny" }
           Write-Host "Samoinstalacja z .zip, uruchomienie i odinstalowanie działają."
 
+      # Sklep Microsoft: pakiet MSIX bez podpisu – podpisuje go Sklep przy wysłaniu (instrukcja: packaging/msix/SKLEP.md).
+      # Tożsamość z Partner Center w zmiennych repozytorium MSIX_IDENTITY_NAME, MSIX_PUBLISHER, MSIX_PUBLISHER_NAME;
+      # bez nich powstaje pakiet testowy. Pakiet nie trafia do wydania na GitHubie – tylko do plików przebiegu.
+      - name: Pakiet MSIX (Sklep Microsoft)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          MSIX_NAME: ${{ vars.MSIX_IDENTITY_NAME }}
+          MSIX_PUB: ${{ vars.MSIX_PUBLISHER }}
+          MSIX_PUB_NAME: ${{ vars.MSIX_PUBLISHER_NAME }}
+        run: python packaging/msix/build_msix.py --version "${{ steps.ver.outputs.v }}" --name "$env:MSIX_NAME" --publisher "$env:MSIX_PUB" --publisher-name "$env:MSIX_PUB_NAME"
+
+      - name: Test pakietu MSIX (instalacja, uruchomienie jako aplikacja ze Sklepu, odinstalowanie)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          MSIX_NAME: ${{ vars.MSIX_IDENTITY_NAME }}
+          MSIX_PUB: ${{ vars.MSIX_PUBLISHER }}
+        run: |
+          # kopia pakietu podpisana certyfikatem testowym tylko na tej maszynie – do Sklepu idzie pakiet bez podpisu
+          $name = if ($env:MSIX_NAME) { $env:MSIX_NAME } else { "Luna.Test" }
+          $pub = if ($env:MSIX_PUB) { $env:MSIX_PUB } else { "CN=Luna Test" }
+          $pkg = (Get-Item dist\sklep\*.msix).FullName
+          $test = "$env:RUNNER_TEMP\luna-test.msix"; Copy-Item $pkg $test
+          $cert = New-SelfSignedCertificate -Type Custom -Subject $pub -KeyUsage DigitalSignature -FriendlyName "Luna MSIX test" `
+            -CertStoreLocation Cert:\CurrentUser\My -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
+          Export-Certificate -Cert $cert -FilePath "$env:RUNNER_TEMP\luna-test.cer" | Out-Null
+          Import-Certificate -FilePath "$env:RUNNER_TEMP\luna-test.cer" -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+          $signtool = (Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64\signtool.exe" | Sort-Object FullName | Select-Object -Last 1).FullName
+          & $signtool sign /fd SHA256 /sha1 $cert.Thumbprint $test
+          if ($LASTEXITCODE -ne 0) { throw "Nie udało się podpisać pakietu testowego" }
+          Add-AppxPackage -Path $test
+          $app = Get-AppxPackage -Name $name
+          if (-not $app) { throw "Pakiet MSIX się nie zainstalował" }
+          Write-Host "Zainstalowany pakiet: $($app.PackageFullName)"
+          $alias = Join-Path $env:LOCALAPPDATA "Microsoft\WindowsApps\luna.exe"
+          if (-not (Test-Path $alias)) { throw "Brak polecenia luna.exe (alias pakietu)" }
+          $env:LUNA_NO_WELCOME = "1"; $env:LUNA_SMOKE_EXPECT_MSIX = "1"; $env:LUNA_SMOKE_REPORT = "$env:RUNNER_TEMP\msix-smoke.txt"
+          $env:USERPROFILE = "$env:RUNNER_TEMP\luna-home-msix"; New-Item -ItemType Directory -Force $env:USERPROFILE | Out-Null
+          Start-Process $alias -ArgumentList '--luna-smoke-test'
+          for ($i = 0; $i -lt 90 -and -not (Test-Path $env:LUNA_SMOKE_REPORT); $i++) { Start-Sleep 1 }
+          $r = if (Test-Path $env:LUNA_SMOKE_REPORT) { (Get-Content $env:LUNA_SMOKE_REPORT -Raw).Trim() } else { "" }
+          Write-Host "Wynik: $r"
+          if (-not $r.StartsWith("OK") -or -not $r.EndsWith($app.PackageFamilyName)) { throw "Luna z pakietu MSIX nie przeszła testu uruchomienia" }
+          Start-Sleep 3
+          Remove-AppxPackage -Package $app.PackageFullName
+          if (Get-AppxPackage -Name $name) { throw "Odinstalowanie pakietu MSIX nie zadziałało" }
+          Write-Host "Pakiet MSIX: instalacja, uruchomienie jako aplikacja ze Sklepu i odinstalowanie działają."
+
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: Sklep-Microsoft-MSIX
+          path: dist/sklep/*.msix
+          if-no-files-found: error
+
       - name: AppImage i archiwum (Linux)
         if: runner.os == 'Linux'
         run: |
@@ -240,6 +296,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: pliki
+          pattern: Luna-*   # tylko pliki wydania (bez pakietu do Sklepu i plików przesyłanych do podpisu)
           merge-multiple: true
       - name: Utwórz wydanie
         env:
