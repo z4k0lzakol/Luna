@@ -62,6 +62,9 @@ pakiecie pochodzi z `VERSION` w `luna.py` – każda nowa musi być wyższa od p
 Ograniczenia: pierwsze wydanie trzeba było zrobić ręcznie (zrobione); nowe zgłoszenie nie powstanie, dopóki
 poprzednie jest w certyfikacji – wtedy zadanie kończy się błędem i wystarczy je później uruchomić ponownie
 (Actions → przebieg → „Re-run failed jobs”). Opis, zrzuty i logo zostają z poprzedniego zgłoszenia.
+Komunikat msstore „Retrieved a submission that was created in Partner Center … Please, delete it” oznacza właśnie
+zgłoszenie w certyfikacji – **nie usuwaj go**, tylko poczekaj, aż Luna zostanie opublikowana, i uruchom zadanie
+ponownie (tak było z 1.0.18, gdy 1.0.17 czekała na certyfikację).
 
 ### Jednorazowa konfiguracja kluczy (Twoje kroki)
 
