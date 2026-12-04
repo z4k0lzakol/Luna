@@ -15,7 +15,7 @@ SignPath Foundation podpisuje za darmo wydania projektów open source. Zgłoszen
    - w repozytorium GitHub (Settings → Secrets and variables → Actions) dodaj:
      - sekret `SIGNPATH_API_TOKEN` (token API z SignPath, rola „submitter”),
      - zmienne `SIGNPATH_ORGANIZATION_ID`, `SIGNPATH_PROJECT_SLUG`, `SIGNPATH_SIGNING_POLICY_SLUG`.
-5. **Od tej chwili** przy każdym wydaniu (tag `v…`) GitHub wyśle `Luna.exe` i instalator do podpisu; zatwierdzasz je w panelu SignPath (to wymóg SignPath – każde wydanie ręcznie). Bez tych ustawień budowanie działa jak dotąd, bez podpisu.
+5. **Od tej chwili** przy każdym wydaniu (tag `v…`) GitHub wyśle `Luna.exe` i instalator do podpisu; zatwierdzasz je w panelu SignPath (to wymóg SignPath – każde wydanie ręcznie). Przychodzą dwie prośby po kolei: najpierw `Luna.exe`, potem instalator (zawiera już podpisany `Luna.exe`). Na każdą GitHub czeka do 2 godzin; jeśli nie zdążysz, uruchom budowanie Windows ponownie (Re-run failed jobs). Bez tych ustawień budowanie działa jak dotąd, bez podpisu.
 
 Zasady podpisywania („Code signing policy”) są już na stronie Luny (https://z4k0lzakol.github.io/Luna/#podpis) i w README – SignPath tego wymaga.
 

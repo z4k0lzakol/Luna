@@ -24,7 +24,8 @@ jobs:
           - os: macos-latest
             name: macOS
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    # Windows z podpisem SignPath czeka na dwa ręczne zatwierdzenia (Luna.exe, potem instalator) – do 2 godzin każde
+    timeout-minutes: ${{ (matrix.os == 'windows-latest' && vars.SIGNPATH_PROJECT_SLUG != '') && 300 || 45 }}
     steps:
       - uses: actions/checkout@v4
 
@@ -79,7 +80,8 @@ jobs:
 
       # Podpis cyfrowy (SignPath Foundation) – działa dopiero po akceptacji projektu i dodaniu w ustawieniach repozytorium
       # sekretu SIGNPATH_API_TOKEN oraz zmiennych SIGNPATH_ORGANIZATION_ID, SIGNPATH_PROJECT_SLUG, SIGNPATH_SIGNING_POLICY_SLUG.
-      # Każde wydanie trzeba zatwierdzić do podpisu w panelu SignPath (zasady „Code signing policy”).
+      # Każde wydanie trzeba zatwierdzić do podpisu w panelu SignPath (zasady „Code signing policy”) – dwa razy:
+      # najpierw Luna.exe, potem instalator (zawiera już podpisany Luna.exe). Na każde zatwierdzenie jest do 2 godzin.
       - name: Luna.exe do podpisu (SignPath)
         id: unsigned-exe
         if: runner.os == 'Windows' && vars.SIGNPATH_PROJECT_SLUG != ''
@@ -99,6 +101,7 @@ jobs:
           artifact-configuration-slug: luna-exe
           github-artifact-id: ${{ steps.unsigned-exe.outputs.artifact-id }}
           wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 7200   # do 2 godzin na zatwierdzenie w panelu SignPath
           output-artifact-directory: dist/podpisane-exe
 
       - name: Podpisany Luna.exe na miejsce
@@ -143,6 +146,7 @@ jobs:
           artifact-configuration-slug: luna-setup
           github-artifact-id: ${{ steps.unsigned-setup-artifact.outputs.artifact-id }}
           wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 7200   # do 2 godzin na zatwierdzenie w panelu SignPath
           output-artifact-directory: dist/podpisany-setup
 
       - name: Podpisany instalator na miejsce
