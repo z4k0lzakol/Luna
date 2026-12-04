@@ -253,7 +253,7 @@ Zasady podpisywania kodu (code signing policy) wydań Luny dla Windows.
 
 Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
 
-> **Stan:** pliki z GitHuba nie są jeszcze podpisane. Wersja w Sklepie Microsoft – podpisana przez Microsoft – jest zgłoszona i czeka na certyfikację; zgłoszenie do SignPath Foundation dla plików z GitHuba jest w przygotowaniu.
+> **Stan:** pliki z GitHuba nie są jeszcze podpisane. Wersja w Sklepie Microsoft – podpisana przez Microsoft – jest zgłoszona i czeka na certyfikację; wniosek do SignPath Foundation o podpis plików z GitHuba został złożony (4.12.2026) i czeka na odpowiedź.
 
 - **Co jest podpisywane:** tylko pliki zbudowane automatycznie z kodu źródłowego tego repozytorium przez GitHub Actions (`.github/workflows/release.yml`): `Luna.exe` i instalator `Luna-Windows-Setup.exe`. Biblioteki innych projektów (np. Qt, PyQt6, Python) są dołączane bez zmian.
 - **Committers and reviewers:** [z4k0lzakol](https://github.com/z4k0lzakol) – Luna to projekt jednoosobowy; zmiany od innych osób (pull requesty) są przeglądane przed włączeniem.

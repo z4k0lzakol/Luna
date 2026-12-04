@@ -253,7 +253,7 @@ The code signing policy for Luna's Windows releases.
 
 Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
 
-> **Status:** the files on GitHub are not signed yet. The Microsoft Store version – signed by Microsoft – is submitted and awaiting certification; the SignPath Foundation application for the files on GitHub is in preparation.
+> **Status:** the files on GitHub are not signed yet. The Microsoft Store version – signed by Microsoft – is submitted and awaiting certification; the SignPath Foundation application for signing the files on GitHub was submitted (4 Dec 2026) and is awaiting a reply.
 
 - **What gets signed:** only files built automatically by GitHub Actions from the source code of this repository (`.github/workflows/release.yml`): `Luna.exe` and the `Luna-Windows-Setup.exe` installer. Libraries from other projects (e.g. Qt, PyQt6, Python) are included unmodified.
 - **Committers and reviewers:** [z4k0lzakol](https://github.com/z4k0lzakol) – Luna is a one-person project; contributions from others (pull requests) are reviewed before being merged.

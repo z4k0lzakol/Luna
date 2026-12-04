@@ -2,6 +2,8 @@
 
 SignPath Foundation podpisuje za darmo wydania projektów open source. Zgłoszenie musi złożyć właściciel projektu (Ty) – chodzi o Twoją tożsamość jako wydawcy.
 
+**Stan:** wniosek złożony 4.12.2026 przez formularz signpath.org/apply (dane z odpowiedzi niżej; w opisie dopisane pytanie o licencję PyQt6/Qt). Czekamy na mail od SignPath – potem krok 4.
+
 ## Twoje kroki
 
 1. **Włącz uwierzytelnianie dwuskładnikowe (2FA) na GitHubie** – SignPath tego wymaga od wszystkich członków zespołu: GitHub → Settings → Password and authentication → Two-factor authentication.
