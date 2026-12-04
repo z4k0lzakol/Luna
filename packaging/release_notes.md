@@ -1,3 +1,23 @@
+## Co nowego w 1.0.18
+
+**Telefon i tablet** – to, czego oczekuje się od dobrej przeglądarki:
+
+- **Menu linku i obrazu po przytrzymaniu** – nowa karta, karta w tle, kopiuj, udostępnij, zapisz obraz.
+- **Ikony stron** w kartach, historii i na ekranie głównym (wyłączysz w Ustawieniach).
+- **Znajdź na stronie, Udostępnij i Wersja na PC** w menu.
+- **Pobieranie plików** do folderu Pobrane/Luna z listą „Pobrane”.
+- **Strony wracają po ponownym otwarciu Luny** – z historią wstecz i miejscem przewinięcia.
+- **Filmy w okienku** (obraz w obrazie) i **YouTube grający w tle**.
+- **Prywatne karty** ukryte w ostatnich aplikacjach i – na życzenie – blokowane odciskiem palca.
+- Czytelne strony błędu (brak internetu, nie ma takiej strony) i Luna nie zamyka się, gdy strona ulegnie awarii.
+
+**Komputer:**
+
+- **Luna w Sklepie Microsoft** jako „Luna Web Browser” – wersja podpisana przez Microsoft, której nie blokuje Inteligentna kontrola aplikacji; aktualizuje ją Sklep (pojawi się po certyfikacji).
+- Strona błędu Luny i odzyskiwanie karty po awarii strony.
+- Postęp pobierania i lista skoków (Nowa karta, Nowe okno prywatne) na pasku zadań Windows.
+- Mniejszy instalator.
+
 ## Co nowego w 1.0.17
 
 - **Telefon i tablet poziomo: strony znów widać** – przy kilku otwartych kartach strona bywała czarna, a ekran nowej karty był wąskim paskiem gwiazd. Teraz strony i ekran główny zawsze zajmują całą szerokość.
