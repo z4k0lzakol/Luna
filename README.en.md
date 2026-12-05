@@ -171,7 +171,7 @@ The connection is encrypted (TLS with pinned certificates), off by default, and 
 | **macOS** (Apple M1 and newer) | `Luna-macOS-arm64.dmg` | Easiest with one command in Terminal (below). Or open the .dmg, drag Luna into Applications and the first time allow it in **System Settings → Privacy & Security → Open Anyway**. |
 | **Android** 7 and newer (preview) | `Luna-Android.apk` | Download it on your phone and open it – Android will ask you to allow installing apps from outside the Play Store. |
 
-**Smart App Control (Windows 11):** if you have it turned on, Windows will block the released Luna for now – this feature doesn't allow new programs without a digital signature to run, and Luna doesn't have one yet (signing is in the works). Until then, run Luna from source (see below) – that way it isn't blocked.
+**Smart App Control (Windows 11):** if you have it turned on, Windows will block the released Luna for now – this feature doesn't allow new programs without a digital signature to run, and Luna doesn't have one yet (signing the files on GitHub is planned). Until then, run Luna from source (see below) – that way it isn't blocked.
 
 Without a digital signature, Windows may also show “Windows protected your PC” on first launch (click **More info → Run anyway**), and macOS may say “Luna” Not Opened (how to get past it – below).
 
@@ -251,9 +251,7 @@ Installation goes like this: **download → install → the tour brings over you
 
 The code signing policy for Luna's Windows releases.
 
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
-
-> **Status:** the files on GitHub are not signed yet. The Microsoft Store version – signed by Microsoft – is submitted and awaiting certification; the SignPath Foundation application for signing the files on GitHub was submitted (4 Dec 2026) and is awaiting a reply.
+> **Status:** the files on GitHub are not digitally signed yet. The Microsoft Store version – signed by Microsoft – is submitted and awaiting certification. Signing the files on GitHub is planned; the rules below will apply from the first signed release.
 
 - **What gets signed:** only files built automatically by GitHub Actions from the source code of this repository (`.github/workflows/release.yml`): `Luna.exe` and the `Luna-Windows-Setup.exe` installer. Libraries from other projects (e.g. Qt, PyQt6, Python) are included unmodified.
 - **Committers and reviewers:** [z4k0lzakol](https://github.com/z4k0lzakol) – Luna is a one-person project; contributions from others (pull requests) are reviewed before being merged.

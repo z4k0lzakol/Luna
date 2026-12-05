@@ -171,7 +171,7 @@ Połączenie jest szyfrowane (TLS z przypiętymi certyfikatami), domyślnie wył
 | **macOS** (Apple M1 i nowsze) | `Luna-macOS-arm64.dmg` | Najprościej jednym poleceniem w Terminalu (niżej). Albo otwórz .dmg, przeciągnij Lunę do Aplikacji i za pierwszym razem zezwól w **Ustawieniach systemowych → Prywatność i ochrona → Otwórz mimo to**. |
 | **Android** 7 i nowsze (wersja testowa) | `Luna-Android.apk` | Pobierz na telefonie i otwórz – Android zapyta o zgodę na instalację spoza Sklepu Play. Nowe wersje Luna pobierze sama (Ustawienia → Sprawdź aktualizacje). |
 
-**Inteligentna kontrola aplikacji (Windows 11):** jeśli jest u Ciebie włączona, Windows na razie zablokuje Lunę z wydania – ta funkcja nie pozwala uruchamiać nowych programów bez podpisu cyfrowego, a Luna jeszcze go nie ma (podpis jest w przygotowaniu). Do tego czasu uruchom Lunę z kodu źródłowego (poniżej) – tak działa bez blokady.
+**Inteligentna kontrola aplikacji (Windows 11):** jeśli jest u Ciebie włączona, Windows na razie zablokuje Lunę z wydania – ta funkcja nie pozwala uruchamiać nowych programów bez podpisu cyfrowego, a Luna jeszcze go nie ma (podpis plików z GitHuba jest planowany). Do tego czasu uruchom Lunę z kodu źródłowego (poniżej) – tak działa bez blokady.
 
 Bez podpisu cyfrowego przy pierwszym uruchomieniu Windows może też pokazać „System Windows ochronił ten komputer” (kliknij **Więcej informacji → Uruchom mimo to**), a macOS – „Rzecz »Luna« nie została otwarta” (jak to ominąć – niżej).
 
@@ -251,9 +251,7 @@ Instalacja wygląda tak: **pobierz → zainstaluj → przewodnik przenosi Twoje 
 
 Zasady podpisywania kodu (code signing policy) wydań Luny dla Windows.
 
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
-
-> **Stan:** pliki z GitHuba nie są jeszcze podpisane. Wersja w Sklepie Microsoft – podpisana przez Microsoft – jest zgłoszona i czeka na certyfikację; wniosek do SignPath Foundation o podpis plików z GitHuba został złożony (4.12.2026) i czeka na odpowiedź.
+> **Stan:** pliki z GitHuba nie są jeszcze podpisane cyfrowo. Wersja w Sklepie Microsoft – podpisana przez Microsoft – jest zgłoszona i czeka na certyfikację. Podpis plików z GitHuba jest planowany; poniższe zasady będą obowiązywać od pierwszego podpisanego wydania.
 
 - **Co jest podpisywane:** tylko pliki zbudowane automatycznie z kodu źródłowego tego repozytorium przez GitHub Actions (`.github/workflows/release.yml`): `Luna.exe` i instalator `Luna-Windows-Setup.exe`. Biblioteki innych projektów (np. Qt, PyQt6, Python) są dołączane bez zmian.
 - **Committers and reviewers:** [z4k0lzakol](https://github.com/z4k0lzakol) – Luna to projekt jednoosobowy; zmiany od innych osób (pull requesty) są przeglądane przed włączeniem.
