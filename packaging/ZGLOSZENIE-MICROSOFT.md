@@ -14,7 +14,7 @@ w winget. Zgłoszenie jest bezpłatne; trzeba je zrobić osobno dla każdej wers
 3. Wypełnij formularz:
    - **Produkt Microsoftu (pole w stylu „Select the Microsoft security product”; nazwy pól mogą się nieco różnić):** `Microsoft Defender SmartScreen`
      (osobne zgłoszenie możesz zrobić dla `Microsoft Defender Antivirus (Windows 10/11)`, jeśli Defender coś wykrył).
-   - **Company name:** `Luna (open-source project by z4k0lzakol)`
+   - **Company name:** `Luna (open-source project by Kasper Stęclik)`
    - **File:** `Luna-Windows-Setup.exe` (drugie zgłoszenie: `Luna-Windows.zip`).
    - **Should this file be removed from our database at a certain date?** `No`
    - **What do you believe this file is?** `Incorrectly detected as malware/malicious` (gdy jest wykrycie albo blokada SmartScreen)
