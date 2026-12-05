@@ -368,3 +368,26 @@ jobs:
             throw "Sklep nie przyjął zgłoszenia. Najczęstsza przyczyna: poprzednie zgłoszenie jest jeszcze w certyfikacji – poczekaj na jej koniec i uruchom ten krok ponownie (Re-run failed jobs)."
           }
           "Luna $env:GITHUB_REF_NAME wysłana do Sklepu Microsoft – certyfikacja trwa zwykle kilka godzin." >> $env:GITHUB_STEP_SUMMARY
+
+  # winget (menedżer pakietów Windows): po wydaniu zgłasza nową wersję do microsoft/winget-pkgs (pull request z konta właściciela).
+  # Działa dopiero, gdy Luna jest już w winget (pierwsze zgłoszenie: packaging/winget/WINGET.md) i w ustawieniach repozytorium
+  # jest sekret WINGET_TOKEN – klasyczny token GitHuba z uprawnieniem public_repo.
+  winget:
+    name: Zgłoszenie do winget
+    needs: release
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-latest
+    env:
+      WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+    steps:
+      - name: Nowa wersja w winget-pkgs
+        shell: pwsh
+        run: |
+          if (-not $env:WINGET_TOKEN) { Write-Host "::notice::Zgłoszenie do winget wyłączone – brak sekretu WINGET_TOKEN (packaging/winget/WINGET.md)."; exit 0 }
+          $v = $env:GITHUB_REF_NAME.TrimStart('v')
+          Invoke-WebRequest -UseBasicParsing https://aka.ms/wingetcreate/latest -OutFile wingetcreate.exe
+          .\wingetcreate.exe update z4k0lzakol.Luna --version $v `
+            --urls "https://github.com/z4k0lzakol/Luna/releases/download/$env:GITHUB_REF_NAME/Luna-Windows-Setup.exe" `
+            --submit --token $env:WINGET_TOKEN
+          if ($LASTEXITCODE -ne 0) { throw "wingetcreate nie wysłał zgłoszenia (kod $LASTEXITCODE)." }
+          "Luna $v zgłoszona do winget – pull request w microsoft/winget-pkgs." >> $env:GITHUB_STEP_SUMMARY
