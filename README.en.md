@@ -262,8 +262,8 @@ The code signing policy for Luna's Windows releases.
 > **Status:** the files on GitHub are not digitally signed yet. The Microsoft Store version – signed by Microsoft – is submitted and awaiting certification. Signing the files on GitHub is planned; the rules below will apply from the first signed release.
 
 - **What gets signed:** only files built automatically by GitHub Actions from the source code of this repository (`.github/workflows/release.yml`): `Luna.exe` and the `Luna-Windows-Setup.exe` installer. Libraries from other projects (e.g. Qt, PyQt6, Python) are included unmodified.
-- **Committers and reviewers:** [z4k0lzakol](https://github.com/z4k0lzakol) – Luna is a one-person project; contributions from others (pull requests) are reviewed before being merged.
-- **Approvers:** [z4k0lzakol](https://github.com/z4k0lzakol) – every release is manually approved for signing.
+- **Committers and reviewers:** Kasper Stęclik ([z4k0lzakol](https://github.com/z4k0lzakol)) – Luna is a one-person project; contributions from others (pull requests) are reviewed before being merged.
+- **Approvers:** Kasper Stęclik ([z4k0lzakol](https://github.com/z4k0lzakol)) – every release is manually approved for signing.
 - **Privacy:** Luna does not transfer data to other systems, except for the services needed by the features you use – the full list of what goes to which service and how to turn it off is in the [privacy policy](https://z4k0lzakol.github.io/Luna/privacy.html) (in Polish).
 - **Uninstalling:** in Windows Settings (Apps → Luna → Uninstall); user data stays in your home folder.
 

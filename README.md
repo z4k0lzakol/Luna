@@ -262,8 +262,8 @@ Zasady podpisywania kodu (code signing policy) wydań Luny dla Windows.
 > **Stan:** pliki z GitHuba nie są jeszcze podpisane cyfrowo. Wersja w Sklepie Microsoft – podpisana przez Microsoft – jest zgłoszona i czeka na certyfikację. Podpis plików z GitHuba jest planowany; poniższe zasady będą obowiązywać od pierwszego podpisanego wydania.
 
 - **Co jest podpisywane:** tylko pliki zbudowane automatycznie z kodu źródłowego tego repozytorium przez GitHub Actions (`.github/workflows/release.yml`): `Luna.exe` i instalator `Luna-Windows-Setup.exe`. Biblioteki innych projektów (np. Qt, PyQt6, Python) są dołączane bez zmian.
-- **Committers and reviewers:** [z4k0lzakol](https://github.com/z4k0lzakol) – Luna to projekt jednoosobowy; zmiany od innych osób (pull requesty) są przeglądane przed włączeniem.
-- **Approvers:** [z4k0lzakol](https://github.com/z4k0lzakol) – każde wydanie jest zatwierdzane do podpisu ręcznie.
+- **Committers and reviewers:** Kasper Stęclik ([z4k0lzakol](https://github.com/z4k0lzakol)) – Luna to projekt jednoosobowy; zmiany od innych osób (pull requesty) są przeglądane przed włączeniem.
+- **Approvers:** Kasper Stęclik ([z4k0lzakol](https://github.com/z4k0lzakol)) – każde wydanie jest zatwierdzane do podpisu ręcznie.
 - **Prywatność:** Luna nie przesyła danych do innych systemów, poza usługami potrzebnymi do funkcji, których używasz – pełna lista, co trafia do której usługi i jak to wyłączyć, jest w [polityce prywatności](https://z4k0lzakol.github.io/Luna/privacy.html).
 - **Odinstalowanie:** w ustawieniach Windows (Aplikacje → Luna → Odinstaluj); dane użytkownika zostają w folderze domowym.
 
