@@ -177,7 +177,7 @@ The connection is encrypted (TLS with pinned certificates), off by default, and 
 irm https://raw.githubusercontent.com/z4k0lzakol/Luna/main/packaging/install-windows.ps1 | iex
 ```
 
-Soon also via winget: `winget install z4k0lzakol.Luna` (the submission is awaiting Microsoft's approval; details in [`packaging/winget/WINGET.md`](packaging/winget/WINGET.md), in Polish).
+Soon also via winget: `winget install luna` (the submission is awaiting Microsoft's approval; details in [`packaging/winget/WINGET.md`](packaging/winget/WINGET.md), in Polish).
 
 **Smart App Control (Windows 11):** if you have it turned on, Windows will block the released Luna for now – this feature doesn't allow new programs without a digital signature to run, and Luna doesn't have one yet (signing the files on GitHub is planned). Until then, run Luna from source (see below) – that way it isn't blocked.
 

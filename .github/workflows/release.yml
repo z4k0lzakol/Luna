@@ -386,7 +386,7 @@ jobs:
           if (-not $env:WINGET_TOKEN) { Write-Host "::notice::Zgłoszenie do winget wyłączone – brak sekretu WINGET_TOKEN (packaging/winget/WINGET.md)."; exit 0 }
           $v = $env:GITHUB_REF_NAME.TrimStart('v')
           Invoke-WebRequest -UseBasicParsing https://aka.ms/wingetcreate/latest -OutFile wingetcreate.exe
-          .\wingetcreate.exe update z4k0lzakol.Luna --version $v `
+          .\wingetcreate.exe update Luna.Luna --version $v `
             --urls "https://github.com/z4k0lzakol/Luna/releases/download/$env:GITHUB_REF_NAME/Luna-Windows-Setup.exe" `
             --submit --token $env:WINGET_TOKEN
           if ($LASTEXITCODE -ne 0) { throw "wingetcreate nie wysłał zgłoszenia (kod $LASTEXITCODE)." }

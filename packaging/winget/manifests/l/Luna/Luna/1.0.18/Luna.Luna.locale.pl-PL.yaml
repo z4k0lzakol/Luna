@@ -1,9 +1,9 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.locale.1.28.0.schema.json
 
-PackageIdentifier: z4k0lzakol.Luna
+PackageIdentifier: Luna.Luna
 PackageVersion: 1.0.18
 PackageLocale: pl-PL
-Publisher: z4k0lzakol
+Publisher: Luna
 PackageName: Luna
 PackageUrl: https://z4k0lzakol.github.io/Luna/
 License: GPL-3.0

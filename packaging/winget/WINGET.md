@@ -4,21 +4,21 @@
 Po dodaniu Luny do oficjalnego repozytorium [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) instaluje się ją poleceniem:
 
 ```powershell
-winget install z4k0lzakol.Luna
+winget install luna
 ```
 
-a aktualizuje przez `winget upgrade z4k0lzakol.Luna` (albo `winget upgrade --all`). winget pobiera instalator sam, bez znacznika
+a aktualizuje przez `winget upgrade luna` (albo `winget upgrade --all`). winget pobiera instalator sam, bez znacznika
 „pobrane z internetu”, więc SmartScreen nie pokazuje ostrzeżenia. Inteligentna kontrola aplikacji (Windows 11) nadal blokuje
 programy bez podpisu – na to pomoże dopiero wersja ze Sklepu Microsoft albo podpis cyfrowy.
 
 ## Pierwsze zgłoszenie (raz)
 
-Manifest dla wersji 1.0.18 jest w [`manifests/z/z4k0lzakol/Luna/1.0.18/`](manifests/z/z4k0lzakol/Luna/1.0.18/) i przechodzi
+Manifest dla wersji 1.0.18 jest w [`manifests/l/Luna/Luna/1.0.18/`](manifests/l/Luna/Luna/1.0.18/) i przechodzi
 `winget validate`. Trzeba go wysłać jako pull request do microsoft/winget-pkgs (z konta właściciela Luny):
 
 1. Fork [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) na swoje konto.
-2. Skopiuj folder `manifests/z/z4k0lzakol/Luna/1.0.18/` w to samo miejsce w forku i otwórz pull request do `microsoft/winget-pkgs`
-   (tytuł: `New package: z4k0lzakol.Luna version 1.0.18`).
+2. Skopiuj folder `manifests/l/Luna/Luna/1.0.18/` w to samo miejsce w forku i otwórz pull request do `microsoft/winget-pkgs`
+   (tytuł: `New package: Luna.Luna version 1.0.18`).
 3. Przy pierwszym pull requeście bot poprosi o akceptację umowy CLA (komentarz `@microsoft-github-policy-service agree`).
 4. Automat sprawdza manifest, pobiera instalator i skanuje go, potem pull request przegląda moderator – zwykle od kilku dni
    do dwóch tygodni. Jeśli instalator dostanie etykietę z ostrzeżeniem Defendera, zgłoś plik do Microsoftu

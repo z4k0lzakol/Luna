@@ -177,7 +177,7 @@ Połączenie jest szyfrowane (TLS z przypiętymi certyfikatami), domyślnie wył
 irm https://raw.githubusercontent.com/z4k0lzakol/Luna/main/packaging/install-windows.ps1 | iex
 ```
 
-Wkrótce także przez winget: `winget install z4k0lzakol.Luna` (zgłoszenie czeka na akceptację Microsoftu, szczegóły: [`packaging/winget/WINGET.md`](packaging/winget/WINGET.md)).
+Wkrótce także przez winget: `winget install luna` (zgłoszenie czeka na akceptację Microsoftu, szczegóły: [`packaging/winget/WINGET.md`](packaging/winget/WINGET.md)).
 
 **Inteligentna kontrola aplikacji (Windows 11):** jeśli jest u Ciebie włączona, Windows na razie zablokuje Lunę z wydania – ta funkcja nie pozwala uruchamiać nowych programów bez podpisu cyfrowego, a Luna jeszcze go nie ma (podpis plików z GitHuba jest planowany). Do tego czasu uruchom Lunę z kodu źródłowego (poniżej) – tak działa bez blokady.
 

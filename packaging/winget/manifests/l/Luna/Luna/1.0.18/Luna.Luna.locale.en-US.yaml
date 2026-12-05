@@ -1,9 +1,9 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.28.0.schema.json
 
-PackageIdentifier: z4k0lzakol.Luna
+PackageIdentifier: Luna.Luna
 PackageVersion: 1.0.18
 PackageLocale: en-US
-Publisher: z4k0lzakol
+Publisher: Luna
 PublisherUrl: https://github.com/z4k0lzakol
 PublisherSupportUrl: https://github.com/z4k0lzakol/Luna/issues
 PrivacyUrl: https://z4k0lzakol.github.io/Luna/privacy.html
@@ -17,7 +17,7 @@ Description: |-
   Luna is a calm, dark web browser built on Chromium (Qt WebEngine). It has a home screen with widgets, two pages side by side,
   workspaces, built-in ad and tracker blocking, a password manager, an AI assistant panel (ChatGPT, Claude, Gemini) and messengers
   next to the page. It can connect directly to Luna on your phone over Wi-Fi – no accounts and no Luna servers.
-Moniker: luna-browser
+Moniker: luna
 Tags:
 - browser
 - chromium
