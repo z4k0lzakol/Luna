@@ -4,6 +4,29 @@ version = "0.1.0"
 edition = "2024"
 authors = ["Kasper Stęclik"]
 license = "GPL-3.0-only"
+description = "Luna: hasła, szyfrowanie, import, synchronizacja i połączenie urządzeń (Luna Link)"
 [dependencies]
 luna-base = { path = "../base" }
 luna-core = { path = "../core" }
+# float_roundtrip: liczby z plików muszą wrócić co do bitu (skróty synchronizacji liczone są z ich zapisu)
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+ring = "0.17"
+rcgen = { version = "0.14", default-features = false, features = ["ring"] }
+time = "0.3"
+socket2 = { version = "0.6", features = ["all"] }
+subtle = "2"
+scrypt = { version = "0.12", default-features = false }
+flate2 = "1"
+rusqlite = { version = "0.44", features = ["bundled"] }
+csv = "1"
+base64 = "0.23"
+tempfile = "3"
+idna = "1"
+unicode-normalization = "0.1"
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Cryptography"] }
+[target.'cfg(target_os = "macos")'.dependencies]
+security-framework = "3"
+[target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
+secret-service = { version = "5", features = ["rt-async-io-crypto-rust"] }

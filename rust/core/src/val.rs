@@ -61,8 +61,15 @@ impl V {
 pub fn py_float(f: f64) -> String {
     if f.is_nan() { return "nan".into(); } if f.is_infinite() { return if f > 0.0 { "inf" } else { "-inf" }.into(); }
     let a = f.abs();
-    if a != 0.0 && !(1e-4..1e16).contains(&a) { let s = format!("{f:e}"); let (m, e) = s.split_once('e').unwrap(); let n: i32 = e.parse().unwrap(); return format!("{m}e{}{:02}", if n < 0 { '-' } else { '+' }, n.abs()); }
-    let s = f.to_string(); if s.contains('.') { s } else { s + ".0" }
+    // najkrótszy zapis; przy dwóch równie bliskich Python bierze cyfrę parzystą (Rust – większą)
+    let sh = format!("{f:e}"); let digits = sh.split('e').next().unwrap().bytes().filter(u8::is_ascii_digit).count();
+    let even = format!("{f:.*e}", digits - 1); let e = if even.parse() == Ok(f) { even } else { sh };
+    if a != 0.0 && !(1e-4..1e16).contains(&a) { let (m, e) = e.split_once('e').unwrap(); let n: i32 = e.parse().unwrap(); return format!("{m}e{}{:02}", if n < 0 { '-' } else { '+' }, n.abs()); }
+    // z postaci „d.ddde±n” na zwykły zapis dziesiętny
+    let (m, x) = e.split_once('e').unwrap(); let x: i32 = x.parse().unwrap(); let neg = m.starts_with('-');
+    let d: String = m.chars().filter(char::is_ascii_digit).collect(); let n = x + 1;
+    let r = if n <= 0 { format!("0.{}{d}", "0".repeat(-n as usize)) } else if d.len() <= n as usize { format!("{d}{}.0", "0".repeat(n as usize - d.len())) } else { format!("{}.{}", &d[..n as usize], &d[n as usize..]) };
+    if neg { format!("-{r}") } else { r }
 }
 impl fmt::Debug for V { fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result { f.write_str(&self.dumps(None)) } }
 impl fmt::Debug for Dict { fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result { V::Dict(self.clone()).fmt(f) } }
@@ -139,6 +146,10 @@ mod t {
         let d = dict!{"ż" => list![1, 2.0, V::Null], "e" => Dict::new(), "s" => "a\"\n", "f" => 1e-5, "g" => 1e16};
         assert_eq!(V::Dict(d.clone()).dumps(Some(1)), "{\n \"ż\": [\n  1,\n  2.0,\n  null\n ],\n \"e\": {},\n \"s\": \"a\\\"\\n\",\n \"f\": 1e-05,\n \"g\": 1e+16\n}");
         assert_eq!(V::parse(&V::from(&d).dumps(None)).unwrap(), V::Dict(d));
+    }
+    #[test] fn ulamki_jak_python() {   // plik "bity;repr" z Pythona (LUNA_ULAMKI), gdy podany
+        assert_eq!([0.0, -0.0, 5.0, -2.5, 0.1, 1e-4, 9.9e-5, 1e15, 570073644471774.2, 123456.789].map(py_float), ["0.0", "-0.0", "5.0", "-2.5", "0.1", "0.0001", "9.9e-05", "1000000000000000.0", "570073644471774.2", "123456.789"].map(String::from));
+        if let Ok(p) = std::env::var("LUNA_ULAMKI") { let mut n = 0; for l in std::fs::read_to_string(p).unwrap().lines() { let (b, r) = l.split_once(';').unwrap(); assert_eq!(py_float(f64::from_bits(b.parse().unwrap())), r); n += 1; } println!("porównano {n}"); }
     }
     #[test] fn rownosc() { assert!(V::Int(1) == V::Num(1.0) && V::parse("{\"a\":1,\"b\":2}") == V::parse("{\"b\":2,\"a\":1}") && V::Null != V::Int(0)); }
 }
