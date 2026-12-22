@@ -21,7 +21,7 @@ void main() {
     expect(r('https://a.pl/B'), 'https://a.pl/B');
     expect(r('żółw.pl/ł'), 'https://xn--w-uga1v8h.pl/ł');
     expect(r('kąpiel-łódź.com.pl'), 'https://xn--kpiel-d-q0a0npzkt.com.pl');
-    expect(r('пример.com'), 'https://xn--e1afmkfd.com');
+    expect(r('пример.com'), 'https://xn--e1afmkfd.com');
     for (final q in ['3.14', '1.5mb', 'kot', 'kot i pies.pl', 'jan@poczta.pl', '16:9']) {
       expect(r(q), startsWith('https://search.brave.com/search?q='), reason: q);
     }
