@@ -23,7 +23,7 @@ impl PaintDevice for QPrinter { fn device(&self) -> P { self.0 } }
 impl PaintDevice for QWidget { fn device(&self) -> P { unsafe { q_widget_device(self.0) } } }
 
 unsafe extern "C" {
-    fn q_alive(_: P) -> i32; fn q_str_utf8(_: P) -> P; fn q_str_free(_: P);
+    fn q_alive(_: P) -> i32; fn q_serial(_: P) -> u64; fn q_str_utf8(_: P) -> P; fn q_str_free(_: P);
     fn q_bytes(_: P, _: *mut usize) -> *const u8; fn q_bytes_free(_: P);
     fn q_list(_: P, _: *mut usize) -> *const P; fn q_list_free(_: P);
     fn q_widget_device(_: P) -> P; fn q_inherits(_: P, _: *const i8) -> i32; fn q_app(_: i32, _: *mut *mut i8) -> P; fn q_attr_early(_: i32);
@@ -34,6 +34,8 @@ unsafe extern "C" {
     fn q_msg_handler(_: extern "C" fn(i32, *const i8));
 }
 /// Czy obiekt Qt jeszcze istnieje. Wywołania na usuniętym obiekcie nic nie robią (jak „wrapped object deleted” w Pythonie, ale bez błędu).
+/// Numer żywego obiektu (0 – nie żyje); odróżnia nowy obiekt, który dostał adres usuniętego.
+pub fn serial(p: P) -> u64 { if p.is_null() { 0 } else { unsafe { q_serial(p) } } }
 pub fn alive(p: P) -> bool { !p.is_null() && unsafe { q_alive(p) != 0 } }
 pub fn peek_bytes(p: P) -> Vec<u8> { if p.is_null() { return vec![]; } let mut n = 0; unsafe { let d = q_bytes(p, &mut n); if n == 0 { vec![] } else { std::slice::from_raw_parts(d, n).to_vec() } } }
 pub fn take_bytes(p: P) -> Vec<u8> { let v = peek_bytes(p); if !p.is_null() { unsafe { q_bytes_free(p) } } v }

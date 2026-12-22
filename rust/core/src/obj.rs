@@ -48,18 +48,18 @@ impl<T: Class> W<T> { pub fn none() -> Self { W(Weak::new()) } pub fn up(&self) 
 }
 
 /// Własny sygnał (`pyqtSignal`). Odbiorca znika razem z obiektem `ctx`.
-pub struct Signal<A: Clone + 'static = ()> { s: Rc<RefCell<Vec<(u64, P, Rc<dyn Fn(A)>)>>>, n: Cell<u64> }
+pub struct Signal<A: Clone + 'static = ()> { s: Rc<RefCell<Vec<(u64, Option<(P, u64)>, Rc<dyn Fn(A)>)>>>, n: Cell<u64> }
 impl<A: Clone + 'static> Default for Signal<A> { fn default() -> Self { Signal { s: Rc::default(), n: Cell::new(1) } } }
 impl<A: Clone + 'static> Signal<A> {
     pub fn new() -> Self { Self::default() }
-    pub fn connect(&self, ctx: impl Ptr<QObject>, f: impl Fn(A) + 'static) -> u64 { let id = self.n.get(); self.n.set(id + 1); self.s.borrow_mut().push((id, ctx.p(), Rc::new(f))); id }
+    pub fn connect(&self, ctx: impl Ptr<QObject>, f: impl Fn(A) + 'static) -> u64 { let id = self.n.get(); self.n.set(id + 1); self.s.borrow_mut().push((id, Some(ctx.p()).filter(|p| !p.is_null()).map(|p| (p, serial(p))), Rc::new(f))); id }
     /// Odbiorca na zawsze (bez obiektu).
     pub fn connect_static(&self, f: impl Fn(A) + 'static) -> u64 { self.connect(Nil, f) }
     pub fn disconnect(&self, id: u64) { let mut v = self.s.borrow_mut(); let i = v.iter().position(|x| x.0 == id); let old = i.map(|i| v.remove(i)); drop(v); drop(old); }
     pub fn emit(&self, a: A) {
         let v: Vec<_> = self.s.borrow().iter().map(|x| (x.0, x.1, x.2.clone())).collect();
         let mut dead = vec![];
-        for (id, p, f) in v { if !p.is_null() && !alive(p) { dead.push(id); continue; } if self.s.borrow().iter().any(|x| x.0 == id) { f(a.clone()); } }
+        for (id, p, f) in v { if p.is_some_and(|(p, n)| n == 0 || serial(p) != n) { dead.push(id); continue; } if self.s.borrow().iter().any(|x| x.0 == id) { f(a.clone()); } }
         for d in dead { self.disconnect(d); }
     }
 }

@@ -1,0 +1,19 @@
+[package]
+name = "luna-services"
+version = "0.1.0"
+edition = "2024"
+authors = ["Kasper Stęclik"]
+license = "GPL-3.0-only"
+description = "Luna: synchronizacja, połączone urządzenia i aktualizacje"
+[dependencies]
+luna-base = { path = "../base" }
+luna-core = { path = "../core" }
+luna-secure = { path = "../secure" }
+luna-ui = { path = "../ui" }
+regex = "1"
+ring = "0.17"
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+[build-dependencies]
+cc = { version = "1", features = ["parallel"] }

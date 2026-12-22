@@ -998,7 +998,18 @@ checksum = "47d9d19d1d6efa0109d2f65ff4c85cddd50bd572e5a00127ab10987290bcefae"
 name = "luna"
 version = "1.0.20"
 dependencies = [
- "luna-qt",
+ "cc",
+ "luna-adblock",
+ "luna-base",
+ "luna-core",
+ "luna-dialogs",
+ "luna-home",
+ "luna-page",
+ "luna-secure",
+ "luna-services",
+ "luna-tabs",
+ "luna-ui",
+ "luna-widgets",
 ]
 
 [[package]]
@@ -1049,6 +1060,7 @@ dependencies = [
  "luna-core",
  "luna-secure",
  "luna-ui",
+ "regex",
  "unicode-normalization",
  "windows",
 ]
