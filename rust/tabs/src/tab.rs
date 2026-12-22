@@ -98,7 +98,7 @@ impl Tab {
     /// Główna strona karty = lewa/górna strona podziału (po podmianie tej strony – nowy tytuł i ikona karty).
     fn sync_main(&self) {
         let Some(first) = self.sides.borrow().first().cloned() else { return }; let v = first.view(); if v == self.main() { return; }
-        self.set_main(v.clone()); if let (Some(v), Some(b)) = (v, self.browser()) { b.on_title(self, &v.w.title()); b.on_icon(self, &v.w.icon()); }
+        self.set_main(v.clone()); if let (Some(v), Some(b)) = (v, self.browser()) { b.on_title(self, &v.w.title()); b.on_icon(self, &v.icon()); }
     }
     fn side_refresh(&self, v: &WebView) { for s in self.sides() { if s.view().as_ref() == Some(v) { s.refresh(); } } }
     fn refresh_sides(&self) { for s in self.sides() { s.refresh(); } }
@@ -123,7 +123,7 @@ impl Tab {
     /// Przyjmuje gotową stronę z innej karty (bez przeładowania).
     pub fn adopt_view(&self, v: &WebView) {
         v.set_owner(Some(TabLink::new(self))); self.set_main(Some(v.clone())); self.w.addWidget(v.w); self.w.setCurrentWidget(v.w);
-        if let Some(b) = self.browser() { b.on_title(self, &v.w.title()); b.on_icon(self, &v.w.icon()); }
+        if let Some(b) = self.browser() { b.on_title(self, &v.w.title()); b.on_icon(self, &v.icon()); }
     }
     pub fn show_home(&self) { self.w.setCurrentWidget(self.home.w); self.sidebars_soon(); }
     pub fn show_web(&self) { if let Some(w) = self.web_widget() { self.w.setCurrentWidget(w); } }
@@ -217,7 +217,7 @@ impl Tab {
         self.scroll_sync.set(false); let sp = self.split.replace(QSplitter::null()); let old = self.sides.take(); self.act.set(0);
         self.w.removeWidget(sp); sp.deleteLater(); drop(old); self.set_main(keep.clone()); let Some(b) = self.browser() else { return };
         match keep {
-            Some(k) => { self.w.addWidget(k.w); self.w.setCurrentWidget(k.w); b.on_title(self, &k.w.title()); b.on_icon(self, &k.w.icon()); k.w.setFocus(); }
+            Some(k) => { self.w.addWidget(k.w); self.w.setCurrentWidget(k.w); b.on_title(self, &k.w.title()); b.on_icon(self, &k.icon()); k.w.setFocus(); }
             None => { self.title.borrow_mut().clear(); let i = self.icon.take(); drop(i); self.show_home(); b.set_tab_text(self, txt::HOME_TAB); }
         }
         b.decorate(self); b.sync_address(); b.update_sidebars_soon(); b.tabs_changed();
@@ -229,7 +229,7 @@ impl Tab {
         let (cur, sp) = (self.current_side(), self.split.get()); let sz = sp.sizes(); s.swap(i, j); *self.sides.borrow_mut() = s.clone();
         for (k, x) in s.iter().enumerate() { sp.insertWidget(k as i64, x.w); } sp.set_sizes(&sz);
         self.act.set(cur.and_then(|c| s.iter().position(|x| *x == c)).unwrap_or(0) as i64); let main = s[0].view(); self.set_main(main.clone());
-        if let Some(b) = self.browser() { if let Some(m) = main { b.on_title(self, &m.w.title()); b.on_icon(self, &m.w.icon()); } b.decorate(self); }
+        if let Some(b) = self.browser() { if let Some(m) = main { b.on_title(self, &m.w.title()); b.on_icon(self, &m.icon()); } b.decorate(self); }
     }
     pub fn turn_split(&self) { if let Some(s) = self.split() { s.setOrientation(vert_of(s.orientation() == Orientation::Horizontal)); self.even_sizes(); self.refresh_sides(); } }
 

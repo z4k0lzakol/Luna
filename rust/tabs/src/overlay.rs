@@ -118,7 +118,7 @@ impl SplitDropOverlay {
             // treść strefy: ikona, tytuł, podpis
             let (head, sub, icon) = if hot { (Self::title(t.as_ref()), if matches!(kind, Zone::Add(_)) { "Upuść, aby dodać jako trzecią stronę" } else if split { "Upuść, aby zastąpić tę stronę" } else { "Upuść, aby otworzyć tutaj" }, icon_of(&t)) }
                 else if matches!(kind, Zone::Add(_)) { ("Trzecia strona".into(), "Upuść tutaj, aby dodać", glyph_c("plus", "#ececec")) }
-                else if split { let v = sides.get(kind.n() as usize).and_then(|s| s.view()); (v.as_ref().map_or("Pusta strona".into(), |v| v.w.title()), "Przeciągnij tutaj, aby zastąpić", tab_icon(v.map(|v| v.w.icon()).as_ref(), None, false)) }
+                else if split { let v = sides.get(kind.n() as usize).and_then(|s| s.view()); (v.as_ref().map_or("Pusta strona".into(), |v| v.w.title()), "Przeciągnij tutaj, aby zastąpić", tab_icon(v.map(|v| v.icon()).as_ref(), None, false)) }
                 else if self.zone.get() >= 0 { (Self::title(target.as_ref()), "Obecna strona", icon_of(&target)) }
                 else { (names[(kind.n() & 1) as usize].into(), "Przeciągnij kartę na połowę ekranu", glyph_c("split", "#ececec")) };
             let c = z.center(); let (x, y) = (c.x(), c.y()); let tile = rf(x - 26.0, y - 58.0, 52.0, 52.0); p.no_pen(); p.brush(if hot { "#2a2a2a" } else { "#1c1c1c" }); p.drawRoundedRect(&tile, 14.0, 14.0);

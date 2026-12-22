@@ -17,7 +17,7 @@ class! {
         pub container: String,
         /// Strona tego widoku (należy do niego).
         pub page: LunaPage,
-        owner: RefCell<Option<Rc<dyn TabOwner>>>, drop_fp: Cell<P>, taken: Cell<bool>,
+        owner: RefCell<Option<Rc<dyn TabOwner>>>, drop_fp: Cell<P>, taken: Cell<bool>, icon: RefCell<Option<QIcon>>,
         pub(crate) sb_vid: RefCell<String>, pub(crate) translator: RefCell<W<PageTranslator>>,
     }
 }
@@ -28,15 +28,18 @@ pub fn popups() -> Vec<WebView> { POPUPS.with(|p| p.borrow().clone()) }
 impl WebView {
     pub fn new(parent: impl Ptr<QWidget>, container: &str) -> WebView {
         let w = QWebEngineView::new_Widget(parent); track(&w); let page = LunaPage::new(&get_profile(container), w); w.setPage(page.w); page.w.setBackgroundColor(&col("#111111"));
-        let me = WebView::make(w, Signal::new(), container.into(), page, RefCell::new(None), Cell::new(std::ptr::null_mut()), Cell::new(false), RefCell::default(), RefCell::new(W::none()));
+        let me = WebView::make(w, Signal::new(), container.into(), page, RefCell::new(None), Cell::new(std::ptr::null_mut()), Cell::new(false), RefCell::new(None), RefCell::default(), RefCell::new(W::none()));
         // karta przeciągnięta z paska kart → podział ekranu (ta strona + przeciągnięta). Przeciąganie nad stroną trafia do
         // wewnętrznego widżetu silnika (focusProxy), więc tam podpinamy filtr; inne przeciągane dane idą do strony jak dotąd.
         w.set_showEvent(bind!(me, |e| { me.w.base_showEvent(e); let fp = me.w.focusProxy(); if !fp.is_null() && me.drop_fp.get() != fp.0 { me.drop_fp.set(fp.0); fp.installEventFilter(me.w); } }));
         w.set_eventFilter(bind!(me => false, |o, e| me.event_filter(o, e)));
         w.set_contextMenuEvent(bind!(me, |e| me.context_menu(e)));
         w.set_createWindow(bind!(me => QWebEngineView::null(), |t| me.create_window(t)));
-        me
+        w.on_iconChanged(bind!(me, |i| { let old = me.icon.replace(Some(i.clone())); drop(old); })); me
     }
+    /// Ikona strony z ostatniego `iconChanged`. NIE pytać o nią Qt (`w.icon()`): po uwolnieniu strony z pamięci (uśpiona albo
+    /// zamknięta karta) Qt 6.11 wywraca wtedy program – w luna.py zdarza się to przy Ctrl+Shift+T.
+    pub fn icon(&self) -> QIcon { self.icon.borrow().clone().unwrap_or_else(QIcon::new) }
     /// Czy widok jeszcze istnieje.
     pub fn exists(&self) -> bool { living(self.w.0) }
     /// `view.owner`

@@ -85,7 +85,7 @@ impl SplitSide {
         let Some(tab) = self.tab() else { return }; let v = self.view();
         let t = v.as_ref().map(|v| { let t = v.w.title(); if t.is_empty() { host_of(&v.url()) } else { t } }).unwrap_or_default();
         self.title.setText(if t.is_empty() { "Nowa strona" } else { &t }); self.title.setToolTip(&plain_tip(&t));
-        let ic = v.as_ref().map(|v| v.w.icon()).filter(|i| !i.isNull()).unwrap_or_else(luna_ui::site_logo); self.ic.setPixmap(&ic.pixmap_i_i(32, 32));
+        let ic = v.as_ref().map(|v| v.icon()).filter(|i| !i.isNull()).unwrap_or_else(luna_ui::site_logo); self.ic.setPixmap(&ic.pixmap_i_i(32, 32));
         let sides = tab.sides(); let n = sides.len() as i64; let at = sides.iter().position(|s| s == self); let i = at.unwrap_or(0) as i64; let j = if i + 1 < n { i + 1 } else { i - 1 };
         let [add, swap, sync, turn, out, _] = self.buttons();
         swap.setEnabled(j >= 0 && j < n && v.is_some() && sides[j as usize].view().is_some());

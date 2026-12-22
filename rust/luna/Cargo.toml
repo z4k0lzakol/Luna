@@ -4,6 +4,24 @@ version = "1.0.20"
 edition = "2024"
 authors = ["Kasper Stęclik"]
 license = "GPL-3.0-only"
-description = "Luna – przeglądarka (wersja w Rust)"
+description = "Luna – przeglądarka (wersja w Rust): okno programu i start"
+[lib]
+name = "luna_app"
+path = "src/lib.rs"
+[[bin]]
+name = "luna"
+path = "src/main.rs"
 [dependencies]
-luna-qt = { path = "../qt" }
+luna-base = { path = "../base" }
+luna-core = { path = "../core" }
+luna-ui = { path = "../ui" }
+luna-secure = { path = "../secure" }
+luna-adblock = { path = "../adblock" }
+luna-widgets = { path = "../widgets" }
+luna-page = { path = "../page" }
+luna-home = { path = "../home" }
+luna-dialogs = { path = "../dialogs" }
+luna-services = { path = "../services" }
+luna-tabs = { path = "../tabs" }
+[build-dependencies]
+cc = { version = "1", features = ["parallel"] }
