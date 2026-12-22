@@ -1,0 +1,240 @@
+//! Ekran główny: zegar, wyszukiwarka, kafelki aplikacji i lista ostatnich stron.
+use crate::{hooks::*, suggest::SuggestController};
+use luna_base::{host_of, local_parts, normalize, plural, strip, txt, Store};
+use luna_core::{qt::*, *};
+use luna_ui::*;
+use std::{cell::{Cell, RefCell}, collections::HashSet, rc::Rc, time::{Duration, SystemTime, UNIX_EPOCH}};
+use Qt::{AlignmentFlag as Al, ItemDataRole::UserRole, ScrollBarPolicy::ScrollBarAlwaysOff};
+
+const DAYS: [&str; 7] = ["poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela"];
+const MONTHS: [&str; 12] = ["stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca", "lipca", "sierpnia", "września", "października", "listopada", "grudnia"];
+/// Adres kafelka „Dodaj” na końcu siatki.
+const ADD: &str = "__add__";
+
+thread_local! { static FAKE: Cell<Option<f64>> = const { Cell::new(None) }; }
+/// Zamraża zegar ekranu głównego (testy obrazów); None – prawdziwy czas.
+#[doc(hidden)] pub fn test_freeze(t: Option<f64>) { FAKE.with(|f| f.set(t)) }
+fn at(t: f64) -> SystemTime { UNIX_EPOCH + Duration::try_from_secs_f64(t).unwrap_or_default() }
+
+class! {
+    /// Ekran główny karty. `opened` – adres albo tekst do otwarcia.
+    pub struct HomePage(QWidget) {
+        pub opened: Signal<String>, store: Store, pub headbox: QWidget, pub clock: QLabel, pub date: QLabel, ct: QTimer, pub search: QLineEdit, pub count: QLabel, pub grid: QListWidget, pub recent: QListWidget,
+        seg_btns: Vec<(&'static str, QToolButton)>, list_mode: RefCell<String>, br: RefCell<Option<Rc<dyn HomeBrowser>>>, sugg: RefCell<Option<SuggestController>>, dirty: Cell<bool>,
+        /// Odkłada odświeżenie po zmianie danych (120 ms).
+        pub rt: QTimer,
+    }
+}
+fn clear_box() -> QWidget { let w = QWidget::new(); w.setObjectName(b"clear"); w }
+fn single(parent: &QObject) -> QTimer { let t = QTimer::new_Object(parent); t.setSingleShot(true); t }
+
+impl HomePage {
+    pub fn new(store: &Store) -> HomePage {
+        let w = sub_widget("HomePage", Nil);
+        let outer = QHBoxLayout::new_Widget(w); outer.setContentsMargins(24, 0, 24, 0);
+        let content = clear_box(); content.setMaximumWidth(940);
+        outer.addStretch_i(1); outer.addWidget_Widget_i(content, 100); outer.addStretch_i(1);
+        let lay = QVBoxLayout::new_Widget(content); lay.setContentsMargins(0, 26, 0, 14); lay.setSpacing(10);
+
+        // nagłówek jak w filmie pokazowym: duży, cienki zegar i data (zmieniające się podpisy nie są wyświetlane)
+        let headbox = clear_box(); let hb = QVBoxLayout::new_Widget(headbox); hb.setContentsMargins(0, 10, 0, 0); hb.setSpacing(0);
+        let big = |name: &[u8]| { let l = QLabel::new(); l.setObjectName(name); l.setAlignment(Al::AlignCenter); hb.addWidget(l); l };
+        let clock = big(b"homeclock"); let date = big(b"homedate");
+        lay.addStretch_i(1);   // treść wyśrodkowana w pionie, jak w filmie
+        lay.addWidget(headbox); lay.addSpacing(30);
+
+        let search = QLineEdit::new(); search.setObjectName(b"search");
+        search.addAction_Icon_ActionPosition(&glyph("search"), QLineEditE::ActionPosition::LeadingPosition);
+        search.setMaximumWidth(560); search.setMinimumWidth(320); search.setFixedHeight(50);   // jak w filmie
+        lay.addWidget_Widget_i_AlignmentFlag(search, 0, Al::AlignHCenter);
+
+        let apps_head = clear_box(); let top = QHBoxLayout::new_Widget(apps_head); top.setContentsMargins(0, 0, 0, 0);
+        let title = QLabel::new_s("Aplikacje"); title.setObjectName(b"h1");
+        let count = QLabel::new(); count.setObjectName(b"muted");
+        let add = QPushButton::new(); gicon(&add, "plus", 18); add.setObjectName(b"round"); add.setFixedSize_i_i(34, 34); add.setToolTip("Dodaj aplikację");
+        top.addWidget(title); top.addStretch(); top.addWidget(count); top.addSpacing(8); top.addWidget(add);
+        lay.addWidget(apps_head); apps_head.hide();   // liczba i „+” → kafelek „+” na końcu (jak w filmie)
+        lay.addSpacing(30);
+
+        let grid = QListWidget::new(); grid.setObjectName(b"grid");
+        grid.setViewMode(QListViewE::ViewMode::IconMode);
+        grid.setIconSize(&QSize::new_i_i(54, 54)); grid.setGridSize(&QSize::new_i_i(82, 88));
+        grid.setHorizontalScrollBarPolicy(ScrollBarAlwaysOff); grid.setVerticalScrollBarPolicy(ScrollBarAlwaysOff);
+        grid.setMovement(QListViewE::Movement::Snap);
+        grid.setResizeMode(QListViewE::ResizeMode::Adjust);
+        grid.setDragDropMode(QAbstractItemViewE::DragDropMode::InternalMove);
+        grid.setContextMenuPolicy(Qt::ContextMenuPolicy::CustomContextMenu);
+        grid.setWordWrap(true); QListView(grid.0).setSpacing(6);
+        lay.addWidget_Widget_i_AlignmentFlag(grid, 0, Al::AlignHCenter);
+        lay.addStretch_i(1);
+
+        let seg_box = clear_box(); let seg = QHBoxLayout::new_Widget(seg_box); seg.setContentsMargins(0, 0, 0, 0); seg.setSpacing(6); let sg = QButtonGroup::new_Object(w); let mut seg_btns = vec![];
+        for (key, text) in [("recent", "Ostatnie"), ("closed", "Ostatnio zamknięte"), ("reading", "Kontynuuj czytanie")] {
+            let b = QToolButton::new(); b.setObjectName(b"aipick"); b.setCheckable(true); b.setText(text); hand(&b);
+            sg.addButton(b); seg.addWidget(b); seg_btns.push((key, b));
+        }
+        seg.addStretch(); lay.addWidget(seg_box);
+        seg_box.hide();   // jak w filmie: ostatnie / zamknięte / do przeczytania są w menu Luny → Historia i Do przeczytania
+        let recent = QListWidget::new(); recent.setObjectName(b"recent");
+        recent.setIconSize(&QSize::new_i_i(38, 38)); QListView(recent.0).setSpacing(6);
+        lay.addWidget_Widget_i(recent, 2); recent.hide();
+        grid.viewport().setAutoFillBackground(false); recent.viewport().setAutoFillBackground(false);
+
+        let me = HomePage::make(w, Signal::new(), store.clone(), headbox, clock, date, single(&w), search, count, grid, recent, seg_btns,
+            RefCell::new(store.settings.get("home_list").s_or("recent")), RefCell::default(), RefCell::default(), Cell::new(false), single(&w));
+        me.ct.on_timeout(bind!(me, | | me.tick_clock())); me.tick_clock();
+        search.on_returnPressed(bind!(me, | | me.do_search())); add.on_clicked(bind!(me, |_| me.add_dialog()));
+        grid.on_itemClicked(bind!(me, |it| me.tile_clicked(&it))); grid.on_customContextMenuRequested(bind!(me, |p| me.menu(&p)));
+        grid.model().on_rowsMoved(bind!(me, |_, _, _, _, _| me.reordered()));
+        for (key, b) in me.seg_btns.clone() { b.on_clicked(bind!(me, |_| me.set_list_mode(key))); }
+        recent.on_itemClicked(bind!(me, |it| me.recent_clicked(&it)));
+        w.set_paintEvent(bind!(me, |_| me.paint())); w.set_hideEvent(bind!(me, |e| { me.ct.stop(); me.w.base_hideEvent(e); }));
+        w.set_showEvent(bind!(me, |e| me.shown(&e))); w.set_resizeEvent(bind!(me, |e| me.resized(&e)));
+        me.rt.on_timeout(bind!(me, | | me.refresh()));
+        store.changed.connect(&w, bind!(me, |_| me.soon()));
+        me.refresh(); me
+    }
+
+    /// Odświeżanie kafelków tylko gdy strona jest widoczna; w tle jedynie znacznik „do odświeżenia”.
+    fn soon(&self) { if self.w.isVisible() { self.rt.start_i(120) } else { self.dirty.set(true) } }
+    pub fn attach_suggest(&self, browser: Rc<dyn HomeBrowser>) {
+        let s = SuggestController::new(&self.search, browser.clone()); let old = self.br.replace(Some(browser)); drop(old);
+        self.search.on_returnPressed(bind!(s, | | s.hide())); let old = self.sugg.replace(Some(s)); drop(old);
+    }
+    /// Podpowiedzi pola wyszukiwania (po `attach_suggest`).
+    pub fn sugg(&self) -> Option<SuggestController> { self.sugg.borrow().clone() }
+    fn browser(&self) -> Option<Rc<dyn HomeBrowser>> { self.br.borrow().clone() }
+
+    /// Przyciski „Ostatnie”, „Ostatnio zamknięte”, „Kontynuuj czytanie” (ukryte jak w oryginale).
+    pub fn seg_buttons(&self) -> Vec<QToolButton> { self.seg_btns.iter().map(|b| b.1).collect() }
+    #[doc(hidden)] pub fn reload_mode(&self) { *self.list_mode.borrow_mut() = self.store.settings.get("home_list").s_or("recent"); }
+    /// (do odświeżenia, zegar chodzi) – testy
+    #[doc(hidden)] pub fn test_state(&self) -> (bool, bool) { (self.dirty.get(), self.ct.isActive()) }
+
+    fn paint(&self) {
+        let mode = bg_mode(); if mode != "night" && mode != "stars" { return; }
+        let p = Pt::aa(&self.w);   // ramka jak w filmie: poświata i obwódka
+        let r = QRectF::new_Rect(&self.w.rect()).adjusted(0.5, 0.5, -0.5, -0.5);
+        let g = QRadialGradient::new_PointF_f(&pf(r.center().x(), r.top() + r.height() * 0.3), (r.width() * 0.55).max(500.0));
+        let a = if mode == "stars" { 120 } else { 255 };   // przy gwiazdach ramka półprzezroczysta – gwiazdy prześwitują
+        g.setColorAt(0.0, &rgba(26, 26, 26, a)); g.setColorAt(1.0, &rgba(18, 18, 18, a));
+        p.setPen_Pen(&pen(&col(txt::PANE_LINE), 1.0)); p.setBrush(&grad(&g)); p.drawRoundedRect(&r, 12.0, 12.0);
+    }
+    /// Zegar ekranu głównego: odświeżany raz na minutę (w pełnej minucie) i tylko, gdy ekran jest widoczny.
+    pub fn tick_clock(&self) {
+        let now = FAKE.with(|f| f.get()).map_or_else(SystemTime::now, at); let [y, m, d, h, min, sec] = local_parts(now);
+        let ms = now.duration_since(UNIX_EPOCH).map_or(0, |x| x.subsec_millis()) as i64;
+        self.clock.setText(&format!("{h:02}:{min:02}"));
+        self.date.setText(&format!("{}, {d} {}", DAYS[(luna_base::days_from_civil(y, m, d) + 3).rem_euclid(7) as usize], MONTHS[(m - 1).clamp(0, 11) as usize]));   // 1970-01-01 to czwartek
+        if self.w.isVisible() { self.ct.start_i(500.max((60 - sec) * 1000 - ms + 30)); }
+    }
+    fn shown(&self, e: &QShowEvent) {
+        self.w.base_showEvent(*e); self.tick_clock();
+        // wejście jak w filmie: zegar, wyszukiwarka i aplikacje wyłaniają się po kolei
+        soft_reveal(&[self.headbox, QWidget(self.search.0), QWidget(self.grid.0)], 0, 80, 420, 0.45);
+        if self.dirty.get() { self.refresh(); } else if *self.list_mode.borrow() != "recent" { self.fill_list(); }   // zamknięte karty i lista do przeczytania zmieniają się poza ekranem głównym
+    }
+
+    /// Lista pod kafelkami: „recent”, „closed” albo „reading”.
+    pub fn set_list_mode(&self, key: &str) { *self.list_mode.borrow_mut() = key.into(); self.store.settings.set("home_list", key); self.store.save_soon(); self.fill_list(); }
+    fn recent_clicked(&self, it: &QListWidgetItem) {
+        let d = V::from(it.data(UserRole)); let br = self.browser();
+        match (&d, d.at(0).str(), br) {
+            (V::Str(u), _, _) if !u.is_empty() => self.opened.emit(u.to_string()),
+            (_, Some("closed"), Some(b)) => { if let Some(i) = b.closed().iter().position(|c| c.id == d.at(1).i()) { b.restore_closed(i); } }
+            (_, Some("read"), Some(b)) => { if let Some(x) = read_later().iter().find(|x| x.get("id") == d.at(1)).and_then(|x| x.dict()) { b.open_read_later(&x); } }
+            _ => {}
+        }
+    }
+    /// Lista pod kafelkami: ostatnio odwiedzone, ostatnio zamknięte karty albo niedokończone „Do przeczytania”.
+    pub fn fill_list(&self) {
+        let mode = self.list_mode.borrow().clone(); let btn = |k: &str| self.seg_btns.iter().find(|b| b.0 == k).map(|b| b.1);
+        let b = btn(&mode); let mode = if b.is_some() { mode } else { "recent".into() }; if let Some(b) = b.or(btn("recent")) { b.setChecked(true); }
+        let mut closed = self.browser().map(|b| b.closed()).unwrap_or_default(); closed.reverse();
+        let mut reading = read_later().to_vec(); reading.sort_by(|a, b| b.get("t").f().total_cmp(&a.get("t").f())); reading.retain(|x| !x.get("read").truthy());
+        for (k, t, n) in [("closed", "Ostatnio zamknięte", closed.len()), ("reading", "Kontynuuj czytanie", reading.len())] { if let Some(b) = btn(k) { b.setText(&if n > 0 { format!("{t} · {n}") } else { t.into() }); } }
+        self.recent.clear();
+        let add = |title: &str, sub: &str, data: V, tip: &str| {
+            let it = QListWidgetItem::new_Icon_s(&make_icon(title, 0), &format!("{title}\n{sub}")); it.setData(UserRole, &data.json());
+            it.setSizeHint(&QSize::new_i_i(0, 60)); it.setToolTip(tip); self.recent.addItem(it);
+        };
+        let (empty, n) = match mode.as_str() {
+            "closed" => {
+                for c in &closed { add(if c.title.is_empty() { &c.url } else { &c.title }, &(host_of(&c.url) + "  ·  kliknij, aby przywrócić"), list!["closed", c.id].into(), &c.url); }
+                ("Brak zamkniętych kart w tej sesji. Przywracanie: Ctrl+Shift+T.", closed.len())
+            }
+            "reading" => {
+                for x in reading.iter().take(12) { let u = x.get("url").s(); let p = local_parts(at(x.get("t").f())); add(&x.get("title").s(), &format!("{}  ·  odłożone {:02}.{:02}", host_of(&u), p[2], p[1]), list!["read", x.get("id")].into(), &u); }
+                ("Nic nie czeka na przeczytanie – odłóż stronę skrótem Ctrl+Shift+O.", reading.len())
+            }
+            _ => {
+                let r = self.store.recent(); for x in r.iter() { let u = x.get("url").s(); add(&x.get("name").s(), &host_of(&u), u.as_str().into(), &u); }
+                ("Tu pojawią się ostatnio odwiedzane strony.", r.len())
+            }
+        };
+        if n == 0 { let it = QListWidgetItem::new_s(empty); it.setFlags(Qt::ItemFlag::NoItemFlags); it.setForeground(&brush("#6f6f6f")); self.recent.addItem(it); }
+    }
+
+    pub fn refresh(&self) {
+        self.dirty.set(false);
+        self.search.setPlaceholderText("Szukaj lub wpisz adres");
+        let items = self.store.items(); let n = items.len() as i64;
+        self.count.setText(&format!("{n} {}", plural(n)));
+        self.grid.blockSignals(true); self.grid.clear();
+        let add = |icon: &QIcon, name: &str, url: &str, tip: &str| {
+            let it = QListWidgetItem::new_Icon_s(icon, name); it.setData(UserRole, &url.into()); it.setTextAlignment(Al::AlignHCenter); it.setToolTip(tip); it
+        };
+        for b in items.iter() { let (name, url) = (b.get("name").s(), b.get("url").s()); self.grid.addItem(add(&make_icon(&name, 0), &name, &url, &url)); }
+        let it = add(&add_tile_icon(), "Dodaj", ADD, "Dodaj aplikację do ekranu głównego");
+        it.setFlags(Qt::ItemFlag::ItemIsEnabled);   // nie da się go przesunąć – zawsze na końcu
+        self.grid.addItem(it);
+        self.grid.blockSignals(false); self.fit_grid();
+        self.fill_list();
+    }
+    fn tile_clicked(&self, it: &QListWidgetItem) { let u = V::from(it.data(UserRole)).s(); if u == ADD { self.add_dialog() } else { self.opened.emit(u) } }
+    /// Rząd kafelków wyśrodkowany pod wyszukiwarką (jak w filmie): siatka ma dokładnie szerokość kafelków.
+    fn fit_grid(&self) {
+        let n = self.grid.count().max(1); let g = self.grid.gridSize(); let (gw, gh) = (g.width(), g.height());
+        let cols = 1.max(n.min(300.max(self.w.width() - 120).div_euclid(gw))); let rows = (n + cols - 1) / cols;
+        self.grid.setFixedSize_i_i(cols * gw + 8, rows.min(4) * gh + 8);
+    }
+    fn resized(&self, e: &QResizeEvent) {
+        self.fit_grid();
+        self.w.base_resizeEvent(*e);   // pole wyszukiwania: szerokie, ale z marginesem po bokach
+        self.search.setFixedWidth(((self.w.width() as f64 * 0.86) as i64).clamp(320, 560));
+    }
+    fn do_search(&self) { let t = self.search.text(); let t = strip(&t); if !t.is_empty() { self.opened.emit(t.into()); self.search.clear(); } }
+    /// Po przeciągnięciu kafelka: nowa kolejność trafia do pliku.
+    fn reordered(&self) {
+        let l = List::new();
+        for i in 0..self.grid.count() { let it = self.grid.item(i); let u = V::from(it.data(UserRole)); if u != ADD { l.push(dict! {"name" => it.text(), "url" => u}); } }
+        self.store.set_items(l); self.store.save(false);
+    }
+    pub fn add_dialog(&self) {
+        let have: HashSet<String> = self.store.items().iter().map(|b| b.get("url").s()).collect();
+        let Some(f) = home_hooks(|h| h.add_dialog.borrow().clone()) else { return };
+        if let Some(v) = f(&self.w, &have) { for (n, u) in v { self.store.add(&n, &u, false); } self.store.save(true); }
+    }
+    fn menu(&self, pos: &QPoint) {
+        let it = self.grid.itemAt(pos); if it.is_null() || V::from(it.data(UserRole)) == ADD { return; }
+        let m = QMenu::new_Widget(self.w); let (edit, icon, del) = (m.addAction("Edytuj"), m.addAction("Odśwież ikonę"), m.addAction("Usuń"));
+        let row0 = self.grid.row(it); let b = usize::try_from(row0).ok().filter(|i| *i < self.store.items().len()).map(|i| self.store.items().at(i as i64).d().copy());
+        let act = m.exec_Point(&self.grid.mapToGlobal(pos)); m.deleteLater();
+        // w czasie otwartego menu lista mogła się odświeżyć (np. pobrana ikona) – kafelek szukamy po nazwie i adresie
+        let Some(b) = b else { return };
+        let find = || self.store.items().iter().position(|x| x.get("url") == b.get("url") && x.get("name") == b.get("name"));
+        let Some(row) = find() else { return }; if act.is_null() { return; }
+        let (name0, url0) = (b.get("name").s(), b.get("url").s());
+        if act.0 == del.0 { self.store.items().remove(row); self.store.save(true); }
+        else if act.0 == icon.0 { self.store.fetch_icon(&url0, true); }
+        else if act.0 == edit.0 {
+            let Some(name) = get_text(&self.w, "Edytuj", "Nazwa:", &name0) else { return }; if strip(&name).is_empty() { return; }
+            let Some(url) = get_text(&self.w, "Edytuj", "Adres:", &url0) else { return };
+            if !strip(&url).is_empty() {
+                let url = normalize(&url); let Some(row) = find() else { return };
+                self.store.items().set(row, dict! {"name" => strip(&name), "url" => url.as_str()});
+                self.store.fetch_icon(&url, false); self.store.save(true);
+            }
+        }
+    }
+}

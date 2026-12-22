@@ -1,0 +1,22 @@
+[package]
+name = "luna-widgets"
+version = "0.1.0"
+edition = "2024"
+authors = ["Kasper Stęclik"]
+license = "GPL-3.0-only"
+description = "Luna: widgety paneli bocznych, Rynek Widgetów, odczyt systemu, kody QR, sterowanie muzyką Windows"
+[dependencies]
+luna-base = { path = "../base" }
+luna-core = { path = "../core" }
+luna-ui = { path = "../ui" }
+regex = "1"
+num-bigint = "0.4"
+num-integer = "0.1"
+num-traits = "0.2"
+unicode-normalization = "0.1"
+roxmltree = "0.21"
+encoding_rs = "0.8"
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Foundation", "Foundation_Collections", "Media_Control", "Storage_Streams", "Win32_Foundation", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Power", "Win32_System_ProcessStatus", "Win32_System_SystemInformation", "Win32_System_Threading"] }
+[build-dependencies]
+cc = { version = "1", features = ["parallel"] }

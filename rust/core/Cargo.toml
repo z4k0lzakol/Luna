@@ -7,4 +7,4 @@ license = "GPL-3.0-only"
 description = "Wspólne podstawy Luny w Rust: wartości JSON o wspólnej referencji, obiekty, sygnały"
 [dependencies]
 luna-qt = { path = "../qt" }
-serde_json = { version = "1", features = ["preserve_order"] }
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }

@@ -4,7 +4,11 @@ version = "0.1.0"
 edition = "2024"
 authors = ["Kasper Stęclik"]
 license = "GPL-3.0-only"
+description = "Luna: ekran główny, podpowiedzi, paleta poleceń, szukanie kart, pasek „znajdź”"
 [dependencies]
 luna-base = { path = "../base" }
 luna-core = { path = "../core" }
 luna-ui = { path = "../ui" }
+unicode-normalization = "0.1"
+[build-dependencies]
+cc = { version = "1", features = ["parallel"] }
