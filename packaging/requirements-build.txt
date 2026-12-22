@@ -9,6 +9,7 @@ PyQt6-sip==13.13.0
 psutil
 cryptography==49.0.0   # 50+ ma na Windows moduł abi3t (wymaga python3t.dll, w Lunie z wydania się nie ładował)
 keyring; sys_platform != "win32"
+certifi; sys_platform != "win32"   # certyfikaty HTTPS dla sprawdzania aktualizacji (Python w paczce nie ma własnych)
 winrt-Windows.Media.Control; sys_platform == "win32"
 winrt-Windows.Storage.Streams; sys_platform == "win32"
 pyinstaller==6.22.3

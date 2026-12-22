@@ -240,12 +240,13 @@ REQUEST_HOOKS = []   # funkcje(info) wywoływane dla każdego zapytania, przed b
 
 
 class _PState:
-    __slots__ = ("profile", "icpt", "static", "lru")
+    __slots__ = ("profile", "icpt", "static", "lru", "hflags")
 
     def __init__(self, profile, icpt):
         self.profile, self.icpt = profile, icpt
         self.static = None
         self.lru = OrderedDict()   # host -> [QWebEngineScript, ...]
+        self.hflags = {}           # host -> flagi strony, dla których wstawiono skrypty
 
 
 YT_START_HOSTS = {"www.youtube.com", "m.youtube.com"}
@@ -536,17 +537,30 @@ class AdBlock(QObject):
             if not host:
                 return
             lru = st.lru
+            full = bytes(q.toEncoded()).decode("ascii", "replace")
+            try:
+                flags = self.net.page_flags(full, host)
+            except Exception:
+                flags = 0
             if host in lru:
-                lru.move_to_end(host)
-                return
-            srcs = self._hcache.get(host)
+                if not is_main or st.hflags.get(host, 0) == flags:
+                    lru.move_to_end(host)
+                    return
+                for s in lru.pop(host):   # wyjątek dotyczy tylko części adresów ($ghide na /sklep/) – inne skrypty
+                    try:
+                        prof.scripts().remove(s)
+                    except Exception:
+                        pass
+            st.hflags[host] = flags
+            hkey = (host, flags)
+            srcs = self._hcache.get(hkey)
             if srcs is None:
-                srcs = self._host_sources(host, bytes(q.toEncoded()).decode("ascii", "replace"))
-                self._hcache[host] = srcs
+                srcs = self._host_sources(host, full)
+                self._hcache[hkey] = srcs
                 while len(self._hcache) > 2 * LRU_HOSTS:
                     self._hcache.popitem(last=False)
             else:
-                self._hcache.move_to_end(host)
+                self._hcache.move_to_end(hkey)
             scripts = []
             sc = prof.scripts()
             for world, src in srcs:
@@ -555,7 +569,8 @@ class AdBlock(QObject):
                 scripts.append(s)
             lru[host] = scripts
             while len(lru) > LRU_HOSTS:
-                _, old = lru.popitem(last=False)
+                gone, old = lru.popitem(last=False)
+                st.hflags.pop(gone, None)
                 for s in old:
                     try:
                         sc.remove(s)
@@ -847,6 +862,9 @@ class AdBlock(QObject):
                         rxs.append((re.compile(k[1:-1]), k))
                     except re.error:
                         pass
+            except sqlite3.DatabaseError:   # uszkodzona baza: zła kompilacja, a nie „brak reguł” – zbuduje się od nowa
+                db.close()
+                raise
             except Exception:
                 pass
         return {"dir": d, "net": net, "cos": cos, "info": info, "db": db, "psl": ps, "re": rxs}
@@ -935,7 +953,7 @@ class AdBlock(QObject):
 
     def _sig(self):
         parts = {"ids": self.enabled_ids(), "user": hashlib.sha1(self.user_filters().encode("utf-8")).hexdigest(),
-                 "files": {}}
+                 "files": {}, "compiler": 2}   # zwiększ po zmianie wyniku kompilacji – listy skompilują się od nowa
         lp = catalog.luna_list_path()   # zmiana wbudowanych poprawek (aktualizacja Luny) → przebudowa
         if lp:
             try:

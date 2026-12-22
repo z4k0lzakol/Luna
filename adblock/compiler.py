@@ -795,7 +795,7 @@ def _op_task(name, arg, forced):
         prop = prop.strip().lower()
         if not sep or not prop or not val.strip():
             raise Invalid("matches-css")
-        return ["matches-css", pseudo, prop, parse_pat(val)]
+        return ["matches-css", pseudo, prop, _exact_pat(val.strip())]   # jak w uBO: cała wartość, nie fragment
     if name == "matches-attr":
         if not a:
             raise Invalid("matches-attr")

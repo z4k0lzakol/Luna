@@ -104,7 +104,8 @@ jobs:
         working-directory: .
         run: |
           # wydanie tworzy workflow wersji na komputer – czekamy, aż powstanie
-          for i in $(seq 1 60); do
+          # (Windows, macOS i Linux budują się do 45 minut, z podpisem dłużej – stąd zapas)
+          for i in $(seq 1 180); do
             if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
               gh release upload "$GITHUB_REF_NAME" Luna-Android.apk --clobber && exit 0
             fi

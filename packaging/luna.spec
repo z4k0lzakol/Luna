@@ -22,7 +22,7 @@ binaries, hidden = [], ["adblock.compiler", "luna_link"]
 _p3t = os.path.join(sys.base_prefix, "python3t.dll")
 if sys.platform == "win32" and os.path.exists(_p3t):
     binaries.append((_p3t, "."))
-optional = ["psutil", "cryptography"] + (["winrt"] if sys.platform == "win32" else ["keyring"])
+optional = ["psutil", "cryptography"] + (["winrt"] if sys.platform == "win32" else ["keyring", "certifi"])
 for pkg in optional:   # moduły opcjonalne – dołączane, gdy są zainstalowane
     try:
         d, b, h = collect_all(pkg)

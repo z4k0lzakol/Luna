@@ -119,6 +119,10 @@ class LinkError(Exception):
     pass
 
 
+class PinError(LinkError):
+    """Pod adresem odpowiada urządzenie z innym certyfikatem."""
+
+
 class Handler:
     """Wywołania z wątków serwera. Luna nadpisuje to, co obsługuje; reszta odmawia."""
 
@@ -270,6 +274,9 @@ class Link:
             daemon_threads = True
             allow_reuse_address = False
 
+            def handle_error(self, request, client_address):
+                pass   # zerwane albo obce połączenie (np. skaner sieci) – zwykła rzecz, bez śladu w dzienniku
+
         srv = None
         ports = [0] if not self.port_wanted else [self.port_wanted] + list(range(self.port_wanted + 1, self.port_wanted + 20)) + [0]
         for port in ports:
@@ -349,11 +356,13 @@ class Link:
     def _listen(self):
         while not self._stop.is_set() and self.udp:
             try:
-                data, (addr, _) = self.udp.recvfrom(4096)
+                data, (addr, _) = self.udp.recvfrom(65535)
             except socket.timeout:
                 continue
             except OSError:
-                break
+                if self._stop.is_set() or not self.udp or self.udp.fileno() == -1:
+                    break
+                time.sleep(.2); continue   # chwilowy błąd sieci (np. zmiana Wi-Fi) nie kończy wykrywania
             try:
                 d = json.loads(data.decode("utf-8"))
             except ValueError:
@@ -363,18 +372,22 @@ class Link:
             try:   # jeden zły pakiet w sieci nie może zatrzymać wykrywania urządzeń
                 self.saw(d["id"], d.get("name", "?"), str(d.get("type", "desktop")), str(d.get("fp", "")), addr,
                          int(d.get("port") or HTTP_PORT))
-            except (TypeError, ValueError):
+            except Exception:
                 continue
             if not d.get("reply"):
                 self.announce(reply=True)
 
     def saw(self, pid, name, dev_type, fp, addr, port):
         new = pid not in self.nearby
+        old = self.nearby.get(pid) or {}
+        # to samo urządzenie z dwoma różnymi certyfikatami naraz = ktoś w sieci się podszywa (parowanie kodem odmówi)
+        clash = bool(old and old["fp"] != fp and time.time() - old["seen"] < NEARBY_TTL) or \
+            bool(old.get("clash") and time.time() - old.get("clash_t", 0) < 600)
         self.nearby[pid] = {"id": pid, "name": str(name)[:60], "type": dev_type, "fp": fp, "addr": addr, "port": port,
-                            "seen": time.time(), "paired": pid in self.state["peers"]}
-        p = self.state["peers"].get(pid)
-        if p and p.get("fp") == fp and (p.get("addr"), p.get("port")) != (addr, port):
-            p["addr"], p["port"] = addr, port; self.save()
+                            "seen": time.time(), "paired": pid in self.state["peers"], "clash": clash,
+                            "clash_t": time.time() if clash and old.get("fp") != fp else old.get("clash_t", 0)}
+        # adres sparowanego urządzenia zapisuje dopiero udane połączenie z jego certyfikatem (request) – ogłoszenie w sieci
+        # może wysłać każdy
         if new:
             self.h.nearby_changed()
 
@@ -416,6 +429,9 @@ class Link:
 
     def pair_with(self, addr, port, fp, code):
         """Sparuj się z urządzeniem pokazującym kod (adres z QR albo z listy wykrytych)."""
+        near = next((n for n in list(self.nearby.values()) if n["fp"] == fp), None)
+        if near and near.get("clash"):   # kod wpisany ręcznie mógłby trafić do podszywającego się urządzenia
+            raise LinkError("w tej sieci dwa urządzenia podają się za to samo – sparuj je kodem QR")
         body = {"id": self.id, "name": self.name, "type": self.state["type"], "fp": self.fp, "port": self.port, "code": code}
         r = self._call(addr, port, fp, "POST", "/v1/pair", body, token=None)
         if r.get("fp") != fp or not r.get("token"):
@@ -465,7 +481,7 @@ class Link:
         c.connect()
         der = c.sock.getpeercert(binary_form=True)
         if not der or not secrets.compare_digest(fingerprint(der), fp or ""):
-            c.close(); raise LinkError("certyfikat urządzenia się nie zgadza – połączenie przerwane")
+            c.close(); raise PinError("certyfikat urządzenia się nie zgadza – połączenie przerwane")
         return c
 
     def _headers(self, token, extra=None):
@@ -516,7 +532,7 @@ class Link:
                     with self.lock:
                         p["addr"], p["port"] = addr, port; self.save()
                 return r
-            except (OSError, ssl.SSLError) as e:
+            except (OSError, ssl.SSLError, PinError) as e:   # pod tym adresem jest kto inny – następny znany adres
                 last = e
         raise last if isinstance(last, LinkError) else LinkError(f"brak połączenia ({last})")
 
@@ -564,10 +580,10 @@ class Link:
             try:
                 offer = self._call(addr, port, fp, "POST", "/v1/files", {"files": files}, token=token, timeout=75)
                 break
-            except (OSError, ssl.SSLError) as e:
+            except (OSError, ssl.SSLError, PinError) as e:
                 last = e
         else:
-            raise LinkError(f"brak połączenia ({last})")
+            raise last if isinstance(last, LinkError) else LinkError(f"brak połączenia ({last})")
         sess, acc = offer.get("session"), offer.get("accept") or []
         sent = 0
         for i in acc:
@@ -675,7 +691,9 @@ class Link:
         acc = [i for i in (self.h.offer_files(sender, clean) or []) if 0 <= int(i) < len(clean)]
         if not acc:
             return 403, {"error": "odbiorca odrzucił pliki"}
-        sid = secrets.token_hex(12)
+        sid = secrets.token_hex(12); now = time.time()
+        for k in [k for k, v in list(self.sessions.items()) if v["until"] < now]:   # porzucone przesyłania
+            self.sessions.pop(k, None)
         self.sessions[sid] = {"files": clean, "accept": set(acc), "sender": sender, "peer": peer and peer["id"],
                               "addr": req.client_address[0], "until": time.time() + 3600, "paths": []}
         return 200, {"session": sid, "accept": acc}
@@ -711,6 +729,10 @@ class Link:
                 part.unlink()
             except OSError:
                 pass
+            # nadawca po błędzie nie wysyła reszty – koniec sesji i komunikat o tym, co już dotarło
+            self.sessions.pop(m.group(1), None)
+            if s["paths"]:
+                self.h.on_files_done(s["sender"], s["paths"])
             return 400, {"error": f"plik odrzucony: {e}"}
         s["paths"].append(str(dest)); self.h.on_file(s["sender"], str(dest), f)
         if not s["accept"]:

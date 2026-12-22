@@ -77,7 +77,7 @@ Root: HKCU; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueN
 Filename: "{app}\Luna.exe"; Description: "{cm:LaunchProgram,Luna}"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
-Type: filesandordirs; Name: "{app}"
+Type: filesandordirs; Name: "{app}\_internal"
 
 [Messages]
 polish.WelcomeLabel2=Zainstalujesz teraz Lunę {#AppVersion} – lekką, ciemną przeglądarkę.%n%nTwoje dane (karty, zakładki, hasła) są w folderze użytkownika i zostają przy aktualizacji oraz odinstalowaniu.
