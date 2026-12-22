@@ -45,6 +45,11 @@ dependencies:
   crypto: ^3.0.6
   mobile_scanner: 7.4.3
 
+# wtyczka stron z poprawką Luny: karty prywatne z własnymi ciasteczkami (third_party/…/ZMIANY-LUNA.md)
+dependency_overrides:
+  flutter_inappwebview_android:
+    path: third_party/flutter_inappwebview_android
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

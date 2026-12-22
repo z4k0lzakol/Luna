@@ -41,6 +41,7 @@ Future<void> main() async {
     systemNavigationBarColor: C.bg,
     systemNavigationBarIconBrightness: Brightness.light,
   ));
+  await LunaSystem.clearPrivate();   // pozostałości kart prywatnych, gdy system zamknął Lunę – przed pierwszą stroną
   runApp(LunaApp(s: s, userAgent: ua));
   _links(s);
   AdBlock.instance.init().then((_) => blockerVersion.value++);
@@ -79,6 +80,7 @@ class _LunaAppState extends State<LunaApp> with WidgetsBindingObserver {
       widget.s.markActive();
       Updater.instance.resumed();   // nowa wersja: ponowne sprawdzenie albo propozycja instalacji
     } else if (state == AppLifecycleState.paused) {
+      widget.s.flush();   // system może zamknąć Lunę w tle bez ostrzeżenia
       Updater.instance.paused();    // pobrana nowa wersja instaluje się sama, gdy wyjdziesz z Luny (Android 12+)
     }
   }
@@ -105,7 +107,9 @@ Future<void> _links(LunaState s) async {
   if (!Platform.isAndroid) return;
   const ch = MethodChannel('luna/links');
   ch.setMethodCallHandler((call) async {
-    if (call.method == 'openLink' && call.arguments is String) s.newTab(url: call.arguments as String);
+    if (call.method != 'openLink' || call.arguments is! String) return;
+    navigatorKey.currentState?.popUntil((r) => r.isFirst);   // otwarte Ustawienia albo lista kart zasłaniałyby stronę
+    s.newTab(url: call.arguments as String);
   });
   try {
     final first = await ch.invokeMethod<String>('initialLink');

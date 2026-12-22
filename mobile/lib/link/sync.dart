@@ -49,6 +49,7 @@ class PhoneSync {
 
   int _stamp(String col, List v) {
     final h = _hash(v);
+    if (_state.isEmpty) st['met'] ??= <dynamic>[];
     final cur = (_state[col] as Map?) ?? {};
     if (cur['hash'] != h) {
       // pierwszy raz widziana pusta (albo domyślna) kolekcja nie jest „nowsza” – świeżo zainstalowany telefon
@@ -85,16 +86,37 @@ class PhoneSync {
     };
   }
 
+  /// True tylko przy pierwszej wymianie z danym urządzeniem (instalacje sprzed tej wersji uznają pierwsze zgłoszone za znane).
+  bool _firstMeeting(String who) {
+    final met = st['met'] ??= <dynamic>[if (_state.isNotEmpty) who];
+    if (who.isEmpty || (met as List).contains(who)) return false;
+    met.add(who);
+    return true;
+  }
+
+  static String _key(Map m) => '${m['url']}'.replaceFirst(RegExp(r'/+$'), '');
+
   /// Scala ładunek z komputera. Zwraca true, gdy coś się zmieniło na telefonie.
   bool merge(LunaState s, Map<String, dynamic> r) {
     final cols = (r['cols'] as Map?) ?? {}, mts = (r['mtime'] as Map?) ?? {};
     var changed = false;
+    final first = _firstMeeting('${r['device'] ?? ''}');
     for (final col in syncCols.keys) {
-      final v = cols[col];
+      var v = cols[col];
       if (v is! List) continue;
-      _stamp(col, _export(s, col));   // najpierw zarejestruj lokalne zmiany
-      final remoteT = (mts[col] ?? 0) as int, localT = ((_state[col] as Map?)?['mtime'] ?? 0) as int;
-      if (remoteT <= localT) continue;
+      final mine = _export(s, col);
+      _stamp(col, mine);   // najpierw zarejestruj lokalne zmiany
+      var remoteT = (mts[col] ?? 0) as int;
+      final localT = ((_state[col] as Map?)?['mtime'] ?? 0) as int;
+      if (first && localT > 0 && remoteT > 0 && mine.isNotEmpty && v.isNotEmpty) {
+        // pierwsze spotkanie dwóch urządzeń z własnymi danymi: suma list zamiast „nowsza wygrywa”
+        final have = {for (final m in mine) _key(m)};
+        v = [...mine, for (final m in v) if (m is Map && !have.contains(_key(m))) m];
+        final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+        remoteT = [localT, remoteT, now].reduce((a, b) => a > b ? a : b) + 1;
+      } else if (remoteT <= localT) {
+        continue;
+      }
       final key = syncCols[col]!;
       final list = [
         for (final m in v)

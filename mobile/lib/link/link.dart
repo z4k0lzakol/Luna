@@ -473,13 +473,14 @@ class Link {
         addr = a;
         port = p;
         break;
-      } on LinkError {
-        rethrow;
+      } on LinkError catch (e) {
+        if (!e.message.startsWith('certyfikat')) rethrow;   // pod tym adresem jest kto inny – następny znany adres
+        last = e;
       } catch (e) {
         last = e;
       }
     }
-    if (offer == null) throw LinkError('brak połączenia ($last)');
+    if (offer == null) throw last is LinkError ? last : LinkError('brak połączenia ($last)');
     final sess = '${offer['session']}';
     var done = 0, sent = 0;
     for (final i in (offer['accept'] as List? ?? const [])) {
@@ -491,12 +492,13 @@ class Link {
         _headers(token).forEach(req.headers.set);
         req.contentLength = offers[idx].size;
         req.headers.contentType = ContentType.binary;
-        await for (final chunk in files[idx].openRead()) {
+        // addStream czeka na sieć – duży film nie ląduje w całości w pamięci telefonu, a postęp jest prawdziwy
+        await req.addStream(files[idx].openRead().map((chunk) {
           if (cancelled?.call() ?? false) throw LinkError('przerwano');
-          req.add(chunk);
           done += chunk.length;
           progress?.call(done, total, offers[idx].name);
-        }
+          return chunk;
+        }));
         final res = await req.close();
         final text = await res.transform(utf8.decoder).join();
         if (res.statusCode >= 400) {
@@ -667,10 +669,8 @@ class Link {
         await sink.close();
       } catch (_) {}
       if (await part.exists()) await part.delete();
-      if (s.accept.isEmpty) {   // ostatni plik się nie udał – wcześniej odebrane i tak trafiają do Pobranych
-        _sessions.remove(m.group(1));
-        if (s.saved.isNotEmpty) h.onFilesDone(s.sender, s.saved);
-      }
+      // nadawca po błędzie nie wysyła reszty – koniec sesji, a wcześniej odebrane pliki i tak trafiają do Pobranych
+      if (_sessions.remove(m.group(1)) != null && s.saved.isNotEmpty) h.onFilesDone(s.sender, s.saved);
       return (400, {'error': 'plik odrzucony: ${e is FileSystemException ? e.message : e}'});
     }
   }

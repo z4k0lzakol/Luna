@@ -128,7 +128,37 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
   }
 
   // ------------------------------------------------------------------ strony
-  bool get _split => _sTop != null && _sBot != null && s.byId(_sTop) != null && s.byId(_sBot) != null;
+  /// Dwie strony widać, gdy bieżąca karta jest jedną z nich – inna karta otwiera się sama, a po powrocie podział wraca.
+  bool get _split =>
+      _sTop != null && _sBot != null && s.byId(_sTop) != null && s.byId(_sBot) != null && (s.currentId == _sTop || s.currentId == _sBot);
+
+  final _windows = <String, int>{};   // karta czeka na okno otwarte przez stronę (logowanie, formularz)
+  final _popups = <String>{};   // karty otwarte przez stronę – strona może je sama zamknąć
+  final _moving = <String, Future<Uint8List?>>{};   // stan strony przenoszony do nowego widoku po obrocie
+  bool _hadPrivate = false;
+
+  /// Prywatne karty czekają na odblokowanie – pasek i menu nie pokazują, co w nich jest.
+  bool get _locked => LunaSystem.privateLocked.value && s.current.private;
+
+  void _forgetClosed() {
+    bool gone(String id, Object? _) => s.byId(id) == null;
+    _ctls.removeWhere(gone);
+    _ptr.removeWhere(gone);
+    _find.removeWhere(gone);
+    _errors.removeWhere(gone);
+    _media.removeWhere(gone);
+    _progress.removeWhere(gone);
+    _windows.removeWhere(gone);
+    _moving.removeWhere(gone);
+    _popups.removeWhere((id) => gone(id, null));
+    final private = s.privateTabs.isNotEmpty;
+    if (_hadPrivate && !private) {
+      Timer(const Duration(milliseconds: 700), () {   // gdy widok ostatniej prywatnej strony już zniknął
+        if (s.privateTabs.isEmpty) LunaSystem.clearPrivate();
+      });
+    }
+    _hadPrivate = private;
+  }
 
   void _touch(String id) {
     _alive.removeWhere((x) => s.byId(x) == null);
@@ -138,7 +168,8 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
     _alive.add(id);
     while (_alive.length > _maxAlive) {
       // usypia najdawniej używaną kartę: przy powrocie strona wczyta się od nowa
-      final old = _alive.firstWhere((x) => x != _sTop && x != _sBot && x != s.currentId, orElse: () => '');
+      final bg = _alive.where((x) => !_keepAwake(x));   // grająca muzyka usypia dopiero, gdy nie ma innej karty
+      final old = bg.firstWhere((x) => _media[x] != true, orElse: () => bg.firstWhere((_) => true, orElse: () => ''));
       if (old.isEmpty) break;
       _sleep(old);
     }
@@ -157,6 +188,7 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
       }).catchError((_) {});
     }
     _alive.remove(id);
+    _media.remove(id);
     _find.remove(id);
     _ctls.remove(id);
     _ptr.remove(id);
@@ -168,7 +200,7 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
     final min = s.sleepMinutes;
     if (min <= 0 || !mounted) return;
     final now = DateTime.now();
-    final idle = [for (final id in _alive) if (!_keepAwake(id) && now.difference(_used[id] ?? now).inMinutes >= min) id];
+    final idle = [for (final id in _alive) if (!_keepAwake(id) && _media[id] != true && now.difference(_used[id] ?? now).inMinutes >= min) id];
     if (idle.isEmpty) return;
     setState(() => idle.forEach(_sleep));
   }
@@ -231,7 +263,8 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
 
   Widget _webview(TabData t) => InAppWebView(
         // zapamiętany stan (Luna zamknięta albo karta uśpiona) – przywracany w onWebViewCreated zamiast wczytania adresu
-        initialUrlRequest: !t.private && PageStates.instance.has(t.id) ? null : URLRequest(url: WebUri(t.url)),
+        windowId: _windows[t.id],
+        initialUrlRequest: _windows.containsKey(t.id) || _moving.containsKey(t.id) || (!t.private && PageStates.instance.has(t.id)) ? null : URLRequest(url: WebUri(t.url)),
         initialSettings: _settings(t),
         initialUserScripts: _scripts(t),
         pullToRefreshController: _refresher(t),
@@ -244,11 +277,13 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
                 _media[t.id] = a.isNotEmpty && a.first == true;
                 _syncPip();
               });
-          final saved = t.private ? null : PageStates.instance.take(t.id);
-          if (saved == null) return;
+          if (_windows.remove(t.id) != null) return;   // treść okna wczytuje strona, która je otworzyła
+          final moving = _moving.remove(t.id);
+          final saved = await moving ?? (t.private ? null : PageStates.instance.take(t.id));
+          if (saved == null && moving == null) return;
           var ok = false;
           try {
-            ok = await c.restoreState(saved);
+            ok = saved != null && await c.restoreState(saved);
           } catch (_) {}
           if (!ok) await c.loadUrl(urlRequest: URLRequest(url: WebUri(t.url)));
         },
@@ -344,7 +379,12 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
           const web = {'http', 'https', 'about', 'data', 'blob', 'javascript', 'file'};
           if (!web.contains(u.scheme)) {
             try {
-              await launchUrl(u, mode: LaunchMode.externalApplication);
+              if (Platform.isAndroid && u.scheme == 'intent') {
+                final web = await LunaSystem.openIntent(u.rawValue);
+                if (web != null) await c.loadUrl(urlRequest: URLRequest(url: WebUri(web)));
+              } else {
+                await launchUrl(u, mode: LaunchMode.externalApplication);
+              }
             } catch (_) {}
             return NavigationActionPolicy.CANCEL;
           }
@@ -372,8 +412,19 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
           final u = a.request.url?.toString() ?? '';
           if (u.startsWith('http')) {
             s.newTab(url: u, private: t.private);
+            return false;
           }
-          return false;
+          // okno otwarte skryptem albo formularzem (logowanie, płatność): strona sama wczytuje w nim treść
+          if (!Platform.isAndroid) return false;
+          final w = s.newTab(url: 'about:blank', private: t.private, notify: false);
+          w.title = 'Nowa karta';
+          _windows[w.id] = a.windowId;
+          _popups.add(w.id);
+          s.changed();
+          return true;
+        },
+        onCloseWindow: (c) {
+          if (_popups.contains(t.id)) s.close(t.id);
         },
         onDownloadStartRequest: (c, r) => _download(t, r.url.toString(),
             disposition: r.contentDisposition, mime: r.mimeType, name: r.suggestedFilename, ua: r.userAgent),
@@ -597,7 +648,9 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
   // ------------------------------------------------------------------ nawigacja
   void _openIn(TabData t, String url) {
     if (url.isEmpty) return;
+    if (_errors.remove(t.id) != null && mounted) setState(() {});
     if (t.isHome || _ctls[t.id] == null) {
+      PageStates.instance.take(t.id);   // stan poprzedniej strony tej karty wczytałby się zamiast nowego adresu
       t.url = url;
       t.title = hostOf(url);
       s.activate(t.id);
@@ -632,6 +685,7 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
       cur.url = '';
       cur.title = 'Nowa karta';
       _ctls.remove(cur.id);
+      _errors.remove(cur.id);
       s.changed();
       return;
     }
@@ -667,6 +721,10 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
   }
 
   void _startEditing() {
+    if (_locked) {
+      LunaSystem.unlockPrivate();
+      return;
+    }
     final cur = s.current;
     _editId = cur.id;
     _addr.text = cur.isHome ? '' : cur.url;
@@ -782,6 +840,7 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
 
   // ------------------------------------------------------------------ arkusze
   Future<void> _shield() async {
+    if (_locked && !await LunaSystem.unlockPrivate() || !mounted) return;
     final cur = s.current;
     await showLunaSheet(
         context,
@@ -797,6 +856,7 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
   }
 
   Future<void> _panel() async {
+    if (_locked && !await LunaSystem.unlockPrivate() || !mounted) return;
     final cur = s.current;
     var sel = '';
     try {
@@ -817,6 +877,7 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
   }
 
   Future<void> _menu() async {
+    if (_locked && !await LunaSystem.unlockPrivate() || !mounted) return;
     final cur = s.current;
     final c = _ctls[cur.id];
     final id = await showLunaSheet<String>(
@@ -871,6 +932,10 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
       case 'space':
         _spaces();
       case 'later':
+        if (cur.private) {
+          toast(context, 'Prywatnych kart Luna nie zapisuje');
+          return;
+        }
         s.saveForLater(cur);
         toast(context, 'Odłożono na później');
       case 'bookmarks':
@@ -1042,19 +1107,24 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
       return;
     }
     final agent = (ua != null && ua.isNotEmpty) ? ua : (_desktop.contains(t.id) ? desktopUserAgent(widget.userAgent) : widget.userAgent);
-    final r = await LunaSystem.download(url, ua: agent, disposition: disposition, mime: mime, name: name);
+    final r = await LunaSystem.download(url, ua: agent, disposition: disposition, mime: mime, name: name, private: t.private);
     if (!mounted) return;
     if (r == null) {
       toast(context, 'Nie udało się rozpocząć pobierania');
       return;
     }
-    s.downloads.insert(0, {'id': r['id'], 'name': r['name'], 'url': url, 't': DateTime.now().millisecondsSinceEpoch});
+    // plik z karty prywatnej jest w folderze Pobrane, ale Luna nie zapisuje, skąd pochodzi
+    if (!t.private) s.downloads.insert(0, {'id': r['id'], 'name': r['name'], 'url': url, 't': DateTime.now().millisecondsSinceEpoch});
     s.changed();
     // karta otwarta tylko po to, by pobrać plik (np. link z innej aplikacji) – pusta, więc znika jak w Chrome
     final c = _ctls[t.id];
     if (c != null && t.url == url && !await c.canGoBack() && s.byId(t.id) != null) s.close(t.id);
     if (!mounted) return;
     HapticFeedback.lightImpact();
+    if (t.private) {
+      toast(context, 'Pobieranie: ${r['name']}');
+      return;
+    }
     toast(context, 'Pobieranie: ${r['name']}', action: 'Pobrane', onAction: () => _push(DownloadsScreen(s: s)));
   }
 
@@ -1337,7 +1407,7 @@ f();document.addEventListener('DOMContentLoaded',f);})();''');
                 const SizedBox(width: 8),
               ],
               Expanded(
-                child: Text(cur.isHome ? 'Szukaj lub wpisz adres' : (top ? cur.url : hostOf(cur.url)),
+                child: Text(cur.isHome ? 'Szukaj lub wpisz adres' : _locked ? 'Prywatna karta' : (top ? cur.url : hostOf(cur.url)),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 14, color: cur.isHome ? const Color(0xFF8F8F8F) : const Color(0xFFDCDCDC))),
@@ -1430,17 +1500,23 @@ f();document.addEventListener('DOMContentLoaded',f);})();''');
           final o = _pip ? (_orient ?? Orientation.portrait) : MediaQuery.of(context).orientation;
           _o = o;
           if (_orient != null && _orient != o) {
+            for (final e in _ctls.entries) {   // wstecz i przewinięcie przechodzą do nowego widoku strony
+              if (s.byId(e.key)?.isHome ?? true) continue;
+              _moving[e.key] = e.value.saveState().timeout(const Duration(seconds: 1)).then<Uint8List?>((b) => b, onError: (_) => null);
+            }
             _ctls.clear();
             _ptr.clear();
             _find.clear();
             _keys.removeWhere((k, _) => !k.endsWith('-${o.name}'));
           }
           _orient = o;
-          LunaSystem.secure(s.securePrivate && cur.private);
+          LunaSystem.secure(s.securePrivate && (cur.private || (_split && (s.byId(_sTop)!.private || s.byId(_sBot)!.private))));
+          _forgetClosed();
           _syncPip();
           if (_lastCur != null && _lastCur != cur.id) {
             final prev = _lastCur!;   // podgląd karty, z której odchodzisz (jeszcze żywa w tle)
             Future.microtask(() => _thumb(prev));
+            if (s.byId(prev) != null) _used[prev] = DateTime.now();   // czas usypiania liczy się od wyjścia z karty
           }
           _lastCur = cur.id;
           if (!cur.isHome) _touch(cur.id);

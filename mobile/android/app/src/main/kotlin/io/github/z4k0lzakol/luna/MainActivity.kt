@@ -23,7 +23,11 @@ import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.provider.Settings
 import android.webkit.MimeTypeMap
+import android.os.Bundle
 import androidx.core.content.FileProvider
+import androidx.webkit.Profile
+import androidx.webkit.ProfileStore
+import androidx.webkit.WebViewFeature
 import java.io.File
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -47,10 +51,17 @@ class MainActivity : FlutterActivity() {
     private var autoPip = false
     private var unlockResult: MethodChannel.Result? = null
 
+    private var replayed = false   // Luna odtworzona przez system: link i pliki z tego uruchomienia już były otwarte
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        replayed = savedInstanceState != null || (intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        super.onCreate(savedInstanceState)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        pending = linkOf(intent)
-        val start = intent
+        val start = if (replayed) null else intent
+        pending = linkOf(start)
         if (start?.action == Intent.ACTION_SEND || start?.action == Intent.ACTION_SEND_MULTIPLE) {
             Thread {   // kopiowanie dużych plików poza wątkiem interfejsu
                 val files = sharedOf(start)
@@ -118,7 +129,10 @@ class MainActivity : FlutterActivity() {
                 try {
                     when (call.method) {
                         "download" -> result.success(download(call.argument<String>("url")!!, call.argument<String>("ua") ?: "",
-                            call.argument<String>("disposition"), call.argument<String>("mime"), call.argument<String>("name")))
+                            call.argument<String>("disposition"), call.argument<String>("mime"), call.argument<String>("name"),
+                            call.argument<Boolean>("private") == true))
+                        "clearPrivate" -> { clearPrivate(); result.success(true) }
+                        "openIntent" -> result.success(openIntent(call.argument<String>("url")!!))
                         "downloads" -> result.success(downloads(call.argument<List<Number>>("ids")!!.map { n -> n.toLong() }))
                         "openDownload" -> result.success(openDownload(call.argument<Number>("id")!!.toLong()))
                         "removeDownload" -> {
@@ -147,7 +161,7 @@ class MainActivity : FlutterActivity() {
     }
 
     // --- pobieranie: systemowy menedżer pobierania (postęp w powiadomieniu, pliki w Pobrane/Luna) ---
-    private fun download(url: String, ua: String, disposition: String?, mime: String?, name: String?): Map<String, Any> {
+    private fun download(url: String, ua: String, disposition: String?, mime: String?, name: String?, priv: Boolean): Map<String, Any> {
         var file = (name?.takeIf { it.isNotBlank() } ?: URLUtil.guessFileName(url, disposition, mime))
             .replace(Regex("[\\\\/:*?\"<>|]"), "_").trim().ifEmpty { "plik" }
         if (file.length > 120) file = file.takeLast(120)
@@ -157,7 +171,7 @@ class MainActivity : FlutterActivity() {
         val req = DownloadManager.Request(Uri.parse(url)).apply {
             setTitle(file)
             setMimeType(type)
-            CookieManager.getInstance().getCookie(url)?.let { c -> addRequestHeader("Cookie", c) }
+            cookies(priv)?.getCookie(url)?.let { c -> addRequestHeader("Cookie", c) }
             if (ua.isNotEmpty()) addRequestHeader("User-Agent", ua)
             setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "Luna/$file")
@@ -165,6 +179,50 @@ class MainActivity : FlutterActivity() {
         }
         val id = (getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(req)
         return mapOf("id" to id, "name" to file)
+    }
+
+    // --- karty prywatne: osobny profil WebView (nazwa jak we wtyczce, third_party/flutter_inappwebview_android) ---
+    private fun privateProfile(): Profile? =
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) ProfileStore.getInstance().getProfile(PRIVATE_PROFILE) else null
+
+    private fun cookies(priv: Boolean): CookieManager? =
+        if (priv && WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) privateProfile()?.cookieManager
+        else CookieManager.getInstance()
+
+    /** Dane kart prywatnych znikają po zamknięciu ostatniej z nich i przy starcie Luny. */
+    private fun clearPrivate() {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) return
+        try {
+            ProfileStore.getInstance().deleteProfile(PRIVATE_PROFILE)
+        } catch (e: IllegalStateException) {   // profil używany od startu Luny – zostaje pusty
+            privateProfile()?.let {
+                it.cookieManager.removeAllCookies(null)
+                it.cookieManager.flush()
+                it.webStorage.deleteAllData()
+                it.geolocationPermissions.clearAll()
+            }
+        }
+    }
+
+    /** Link intent:// ze strony: aplikacja, a gdy jej nie ma – adres zastępczy strony (zwracany) albo sklep. */
+    private fun openIntent(url: String): String? {
+        val i = try { Intent.parseUri(url, Intent.URI_INTENT_SCHEME) } catch (e: Exception) { return null }
+        val fallback = i.getStringExtra("browser_fallback_url")?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
+        val app = i.`package`
+        // strona może poprosić tylko o ekrany przeznaczone dla przeglądarek, bez wskazywania składnika i bez uprawnień
+        i.addCategory(Intent.CATEGORY_BROWSABLE)
+        i.component = null
+        i.selector = null
+        i.flags = Intent.FLAG_ACTIVITY_NEW_TASK
+        try {
+            startActivity(i)
+            return null
+        } catch (_: Exception) {}
+        if (fallback != null) return fallback
+        if (app != null) try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$app")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: Exception) {}
+        return null
     }
 
     private fun downloads(ids: List<Long>): List<Map<String, Any?>> {
@@ -491,6 +549,7 @@ class MainActivity : FlutterActivity() {
     }
 
     companion object {
+        private const val PRIVATE_PROFILE = "luna-prywatne"
         private const val PICK = 4711
         private const val UNLOCK = 4712
         private const val ROLE = 4713

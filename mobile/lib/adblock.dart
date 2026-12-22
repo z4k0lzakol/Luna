@@ -33,6 +33,8 @@ class AdBlock {
 
   Set<String> any = {};
   Set<String> third = {};
+  Set<String> allowed = {};   // wyjątki @@||domena^ (także dla jej poddomen)
+  Map<String, List<String>> allowedOn = {};   // wyjątki tylko na wskazanych stronach ($domain=…)
   DateTime? updated;
   bool busy = false;
   String? error;
@@ -50,7 +52,10 @@ class AdBlock {
         final m = jsonDecode(await f.readAsString()) as Map;
         any = {for (final d in m['any'] as List) d as String};
         third = {for (final d in m['third'] as List) d as String};
-        updated = DateTime.fromMillisecondsSinceEpoch(m['updated'] as int);
+        allowed = {for (final d in (m['allow'] ?? []) as List) d as String};
+        allowedOn = {for (final e in ((m['allowOn'] ?? {}) as Map).entries) e.key as String: [for (final d in e.value as List) d as String]};
+        // plik ze starszej Luny nie ma wyjątków – listy pobierają się od nowa, a do tego czasu działają dotychczasowe
+        if (m['v'] == 2) updated = DateTime.fromMillisecondsSinceEpoch(m['updated'] as int);
       }
     } catch (_) {}
     if (updated == null || DateTime.now().difference(updated!) > const Duration(days: 5)) {
@@ -63,6 +68,7 @@ class AdBlock {
     busy = true;
     error = null;
     final a = <String>{}, t = <String>{}, ok = <String>{};
+    final on = <String, List<String>>{};
     var got = 0;
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
     try {
@@ -71,8 +77,8 @@ class AdBlock {
           final req = await client.getUrl(Uri.parse(l.url));
           final res = await req.close().timeout(const Duration(seconds: 60));
           if (res.statusCode != 200) continue;
-          final text = await res.transform(utf8.decoder).join();
-          parse(text, a, t, ok);
+          final text = await res.transform(const Utf8Decoder(allowMalformed: true)).join().timeout(const Duration(seconds: 60));
+          parse(text, a, t, ok, on);
           got++;
         } catch (_) {}
       }
@@ -84,24 +90,40 @@ class AdBlock {
       error = 'Nie udało się pobrać list – sprawdź połączenie.';
       return false;
     }
+    final partial = got < filterLists.length;
+    if (partial) {   // część list się nie pobrała: ich reguły zostają z poprzedniego razu, a jutro kolejna próba
+      a.addAll(any);
+      t.addAll(third);
+      ok.addAll(allowed);
+      for (final e in allowedOn.entries) {
+        on.putIfAbsent(e.key, () => []).addAll(e.value.where((d) => !(on[e.key] ?? const []).contains(d)).toList());
+      }
+    }
     a.removeAll(ok);
     t.removeAll(ok);
     t.removeAll(a);
     any = a;
     third = t;
-    updated = DateTime.now();
+    allowed = ok;
+    allowedOn = on;
+    updated = partial ? DateTime.now().subtract(const Duration(days: 4)) : DateTime.now();
     _iosRules = null;
     try {
-      await (await _file()).writeAsString(jsonEncode({'any': any.toList(), 'third': third.toList(), 'updated': updated!.millisecondsSinceEpoch}));
+      await (await _file()).writeAsString(jsonEncode({'v': 2, 'any': any.toList(), 'third': third.toList(), 'allow': allowed.toList(), 'allowOn': allowedOn, 'updated': updated!.millisecondsSinceEpoch}));
     } catch (_) {}
     return true;
   }
 
   static final _host = RegExp(r'^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$');
   static const _thirdOpts = {'third-party', '3p'};
+  // wyjątki dla zapytań; pozostałe ($generichide, $popup, $document…) dotyczą czegoś innego niż pobieranie z domeny
+  static const _netOpts = {
+    'third-party', '3p', 'script', 'image', 'img', 'xmlhttprequest', 'xhr', 'subdocument', 'frame', 'stylesheet', 'css',
+    'font', 'media', 'other', 'ping', 'websocket', 'object', 'important'
+  };
 
   /// Reguły domenowe z listy w formacie Adblock/uBlock albo hosts.
-  static void parse(String text, Set<String> any, Set<String> third, Set<String> allow) {
+  static void parse(String text, Set<String> any, Set<String> third, Set<String> allow, [Map<String, List<String>>? allowOn]) {
     for (var line in const LineSplitter().convert(text)) {
       line = line.trim();
       if (line.isEmpty || line.startsWith('!') || line.startsWith('[') || line.startsWith('#')) continue;
@@ -119,7 +141,25 @@ class AdBlock {
       if (!_host.hasMatch(d)) continue;
       final rest = body.substring(caret + 1);
       if (exc) {
-        if (rest.isEmpty || rest.startsWith(r'$') && !rest.contains('domain=')) allow.add(d);
+        if (rest.isEmpty) {
+          allow.add(d);
+        } else if (rest.startsWith(r'$')) {
+          final opts = rest.substring(1).split(',').map((o) => o.trim()).toList();
+          final pages = [
+            for (final o in opts)
+              if (o.startsWith('domain=') || o.startsWith('from=')) ...o.substring(o.indexOf('=') + 1).split('|')
+          ].map((p) => p.toLowerCase()).where((p) => _host.hasMatch(p)).toList();
+          final own = opts.any((o) => o == '~third-party' || o == '1p' || o == 'first-party' || o == '~3p');
+          opts.removeWhere((o) => o.contains('=') && (o.startsWith('domain=') || o.startsWith('from=')) || o == '~third-party' || o == '1p' || o == 'first-party' || o == '~3p');
+          if (!opts.every(_netOpts.contains)) continue;
+          if (pages.isNotEmpty) {
+            allowOn?.putIfAbsent(d, () => []).addAll(pages);
+          } else if (own) {
+            allowOn?.putIfAbsent(d, () => []).add(d);
+          } else if (!rest.contains('domain=') && !rest.contains('from=')) {
+            allow.add(d);
+          }
+        }
         continue;
       }
       if (rest.isEmpty || rest == r'$important') {
@@ -135,6 +175,7 @@ class AdBlock {
   bool blocks(String host, String pageHost) {
     if (host.isEmpty) return false;
     var h = host.toLowerCase();
+    if (_excepted(h, pageHost.toLowerCase())) return false;
     final thirdParty = pageHost.isNotEmpty && _base(h) != _base(pageHost);
     while (true) {
       if (any.contains(h)) return true;
@@ -144,6 +185,15 @@ class AdBlock {
       h = h.substring(i + 1);
       if (!h.contains('.')) return false;
     }
+  }
+
+  bool _excepted(String h, String page) {
+    while (h.contains('.')) {
+      if (allowed.contains(h)) return true;
+      if (allowedOn[h]?.any((d) => page == d || page.endsWith('.$d')) ?? false) return true;
+      h = h.substring(h.indexOf('.') + 1);
+    }
+    return false;
   }
 
   static String _base(String h) {
@@ -179,7 +229,19 @@ class AdBlock {
             action: ContentBlockerAction(type: ContentBlockerActionType.BLOCK)),
     ];
     // WebKit przyjmuje do 150 tys. reguł
-    _iosRules = out.length > 140000 ? out.sublist(0, 140000) : out;
+    // wyjątki muszą być na końcu: cofają wcześniejsze reguły
+    final exc = <ContentBlocker>[
+      for (final d in allowed)
+        ContentBlocker(
+            trigger: ContentBlockerTrigger(urlFilter: rx(d), resourceType: types),
+            action: ContentBlockerAction(type: ContentBlockerActionType.IGNORE_PREVIOUS_RULES)),
+      for (final e in allowedOn.entries)
+        ContentBlocker(
+            trigger: ContentBlockerTrigger(urlFilter: rx(e.key), resourceType: types, ifDomain: [for (final d in e.value) '*$d']),
+            action: ContentBlockerAction(type: ContentBlockerActionType.IGNORE_PREVIOUS_RULES)),
+    ];
+    final room = 140000 - exc.length;
+    _iosRules = [...(out.length > room ? out.sublist(0, room) : out), ...exc];
     return _iosRules!;
   }
 }

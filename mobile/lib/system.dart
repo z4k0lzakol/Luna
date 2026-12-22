@@ -35,8 +35,14 @@ class LunaSystem {
   }
 
   /// Pobiera plik systemowym menedżerem pobierania (postęp w powiadomieniu, plik w Pobrane/Luna).
-  static Future<Map?> download(String url, {String ua = '', String? disposition, String? mime, String? name}) =>
-      _call<Map>('download', {'url': url, 'ua': ua, 'disposition': disposition, 'mime': mime, 'name': name});
+  static Future<Map?> download(String url, {String ua = '', String? disposition, String? mime, String? name, bool private = false}) =>
+      _call<Map>('download', {'url': url, 'ua': ua, 'disposition': disposition, 'mime': mime, 'name': name, 'private': private});
+
+  /// Ciasteczka i dane stron z kart prywatnych (osobny profil) – do usunięcia po zamknięciu ostatniej i przy starcie.
+  static Future<void> clearPrivate() => _call('clearPrivate');
+
+  /// Link intent:// – otwiera aplikację; zwraca adres zastępczy, gdy aplikacji nie ma.
+  static Future<String?> openIntent(String url) => _call<String>('openIntent', {'url': url});
 
   static Future<List<Map>> downloads(List<int> ids) async =>
       [for (final x in (await _call<List>('downloads', {'ids': ids})) ?? const []) x as Map];
@@ -61,6 +67,19 @@ class LunaSystem {
   static bool _secure = false;
   /// Okno bez podglądu w ostatnich aplikacjach i bez zrzutów ekranu (prywatne karty).
   static void secure(bool on) {
+    _wantSecure = on;
+    _applySecure();
+  }
+
+  static bool _wantSecure = false, _listSecure = false;
+  /// Lista kart pokazuje prywatne karty.
+  static void secureList(bool on) {
+    _listSecure = on;
+    _applySecure();
+  }
+
+  static void _applySecure() {
+    final on = _wantSecure || _listSecure;
     if (on == _secure) return;
     _secure = on;
     _call('secure', {'on': on});

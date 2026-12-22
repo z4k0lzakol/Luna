@@ -63,4 +63,5 @@ flutter {
 
 dependencies {
     implementation("androidx.core:core:1.13.1")   // FileProvider – przekazanie pobranego APK do instalatora Androida
+    implementation("androidx.webkit:webkit:1.14.0")   // osobny profil (ciasteczka) kart prywatnych
 }

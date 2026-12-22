@@ -114,34 +114,60 @@ class LunaState extends ChangeNotifier {
     if (raw != null) {
       try {
         final m = jsonDecode(raw) as Map;
-        tabs = [for (final t in (m['tabs'] ?? []) as List) TabData.fromJson(t as Map)];
-        currentId = (m['current'] ?? '') as String;
-        space = (m['space'] ?? 'Główna') as String;
-        spaces = [for (final s in (m['spaces'] ?? ['Główna']) as List) s as String];
-        history = [for (final e in (m['history'] ?? []) as List) Entry.fromJson(e as Map)];
-        bookmarks = [for (final e in (m['bookmarks'] ?? []) as List) Entry.fromJson(e as Map)];
-        later = [for (final e in (m['later'] ?? []) as List) Entry.fromJson(e as Map)];
-        tiles = [for (final e in (m['tiles'] ?? []) as List) Entry.fromJson(e as Map)];
-        notes = [for (final n in (m['notes'] ?? []) as List) n as String];
-        tasks = [for (final t in (m['tasks'] ?? []) as List) Task.fromJson(t as Map)];
-        activeDays = {for (final d in (m['days'] ?? []) as List) d as String};
-        engine = (m['engine'] ?? 'Brave') as String;
-        if (!engines.containsKey(engine)) engine = 'Brave';
-        adblock = (m['adblock'] ?? true) as bool;
-        suggestNet = (m['suggestNet'] ?? true) as bool;
-        sleepMinutes = (m['sleepMin'] ?? 10) as int;
-        favicons = (m['favicons'] ?? true) as bool;
-        bgPlay = (m['bgPlay'] ?? true) as bool;
-        securePrivate = (m['securePrivate'] ?? true) as bool;
-        lockPrivate = (m['lockPrivate'] ?? false) as bool;
-        defaultAsked = (m['defaultAsked'] ?? false) as bool;
-        downloads = [for (final d in (m['downloads'] ?? []) as List) Map<String, dynamic>.from(d as Map)];
-        allow = {for (final d in (m['allow'] ?? []) as List) d as String};
-        weatherOn = (m['weather'] ?? true) as bool;
-        if (m['city'] is Map) city = Map<String, dynamic>.from(m['city'] as Map);
-        guideDone = (m['guide'] ?? false) as bool;
-        blockedTotal = (m['blocked'] ?? 0) as int;
-      } catch (_) {}
+        // każde pole osobno: jedno uszkodzone nie może skasować kart, zakładek i notatek (zapis nadpisałby wszystko)
+        var broken = false;
+        void f(String k, void Function(dynamic v) set) {
+          final v = m[k];
+          if (v == null) return;
+          try {
+            set(v);
+          } catch (_) {
+            broken = true;
+          }
+        }
+
+        List<T> l<T>(dynamic v, T Function(dynamic e) one) {
+          final out = <T>[];
+          for (final e in v as List) {
+            try {
+              out.add(one(e));
+            } catch (_) {
+              broken = true;
+            }
+          }
+          return out;
+        }
+
+        f('tabs', (v) => tabs = l(v, (t) => TabData.fromJson(t as Map)));
+        f('current', (v) => currentId = v as String);
+        f('space', (v) => space = v as String);
+        f('spaces', (v) => spaces = l(v, (x) => x as String));
+        f('history', (v) => history = l(v, (e) => Entry.fromJson(e as Map)));
+        f('bookmarks', (v) => bookmarks = l(v, (e) => Entry.fromJson(e as Map)));
+        f('later', (v) => later = l(v, (e) => Entry.fromJson(e as Map)));
+        f('tiles', (v) => tiles = l(v, (e) => Entry.fromJson(e as Map)));
+        f('notes', (v) => notes = l(v, (n) => n as String));
+        f('tasks', (v) => tasks = l(v, (t) => Task.fromJson(t as Map)));
+        f('days', (v) => activeDays = l(v, (d) => d as String).toSet());
+        f('engine', (v) => engine = engines.containsKey(v) ? v as String : 'Brave');
+        f('adblock', (v) => adblock = v as bool);
+        f('suggestNet', (v) => suggestNet = v as bool);
+        f('sleepMin', (v) => sleepMinutes = v as int);
+        f('favicons', (v) => favicons = v as bool);
+        f('bgPlay', (v) => bgPlay = v as bool);
+        f('securePrivate', (v) => securePrivate = v as bool);
+        f('lockPrivate', (v) => lockPrivate = v as bool);
+        f('defaultAsked', (v) => defaultAsked = v as bool);
+        f('downloads', (v) => downloads = l(v, (d) => Map<String, dynamic>.from(d as Map)));
+        f('allow', (v) => allow = l(v, (d) => d as String).toSet());
+        f('weather', (v) => weatherOn = v as bool);
+        f('city', (v) => city = Map<String, dynamic>.from(v as Map));
+        f('guide', (v) => guideDone = v as bool);
+        f('blocked', (v) => blockedTotal = v as int);
+        if (broken) await _p.setString('luna_kopia', raw);   // surowe dane zostają obok
+      } catch (_) {
+        await _p.setString('luna_kopia', raw);
+      }
     }
     if (!spaces.contains(space)) spaces.add(space);
     if (tabs.where((t) => t.space == space).isEmpty) newTab(notify: false);
@@ -151,7 +177,16 @@ class LunaState extends ChangeNotifier {
 
   void _save() {
     _saveTimer?.cancel();
-    _saveTimer = Timer(const Duration(milliseconds: 400), () {
+    _saveTimer = Timer(const Duration(milliseconds: 400), _write);
+  }
+
+  /// Zapis od razu, gdy coś na niego czeka (wyjście z Luny).
+  void flush() {
+    if (_saveTimer?.isActive ?? false) _write();
+  }
+
+  void _write() {
+      _saveTimer?.cancel();
       _p.setString(
           'luna',
           jsonEncode({
@@ -182,7 +217,6 @@ class LunaState extends ChangeNotifier {
             'guide': guideDone,
             'blocked': blockedTotal,
           }));
-    });
   }
 
   void changed() {
@@ -244,6 +278,8 @@ class LunaState extends ChangeNotifier {
   void closeAll({bool private = false}) {
     for (final t in (private ? privateTabs : openTabs)) {
       tabs.remove(t);
+      blockedByTab.remove(t.id);
+      ThumbStore.instance.remove(t.id);
       if (splitId == t.id) splitId = null;
     }
     if (tabs.every((t) => t.id != currentId)) {
@@ -277,7 +313,7 @@ class LunaState extends ChangeNotifier {
   }
 
   void saveForLater(TabData t) {
-    if (t.isHome) return;
+    if (t.isHome || t.private) return;   // prywatne karty niczego nie zapisują
     later.removeWhere((e) => e.url == t.url);
     later.insert(0, Entry(t.url, t.title));
     close(t.id);
@@ -322,7 +358,7 @@ class LunaState extends ChangeNotifier {
     var n = 0;
     while (dayActive(d)) {
       n++;
-      d = d.subtract(const Duration(days: 1));
+      d = DateTime(d.year, d.month, d.day - 1);   // nie „24 godziny”: przy zmianie czasu dzień ma 23 albo 25
     }
     return n;
   }
@@ -361,7 +397,8 @@ class LunaState extends ChangeNotifier {
       return kw[1] + Uri.encodeComponent(s.substring(s.indexOf(' ') + 1).trim());
     }
     if (RegExp(r'^(https?|about|data|file):', caseSensitive: false).hasMatch(s)) return s;
-    if (!s.contains(' ') && RegExp(r'^(localhost|[\w-]+(\.[\w-]+)+)(:\d+)?(/.*)?$').hasMatch(s)) return 'https://$s';
+    final adr = _address(s);
+    if (adr != null) return adr;
     return engines[engine]! + Uri.encodeQueryComponent(s);
   }
 
@@ -382,6 +419,65 @@ class LunaState extends ChangeNotifier {
     _saveTimer?.cancel();
     super.dispose();
   }
+}
+
+/// Tekst wyglądający na adres (bez https://) → adres; null = szukanie.
+String? _address(String s) {
+  if (s.contains(RegExp(r'\s'))) return null;
+  final m = RegExp(r'^(\[[0-9a-fA-F:.]+\]|[\p{L}\p{N}_-]+(?:\.[\p{L}\p{N}_-]+)*)\.?(:\d{1,5})?([/?#].*)?$', unicode: true).firstMatch(s);
+  if (m == null) return null;
+  final host = m[1]!.toLowerCase(), rest = '${m[2] ?? ''}${m[3] ?? ''}';
+  // komputer w domu, router, serwer testowy – zwykle bez certyfikatu, więc http
+  if (host.startsWith('[')) return host.contains('::') || ':'.allMatches(host).length == 7 ? 'http://$host$rest' : null;
+  final labels = host.split('.');
+  if (host == 'localhost' || host.endsWith('.localhost')) return 'http://$host$rest';
+  if (labels.every((l) => RegExp(r'^\d+$').hasMatch(l))) {
+    return labels.length == 4 && labels.every((l) => l.length <= 3 && int.parse(l) <= 255) ? 'http://$host$rest' : null;   // 3.14 to liczba
+  }
+  final tld = labels.last;
+  if (labels.length < 2 || tld.runes.length < 2 || (!tld.startsWith('xn--') && tld.contains(RegExp(r'[\d_-]')))) return null;
+  return 'https://${labels.map(_puny).join('.')}$rest';
+}
+
+/// Człon nazwy z polskimi (i innymi) literami → zapis xn--… (Punycode, RFC 3492), jakiego wymagają serwery DNS.
+String _puny(String label) {
+  final cp = label.runes.toList();
+  if (cp.every((c) => c < 128)) return label;
+  final out = StringBuffer('xn--')..writeAll([for (final c in cp) if (c < 128) String.fromCharCode(c)]);
+  final basic = cp.where((c) => c < 128).length;
+  if (basic > 0) out.write('-');
+  var n = 128, delta = 0, bias = 72, h = basic;
+  String digit(int d) => String.fromCharCode(d < 26 ? 97 + d : 22 + d);
+  while (h < cp.length) {
+    final next = cp.where((c) => c >= n).reduce(min);
+    delta += (next - n) * (h + 1);
+    n = next;
+    for (final c in cp) {
+      if (c < n) delta++;
+      if (c != n) continue;
+      var q = delta;
+      for (var k = 36;; k += 36) {
+        final t = k <= bias ? 1 : (k >= bias + 26 ? 26 : k - bias);
+        if (q < t) break;
+        out.write(digit(t + (q - t) % (36 - t)));
+        q = (q - t) ~/ (36 - t);
+      }
+      out.write(digit(q));
+      var d = h == basic ? delta ~/ 700 : delta ~/ 2;
+      d += d ~/ (h + 1);
+      var k = 0;
+      while (d > 455) {
+        d ~/= 35;
+        k += 36;
+      }
+      bias = k + 36 * d ~/ (d + 38);
+      delta = 0;
+      h++;
+    }
+    delta++;
+    n++;
+  }
+  return out.toString();
 }
 
 String hostOf(String url) {

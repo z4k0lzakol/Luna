@@ -26,6 +26,12 @@ class _TabsScreenState extends State<TabsScreen> {
 
   LunaState get s => widget.s;
 
+  @override
+  void dispose() {
+    LunaSystem.secureList(false);
+    super.dispose();
+  }
+
   bool _match(String title, String url) {
     final q = _q.trim().toLowerCase();
     return q.isEmpty || title.toLowerCase().contains(q) || url.toLowerCase().contains(q);
@@ -89,8 +95,9 @@ class _TabsScreenState extends State<TabsScreen> {
       backgroundColor: C.bg,
       body: SafeArea(
         child: AnimatedBuilder(
-          animation: s,
+          animation: Listenable.merge([s, LunaSystem.privateLocked]),
           builder: (ctx, _) {
+            LunaSystem.secureList(s.securePrivate && _seg == 2 && s.privateTabs.isNotEmpty);
             final open = s.openTabs.where((t) => _match(t.title, t.url)).toList();
             final priv = s.privateTabs.where((t) => _match(t.title, t.url)).toList();
             final later = s.later.where((e) => _match(e.title, e.url)).toList();
