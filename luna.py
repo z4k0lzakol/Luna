@@ -19,7 +19,7 @@ import xml.etree.ElementTree as ET
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from urllib.parse import quote, quote_plus, urlencode
-from PyQt6.QtCore import (Qt, QUrl, QSize, QObject, QPoint, QPointF, QRect, QRectF, QEvent, QTimer, QLocale, QDateTime,
+from PyQt6.QtCore import (Qt, QUrl, QMimeData, QSize, QObject, QPoint, QPointF, QRect, QRectF, QEvent, QTimer, QLocale, QDateTime,
                           QFileInfo,
                           QEasingCurve, QElapsedTimer,
                           QPropertyAnimation, QAbstractAnimation, pyqtSignal)
@@ -6721,10 +6721,32 @@ def page_keys(dlg):
 
 
 SECRET_CLIP = [""]   # hasło skopiowane przez Lunę – widget Schowek go nie zapamiętuje
+SECRET_CLIP_MS = 300_000   # po 5 minutach skopiowane hasło znika ze schowka
+_CLIP_TIMER = []
 
 
 def copy_secret(text):
-    SECRET_CLIP[0] = text; QGuiApplication.clipboard().setText(text)
+    """Kopiuje hasło albo kod: system nie dodaje go do historii schowka (Win+V) ani do chmury, a po 5 minutach (i przy
+    zamykaniu) Luna czyści schowek – o ile nadal jest w nim to hasło."""
+    SECRET_CLIP[0] = text; m = QMimeData(); m.setText(text)
+    if sys.platform == "win32":
+        for n, v in (("ExcludeClipboardContentFromMonitorProcessing", b"1"), ("CanIncludeInClipboardHistory", bytes(4)),
+                     ("CanUploadToCloudClipboard", bytes(4))):
+            m.setData(f'application/x-qt-windows-mime;value="{n}"', v)
+    elif sys.platform == "darwin":
+        m.setData("application/x-nspasteboard-concealed-type", text.encode())
+    else:
+        m.setData("x-kde-passwordManagerHint", b"secret")
+    QGuiApplication.clipboard().setMimeData(m)
+    if not _CLIP_TIMER:
+        t = QTimer(QApplication.instance()); t.setSingleShot(True); t.timeout.connect(clear_secret); _CLIP_TIMER.append(t)
+        QApplication.instance().aboutToQuit.connect(clear_secret)
+    _CLIP_TIMER[0].start(SECRET_CLIP_MS)
+
+
+def clear_secret():
+    if _CLIP_TIMER and SECRET_CLIP[0] and QGuiApplication.clipboard().text() == SECRET_CLIP[0]:
+        QGuiApplication.clipboard().clear()
 
 
 class NoticeBar(QFrame):
