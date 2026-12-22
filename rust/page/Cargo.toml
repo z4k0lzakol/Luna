@@ -1,0 +1,19 @@
+[package]
+name = "luna-page"
+version = "0.1.0"
+edition = "2024"
+authors = ["Kasper Stęclik"]
+license = "GPL-3.0-only"
+description = "Luna: strony internetowe – profile, strona, widok, pobieranie, tłumacz, zakreślenia"
+[dependencies]
+luna-base = { path = "../base" }
+luna-core = { path = "../core" }
+luna-ui = { path = "../ui" }
+luna-secure = { path = "../secure" }
+regex = "1"
+ring = "0.17"
+unicode-normalization = "0.1"
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Com", "Win32_System_SystemInformation", "Win32_UI_Shell", "Win32_UI_Shell_Common"] }
+[build-dependencies]
+cc = "1"

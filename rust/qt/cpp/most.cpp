@@ -1,9 +1,14 @@
 // Ręczna część warstwy C++: rejestr żywych obiektów, zamiana typów, start programu.
 #include "most.h"
+#include <private/qobject_p.h>
+#include <private/qwidget_p.h>
 static QSet<QObject*>& live() { static auto* s = new QSet<QObject*>; return *s; }
 static QMutex& lk() { static auto* m = new QMutex; return *m; }
+// Obiekt w trakcie niszczenia (np. argument sygnału destroyed albo zdarzenie z destruktora) nie może wrócić do rejestru:
+// sygnał destroyed już był, więc nikt by go z niego nie usunął i „żywy” wskaźnik prowadziłby do zwolnionej pamięci.
+static bool dying(QObject* o) { return QObjectPrivate::get(o)->wasDeleted || (o->isWidgetType() && QWidgetPrivate::get((QWidget*)o)->data.in_destructor); }
 void* reg(QObject* o) {
-    if (!o) return nullptr;
+    if (!o || dying(o)) return o;
     { QMutexLocker l(&lk()); if (live().contains(o)) return o; live().insert(o); }
     QObject::connect(o, &QObject::destroyed, o, [](QObject* x) { QMutexLocker l(&lk()); live().remove(x); }, Qt::DirectConnection);
     return o;

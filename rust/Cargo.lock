@@ -1040,6 +1040,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "luna-dialogs"
+version = "0.1.0"
+dependencies = [
+ "cc",
+ "luna-adblock",
+ "luna-base",
+ "luna-core",
+ "luna-secure",
+ "luna-ui",
+ "unicode-normalization",
+ "windows",
+]
+
+[[package]]
+name = "luna-home"
+version = "0.1.0"
+dependencies = [
+ "cc",
+ "luna-base",
+ "luna-core",
+ "luna-ui",
+ "unicode-normalization",
+]
+
+[[package]]
 name = "luna-page"
 version = "0.1.0"
 dependencies = [
@@ -1086,6 +1111,34 @@ dependencies = [
  "time",
  "unicode-normalization",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "luna-services"
+version = "0.1.0"
+dependencies = [
+ "cc",
+ "libc",
+ "luna-base",
+ "luna-core",
+ "luna-secure",
+ "luna-ui",
+ "regex",
+ "ring",
+ "serde_json",
+]
+
+[[package]]
+name = "luna-tabs"
+version = "0.1.0"
+dependencies = [
+ "cc",
+ "luna-base",
+ "luna-core",
+ "luna-home",
+ "luna-page",
+ "luna-secure",
+ "luna-ui",
 ]
 
 [[package]]

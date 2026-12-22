@@ -1,0 +1,40 @@
+// Funkcje Qt potrzebne stronom, a nieobecne w rust/qt (nazwy: p_…).
+#include "most.h"
+#include <QtWebEngineCore/QWebEngineContextMenuRequest>
+#include <QtWebEngineCore/QWebEngineDesktopMediaRequest>
+E int p_url_eq(void* a, void* b) { static const QUrl z; return (a ? *(QUrl*)a : z) == (b ? *(QUrl*)b : z); }
+E void p_render_gone(void* page, void* d, CB f, DR r) { sig((QWebEnginePage*)page, &QWebEnginePage::renderProcessTerminated, nullptr, mk2<QWebEnginePage::RenderProcessTerminationStatus, int>(d, f, r)); }
+static QString js(const QJsonDocument& d) { return QString::fromUtf8(d.toJson(QJsonDocument::Compact)); }
+// lastContextMenuRequest() jako JSON; pusty wskaźnik – brak
+E void* p_menu_request(void* view) {
+    auto* q = ((QWebEngineView*)view)->lastContextMenuRequest(); if (!q) return nullptr;
+    auto u = [](const QUrl& x) { return x.isValid() ? x.toString() : QString(); };
+    return new QString(js(QJsonDocument(QJsonObject{{"link", u(q->linkUrl())}, {"link_text", q->linkText()}, {"media", (int)q->mediaType()}, {"media_url", u(q->mediaUrl())},
+        {"sel", q->selectedText()}, {"edit", q->isContentEditable()}, {"miss", q->misspelledWord()}, {"sugg", QJsonArray::fromStringList(q->spellCheckerSuggestions())}})));
+}
+// ekrany (0) albo okna (1) do udostępnienia: nazwy kolejnych wierszy
+E void* p_media_rows(void* req, int window) {
+    auto* q = (QWebEngineDesktopMediaRequest*)req; auto* m = window ? q->windowsModel() : q->screensModel(); QJsonArray a;
+    for (int i = 0; m && i < m->rowCount(); i++) a.append(m->data(m->index(i, 0), Qt::DisplayRole).toString());
+    return new QString(js(QJsonDocument(a)));
+}
+E void p_media_select(void* req, int window, int row) {
+    auto* q = (QWebEngineDesktopMediaRequest*)req;
+    if (window) q->selectWindow(q->windowsModel()->index(row, 0)); else q->selectScreen(q->screensModel()->index(row, 0));
+}
+E void* p_downloads_dir() { return new QString(QStandardPaths::writableLocation(QStandardPaths::DownloadLocation)); }
+// osobna pętla zdarzeń na podany czas (testy)
+E void p_wait(int ms) { QEventLoop l; QTimer::singleShot(ms, &l, &QEventLoop::quit); l.exec(); }
+E int p_send(void* o, void* e) { QCoreApplication::sendEvent((QObject*)o, (QEvent*)e); return ((QEvent*)e)->isAccepted(); }
+E void p_download(void* page, void* url) { ((QWebEnginePage*)page)->download(*(QUrl*)url); }
+// teksty przycisków (1) albo etykiet (0) w oknie; naciśnięcie przycisku o podanym tekście (testy)
+E void* p_texts(void* w, int buttons) {
+    QJsonArray a; if (buttons) for (auto* b : ((QWidget*)w)->findChildren<QPushButton*>()) a.append(b->text()); else for (auto* b : ((QWidget*)w)->findChildren<QLabel*>()) a.append(b->text());
+    return new QString(js(QJsonDocument(a)));
+}
+E int p_press(void* w, const char* t, size_t n) { for (auto* b : ((QWidget*)w)->findChildren<QPushButton*>()) if (b->text() == QString::fromUtf8(t, (qsizetype)n)) { b->click(); return 1; } return 0; }
+// Czy śledzony obiekt żyje: q_alive z rust/qt myli się dla obiektów z on_destroyed (argument sygnału zniszczenia trafia z powrotem do rejestru żywych)
+static QSet<void*>& dead() { static auto* s = new QSet<void*>; return *s; }
+E void p_track(void* o) { dead().remove(o); QObject::connect((QObject*)o, &QObject::destroyed, (QObject*)o, [](QObject* x) { dead().insert(x); }, Qt::DirectConnection); }
+E int p_dead(void* o) { return dead().contains(o); }
+E void p_delete(void* o) { delete (QObject*)o; }
