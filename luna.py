@@ -2450,6 +2450,12 @@ class WebView(QWebEngineView):
         self.container = container
         self.setPage(LunaPage(get_profile(container), self))
         self.page().setBackgroundColor(QColor("#111111"))
+        self._icon = QIcon(); self.iconChanged.connect(lambda i: setattr(self, "_icon", QIcon(i)))
+
+    def icon(self):
+        """Ikona z ostatniego iconChanged. Pytanie o nią Qt 6.11 po zwolnieniu strony z pamięci (uśpiona albo zamknięta
+        karta) wywraca cały program – np. przy przywracaniu karty Ctrl+Shift+T."""
+        return self._icon
 
     # karta przeciągnięta z paska kart → podział ekranu (ta strona + przeciągnięta). Przeciąganie nad stroną trafia do
     # wewnętrznego widżetu silnika (focusProxy), więc tam podpinamy filtr; inne przeciągane dane idą do strony jak dotąd.

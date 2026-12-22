@@ -82,6 +82,10 @@ ADDR_PAGE = """<!doctype html><html lang=pl><head><meta charset=utf-8><title>Dos
 </body></html>"""
 
 
+ICON_PAGE = """<!doctype html><html><head><meta charset=utf-8><title>ikona</title><link rel=icon href="data:image/png;base64,\
+iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="></head><body>x</body></html>"""
+
+
 CHAT_PAGE = """<!doctype html><html><head><meta charset=utf-8><title>chat</title></head><body>
 <div style="height:300px">historia</div><textarea id=box style="width:300px;height:60px"></textarea>
 <script>window.SENT=null;document.getElementById('box').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();window.SENT=this.value}})</script>
@@ -108,6 +112,8 @@ class H(http.server.BaseHTTPRequestHandler):
             b = YT_PAGE.encode()
         elif self.path.startswith("/addr"):
             b = ADDR_PAGE.encode()
+        elif self.path.startswith("/ikona"):
+            b = ICON_PAGE.encode()
         elif self.path.startswith("/chat"):
             b = CHAT_PAGE.encode()
         elif self.path.startswith("/otp"):
@@ -278,6 +284,7 @@ def EXTRA(t):
     totp()
     sync()
     link_devices()
+    restore_with_icon()
     burger_position()
 
 
@@ -542,6 +549,16 @@ def link_devices():
     r = bg(lambda: phone.open_on(lm.link.id, "https://example.com"))
     check("phone cannot reach a switched-off computer", not isinstance(r, dict), r)
     phone.stop()
+
+
+def restore_with_icon():
+    """Zamknięta karta ze stroną, która ma ikonę, wraca (Qt 6.11 wywracał program przy pytaniu o ikonę zwolnionej strony)."""
+    for n in range(3):
+        t = open_tab(f"http://ikona{n}.localhost:{PORT}/ikona")
+        until(lambda: not t.web.icon().isNull(), 4000)
+        w.close_tab(t); wait(500); w.restore_closed(); wait(400)
+        check(f"closed tab with a favicon restored ({n + 1})", f"ikona{n}." in w.web().url().toString()
+              and w.cur().icon is not None and not w.cur().icon.isNull(), w.web().url().toString())
 
 
 def burger_position():
