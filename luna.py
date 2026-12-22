@@ -7032,8 +7032,9 @@ def page_passwords(dlg):
     name, desc, _ = FEATURES["autofill"]
     l.addWidget(switch_row(name, desc, st.feature("autofill"), lambda on: st.set_feature("autofill", on)))
     if v is not None and v.available():
+        refresh = [lambda: fill()]   # listy na tej stronie, które zmienia Pęk kluczy
         kc = QPushButton("Pęk kluczy – wszystkie zapisane dane…"); kc.setIcon(glyph("key"))
-        kc.clicked.connect(lambda: (KeychainDialog(b).exec(), fill())); l.addWidget(kc, 0, Qt.AlignmentFlag.AlignLeft)
+        kc.clicked.connect(lambda: (KeychainDialog(b).exec(), [f() for f in refresh])); l.addWidget(kc, 0, Qt.AlignmentFlag.AlignLeft)
     if v is None or not v.available():
         l.addWidget(lbl("Menedżer haseł wymaga Windows albo pakietu keyring (pip install keyring).", "muted2", wrap=True))
     elif v.error:
@@ -7131,7 +7132,7 @@ def page_passwords(dlg):
         imp = QPushButton("Importuj hasła, zakładki i historię z innej przeglądarki…")
         imp.clicked.connect(lambda: ImportDialog(dlg.browser).exec()); l.addSpacing(8); l.addWidget(imp, 0, Qt.AlignmentFlag.AlignLeft)
         l.addSpacing(14); leak_section(l, dlg)
-        l.addSpacing(14); address_section(l, dlg)
+        l.addSpacing(14); refresh.append(address_section(l, dlg))
     l.addStretch(1)
     return scroll_page(w)
 
@@ -7231,6 +7232,7 @@ def address_section(l, dlg):
                      ("Usuń", lambda: lst.currentRow() >= 0 and (addresses().pop(lst.currentRow()), VAULT[0].save(), fill()))):
         b = QPushButton(text); b.clicked.connect(fn); row.addWidget(b)
     row.addStretch(1); l.addLayout(row)
+    return fill
 
 
 @settings_page("updates", "Aktualizacje")
@@ -18077,7 +18079,7 @@ class Browser(QMainWindow):
             return
 
         def save():
-            now = int(time.time())
+            now = int(time.time()); lst = addresses() if k == "addr" else saved(k + "s")   # lista mogła zostać podmieniona (Pęk kluczy)
             if old is not None and any(x is old for x in lst):
                 old.update(new); old["ts"] = now
             else:

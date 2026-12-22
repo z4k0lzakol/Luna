@@ -235,6 +235,15 @@ def main():
     check("pusty stan", d._pstack.currentIndex() == 1); d.close()
     again = luna.Vault(); check("po ponownym wczytaniu też pusto", not again.data.get("cards") and not again.data["logins"])
 
+    # lista podmieniona, zanim padła odpowiedź; ustawienia po zmianach w pęku
+    v = tab("klub2", "/form"); put(v, "f1", "Sokol"); put(v, "f2", "B-1"); tap(v, "b"); asked("dane formularza")
+    V.data["forms"] = []; press("Zapisz"); check("zapis trafia do bieżącej listy", len(V.data["forms"]) == 1, V.data["forms"])
+    luna.addresses().append({"label": "Biuro", "street": "Prosta 9"}); s = luna.SettingsDialog(w.store, None, w); page = luna.page_passwords(s)
+    lists = page.findChildren(luna.QListWidget); before = [x.count() for x in lists]; old = luna.KeychainDialog
+    luna.KeychainDialog = type("K", (), {"__init__": lambda s, b: None, "exec": lambda s: V.data.__setitem__("addresses", [])})
+    next(b for b in page.findChildren(QPushButton) if b.text().startswith("Pęk kluczy")).click(); luna.KeychainDialog = old
+    check("ustawienia odświeżają adresy", 1 in before and all(x.count() == 0 for x in lists), (before, [x.count() for x in lists])); s.close()
+
     # skopiowane hasło nie idzie na telefon
     sent = []
     L = next((c for c in vars(luna).values() if isinstance(c, type) and "_clip_changed" in vars(c)), None)
