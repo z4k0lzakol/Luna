@@ -749,6 +749,36 @@ def _mime(name):
     return MIME.get(Path(name).suffix.lower(), "application/octet-stream")
 
 
+class _Counted:
+    """Treść żądania z licznikiem: przed zamknięciem połączenia wiadomo, ile jeszcze nie odczytano."""
+
+    def __init__(self, f):
+        self.f, self.n = f, 0
+
+    def read(self, n):
+        b = self.f.read(n); self.n += len(b); return b
+
+    def __getattr__(self, name):
+        return getattr(self.f, name)
+
+
+def _drain(req):
+    """Odmowa bez odczytania treści: system zrywa wtedy połączenie i nadawca zamiast powodu widzi „brak połączenia”.
+    Krótka reszta jest więc doczytywana (najwyżej 8 MB i 3 s)."""
+    try:
+        left = int(req.headers.get("Content-Length") or 0) - req.rfile.n
+        if not 0 < left <= 8 << 20:
+            return
+        end = time.time() + 3; req.connection.settimeout(1)
+        while left > 0 and time.time() < end:
+            b = req.rfile.read(min(16384, left))
+            if not b:
+                return
+            left -= len(b)
+    except (OSError, ValueError):
+        pass
+
+
 def _read_json(req):
     if getattr(req, "_json_cache", None) is not None:
         return req._json_cache
@@ -775,6 +805,7 @@ def _make_req_handler(link):
 
         def _do(self, method):
             self._json_cache = None
+            self.rfile = _Counted(self.rfile)
             try:
                 code, body = link.handle(self, method, self.path.split("?", 1)[0])
             except ValueError as e:
@@ -787,6 +818,7 @@ def _make_req_handler(link):
             self.send_header("Content-Length", str(len(raw)))
             self.send_header("Connection", "close"); self.close_connection = True   # jedno żądanie na połączenie
             self.end_headers(); self.wfile.write(raw)
+            self.wfile.flush(); _drain(self)
 
         def do_GET(self):
             self._do("GET")

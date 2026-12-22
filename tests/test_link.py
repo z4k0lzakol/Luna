@@ -131,6 +131,13 @@ def main():
     # wyłączona funkcja
     ha.off.add("clip")
     check("disabled feature refused", raises(lambda: b.clip_to(a.id, "x"), "wyłączona"))
+    msgs = set()
+    for _ in range(60):   # odmowa bez czytania treści: nadawca zawsze poznaje powód, a nie „brak połączenia”
+        try:
+            b.clip_to(a.id, "x" * 400_000)
+        except (L.LinkError, OSError) as e:
+            msgs.add(str(e))
+    check("refusal of a large message always tells the reason", len(msgs) == 1 and "wyłączona" in msgs.pop(), msgs)
     ha.off.discard("clip")
 
     # obcy bez tokenu / ze złym tokenem
