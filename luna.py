@@ -8323,7 +8323,7 @@ class RegionPicker(QWidget):
         p.fillRect(self.rect(), QColor(0, 0, 0, 120)); s = self.sel()
         if not s.isEmpty():
             dpr = self.pm.devicePixelRatio()
-            p.drawPixmap(s, self.pm, QRectF(s.x() * dpr, s.y() * dpr, s.width() * dpr, s.height() * dpr))
+            p.drawPixmap(QRectF(s), self.pm, QRectF(s.x() * dpr, s.y() * dpr, s.width() * dpr, s.height() * dpr))
             p.setPen(QPen(QColor("#ffffff"), 1)); p.drawRect(s.adjusted(0, 0, -1, -1))
             p.setPen(QColor("#ffffff")); p.drawText(s.x() + 4, max(14, s.y() - 6), f"{s.width()} × {s.height()}")
         else:
