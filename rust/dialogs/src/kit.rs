@@ -72,7 +72,7 @@ pub(crate) fn short_url(u: &str) -> String { u.split_once("://").map_or(u, |x| x
 /// `tab_icon`: favicon (albo ciemny kwadracik) + kropka kontenera; uśpiona karta – przygaszona.
 pub(crate) fn tab_icon(icon: Option<&QIcon>, color: Option<&str>, asleep: bool) -> QIcon {
     let pm = clear_pixmap(32, 32); let p = Pt::aa(&pm); if asleep { p.setOpacity(0.4); }
-    match icon.filter(|i| !i.isNull()) { Some(i) => p.drawPixmap_i_i_Pixmap(2, 2, &i.pixmap_i_i(28, 28)), None => { p.no_pen(); p.brush("#2b2b2b"); p.drawRoundedRect(&rf(2.0, 2.0, 28.0, 28.0), 9.0, 9.0); } }
+    match icon.filter(|i| !i.isNull()) { Some(i) => p.drawPixmap_i_i_Pixmap(2, 2, &i.pixmap_i_i(28, 28)), None => p.drawPixmap_i_i_Pixmap(2, 2, &luna_ui::site_logo_px(28)) }
     p.setOpacity(1.0); if let Some(c) = color { p.setPen_Pen(&pen(&col("#111111"), 2.0)); p.brush(c); p.drawEllipse_i_i_i_i(19, 19, 12, 12); }
     drop(p); QIcon::new_Pixmap(&pm)
 }

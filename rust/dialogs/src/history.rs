@@ -32,7 +32,7 @@ impl HistoryDialog {
     }
     fn icon(&self, url: &str) -> QIcon {
         let h = host_of(url); if let Some(i) = self.icons.borrow().get(&h) { return i.clone(); }
-        let p = icon_path(url); let i = if p.exists() { QIcon::new_s(&p.to_string_lossy()) } else { glyph_c("app", "#8c8c8c") }; self.icons.borrow_mut().insert(h, i.clone()); i
+        let p = icon_path(url); let i = if p.exists() { QIcon::new_s(&p.to_string_lossy()) } else { luna_ui::site_logo() }; self.icons.borrow_mut().insert(h, i.clone()); i
     }
     fn thumb(&self, url: &str) -> QIcon {
         let f = thumb_path(url); if f.exists() { return QIcon::new_s(&f.to_string_lossy()); }

@@ -1,0 +1,83 @@
+// Dodatki C++ do Qt dla kart (nazwy: t_…): pasek kart z własnym opisem rysowania karty (initStyleOption nie ma w rust/qt),
+// zmiana rozmiaru okna przez system, okienko z polem tekstowym, czas lokalny.
+#include "most.h"
+#include <QtCore/QTimeZone>
+static QString u(const char* s, size_t n) { return QString::fromUtf8(s, (qsizetype)n); }
+
+enum { Move, Leave, Press, Release, Event, Pinned };
+struct LunaTabBar : QTabBar {
+    Held held; CR f;   // f(dane, {co, zdarzenie albo numer karty}) → 1: obsłużone, 0: jak w Qt
+    LunaTabBar(void* d, CR a, DR r) : held(d, r), f(a) {}
+    u64 ask(int k, u64 x) const { u64 a[] = {(u64)k, x}; return f(held.d, a, 2); }
+    void mouseMoveEvent(QMouseEvent* e) override { if (!ask(Move, (u64)e)) QTabBar::mouseMoveEvent(e); }
+    void leaveEvent(QEvent* e) override { if (!ask(Leave, (u64)e)) QTabBar::leaveEvent(e); }
+    void mousePressEvent(QMouseEvent* e) override { if (!ask(Press, (u64)e)) QTabBar::mousePressEvent(e); }
+    void mouseReleaseEvent(QMouseEvent* e) override { if (!ask(Release, (u64)e)) QTabBar::mouseReleaseEvent(e); }
+    bool event(QEvent* e) override { return e->type() == QEvent::ToolTip ? true : QTabBar::event(e); }   // zamiast dymka – podgląd karty (z tymi samymi informacjami)
+    // jak w filmie: każda karta ma tę samą szerokość (tytuł skracany); przypięta – sama ikona
+    QSize tabSizeHint(int i) const override { return QSize(ask(Pinned, i) ? 44 : 210, QTabBar::tabSizeHint(i).height()); }
+    QSize minimumTabSizeHint(int i) const override { QSize s = QTabBar::minimumTabSizeHint(i); return ask(Pinned, i) ? QSize(44, s.height()) : s; }
+    // Tytuł skracany według pogrubionej czcionki (tak rysowana jest aktywna karta) – bez tego dłuższy tytuł
+    // wyjeżdżał w lewo pod ikonę strony (ucięta pierwsza litera).
+    void initStyleOption(QStyleOptionTab* o, int i) const override {
+        QTabBar::initStyleOption(o, i); if (o->text.isEmpty()) return;
+        QFontMetrics fm(font());
+        // dokładne miejsce na tytuł (to samo, którego używa styl przy rysowaniu) – tekst nie wejdzie pod ikonę
+        int avail = style()->subElementRect(QStyle::SE_TabBarTabText, o, this).width() - 4;
+        const QChar pad(0xa0);   // jak w filmie: tytuł przy ikonie (Qt centruje tekst – dopełniamy go twardymi spacjami)
+        QString lead; if (!o->icon.isNull()) while (fm.horizontalAdvance(lead) < 10) lead += pad;   // styl rysuje ikonę w tym samym prostokącie co tytuł – odstęp na ikonę
+        QString t = lead + fm.elidedText(tabText(i), Qt::ElideRight, qMax(12, avail - fm.horizontalAdvance(lead)));
+        while (fm.horizontalAdvance(t + pad) <= avail) t += pad;
+        o->text = t;
+    }
+    void base(int k, QEvent* e) {
+        if (k == Move) QTabBar::mouseMoveEvent((QMouseEvent*)e); else if (k == Leave) QTabBar::leaveEvent(e);
+        else if (k == Press) QTabBar::mousePressEvent((QMouseEvent*)e); else if (k == Release) QTabBar::mouseReleaseEvent((QMouseEvent*)e);
+    }
+};
+E void* t_bar_new(void* d, CR f, DR r) { return reg(new LunaTabBar(d, f, r)); }
+E void t_bar_base(void* b, int k, void* e) { ((LunaTabBar*)b)->base(k, (QEvent*)e); }
+// wiersz komunikatora: QAbstractButton jest klasą abstrakcyjną, więc rysowanie i najechanie idą przez funkcję (0 rysuj, 1 wejście, 2 wyjście)
+struct LunaRowButton : QAbstractButton {
+    Held held; CR f; LunaRowButton(void* d, CR a, DR r) : held(d, r), f(a) {}
+    void ask(int k) { u64 a[] = {(u64)k}; f(held.d, a, 1); }
+    void paintEvent(QPaintEvent*) override { ask(0); }
+    void enterEvent(QEnterEvent*) override { ask(1); }
+    void leaveEvent(QEvent*) override { ask(2); }
+};
+E void* t_row_new(void* d, CR f, DR r) { return reg(new LunaRowButton(d, f, r)); }
+E int t_system_resize(void* w, int edges) { auto* h = ((QWidget*)w)->window()->windowHandle(); return h && h->startSystemResize(Qt::Edges(edges)); }
+E void* t_get_text(void* parent, const char* t, size_t tn, const char* l, size_t ln, const char* v, size_t vn) {   // nullptr – anulowano
+    bool ok = false; QString r = QInputDialog::getText((QWidget*)parent, u(t, tn), u(l, ln), QLineEdit::Normal, u(v, vn), &ok); return ok ? new QString(r) : nullptr;
+}
+// czas lokalny (dni od 1970, sekunda doby) → sekundy od 1970; zmiana czasu tak jak datetime.timestamp() w Pythonie
+E long long t_local_epoch(long long day, int sec) { return QDateTime(QDate(1970, 1, 1).addDays(day), QTime::fromMSecsSinceStartOfDay(sec * 1000), QTimeZone(QTimeZone::LocalTime), QDateTime::TransitionResolution::RelativeToBefore).toSecsSinceEpoch(); }
+// --- tylko dla testów ---
+E void t_send(void* o, void* e) { QCoreApplication::sendEvent((QObject*)o, (QEvent*)e); }
+E void t_flush() { QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete); }
+E int t_count(void* o) { return (int)((QObject*)o)->findChildren<QObject*>().size(); }
+E void* t_close_button(void* bar, int i) { auto* w = ((QTabBar*)bar)->tabButton(i, QTabBar::RightSide); return w ? reg(w->findChild<QToolButton*>()) : nullptr; }
+E void* t_enter(int x, int y) { return new QEnterEvent(QPointF(x, y), QPointF(x, y), QPointF(x, y)); }
+E void* t_leave_drag() { return new QDragLeaveEvent(); }
+E void t_drag(void* o, int type, int x, int y, const char* mime, size_t mn, const char* d, size_t dn, int* out) {   // przeciągana karta: 60 wejście, 61 ruch, 63 upuszczenie
+    QMimeData md; md.setData(u(mime, mn), QByteArray(d, (qsizetype)dn)); auto send = [&](QDropEvent&& e) { e.setAccepted(false); QCoreApplication::sendEvent((QObject*)o, &e); *out = e.isAccepted(); };
+    if (type == 60) send(QDragEnterEvent(QPoint(x, y), Qt::MoveAction, &md, Qt::LeftButton, Qt::NoModifier));
+    else if (type == 61) send(QDragMoveEvent(QPoint(x, y), Qt::MoveAction, &md, Qt::LeftButton, Qt::NoModifier));
+    else send(QDropEvent(QPointF(x, y), Qt::MoveAction, &md, Qt::LeftButton, Qt::NoModifier));
+}
+E void t_group(void* w, int x, int y) { emit ((QWidget*)w)->customContextMenuRequested(QPoint(x, y)); }
+E void* t_tool_button(void* w, int i) { return reg(((QWidget*)w)->findChildren<QToolButton*>().value(i)); }
+E void* t_visual(void* tree, void* item) { return new QRect(((QTreeWidget*)tree)->visualItemRect((QTreeWidgetItem*)item)); }
+E int t_scroll_y(void* page) { return (int)((QWebEnginePage*)page)->scrollPosition().y(); }
+E int t_history(void* page, int back) { auto* h = ((QWebEnginePage*)page)->history(); return back ? h->backItems(99).size() : h->currentItemIndex(); }
+E int t_lifecycle(void* page) { return (int)((QWebEnginePage*)page)->lifecycleState(); }
+E void* t_actions(void* menu) { QStringList l; for (auto* a : ((QMenu*)menu)->actions()) l << a->text() + "|" + (a->isSeparator() ? "-" : "") + (a->isEnabled() ? "1" : "0"); return new QString(l.join("\n")); }
+E void t_trigger(void* menu, int i) { auto* a = ((QMenu*)menu)->actions().value(i); if (a) a->trigger(); }
+E void* t_popup_menu() { return reg(QApplication::activePopupWidget()); }
+E void* t_handle(void* s, int i) { return reg(((QSplitter*)s)->handle(i)); }
+E void* t_tree(void* t) { auto* w = (QTreeWidget*)t; auto* l = new QList<void*>; for (int i = 0; i < w->topLevelItemCount(); i++) { auto* x = w->topLevelItem(i); l->append(x); for (int j = 0; j < x->childCount(); j++) l->append(x->child(j)); } return l; }
+E void* t_tree_info(void* i) { auto* x = (QTreeWidgetItem*)i; return new QString((x->isExpanded() ? "1|" : "0|") + x->toolTip(0)); }
+E int t_loading(void* p) { return ((QWebEnginePage*)p)->isLoading(); }
+E void t_setup() { QApplication::setCursorFlashTime(0); }
+E void t_item_clicked(void* l, int i) { emit ((QListWidget*)l)->itemClicked(((QListWidget*)l)->item(i)); }
+E void* t_props(void* o) { auto* w = (QWidget*)o; return new QString(QString("%1|%2|%3|%4").arg(w->isHidden()).arg(w->contentsMargins().left()).arg((int)w->cursor().shape()).arg(w->toolTip())); }

@@ -11,6 +11,13 @@ const KEEP: i64 = Qt::AspectRatioMode::KeepAspectRatio;
 const SMOOTH: i64 = Qt::TransformationMode::SmoothTransformation;
 /// Logo w podanym rozmiarze logicznym (ostre na ekranach HiDPI).
 pub fn logo_pixmap(size: i64) -> QPixmap { let pm = logo_src().scaled_i_i_AspectRatioMode_TransformationMode(size * 2, size * 2, KEEP, SMOOTH); pm.setDevicePixelRatio(2.0); pm }
+/// Logo Luny zamiast ikony strony, która jej nie ma (i na karcie, w której dopiero się szuka).
+pub fn site_logo() -> QIcon {
+    thread_local!(static L: std::cell::RefCell<Option<QIcon>> = const { std::cell::RefCell::new(None) });
+    L.with(|l| l.borrow_mut().get_or_insert_with(|| QIcon::new_Pixmap(&logo_src().scaled_i_i_AspectRatioMode_TransformationMode(128, 128, KEEP, SMOOTH))).clone())
+}
+/// Logo w dokładnym rozmiarze w pikselach (niezależnie od skali ekranu).
+pub fn site_logo_px(size: i64) -> QPixmap { site_logo().pixmap_Size_f(&QSize::new_i_i(size, size), 1.0) }
 pub fn app_icon() -> QIcon {
     let ic = QIcon::new();
     for sz in [16, 24, 32, 48, 64, 128, 256] { ic.addPixmap(&logo_src().scaled_i_i_AspectRatioMode_TransformationMode(sz, sz, KEEP, SMOOTH)); }
@@ -200,7 +207,7 @@ pub fn brand_icon(name: &str, color: Option<&str>, size: i64) -> Option<QIcon> {
 /// Kolory kółek komunikatorów (`ChatRow.COLORS`).
 pub const CHAT_COLORS: &[(&str, &str)] = &[("WhatsApp", "#25d366"), ("Messenger", "#0a7cff"), ("Telegram", "#2aabee"), ("Instagram", "#e1306c"), ("Discord", "#5865f2"), ("Signal", "#3a76f0"), ("Slack", "#611f69"), ("Teams", "#5b5fc7")];
 pub fn chat_color(name: &str) -> Option<&'static str> { CHAT_COLORS.iter().find(|c| c.0 == name).map(|c| c.1) }
-/// Okrągła ikonka wyszukiwarki / AI / komunikatora: logo usługi na kółku w jej kolorze, favicon albo monogram.
+/// Okrągła ikonka wyszukiwarki / AI / komunikatora: logo usługi na kółku w jej kolorze, favicon, logo Luny (strona bez ikony) albo monogram (wyszukiwarka).
 pub fn mini_icon(name: &str, url: &str) -> QIcon {
     const S: i64 = 64;
     let pm = clear_pixmap(S, S); let p = Pt::on(&pm); p.setRenderHint(Antialiasing); p.setRenderHint(SmoothPixmapTransform); p.no_pen();
@@ -214,6 +221,8 @@ pub fn mini_icon(name: &str, url: &str) -> QIcon {
         p.brush("#ececea"); p.drawEllipse_i_i_i_i(0, 0, S, S);
         let sc = fav.scaled_i_i_AspectRatioMode_TransformationMode(38, 38, KEEP, SMOOTH);
         p.drawPixmap_i_i_Pixmap((S - sc.width()).div_euclid(2), (S - sc.height()).div_euclid(2), &sc);
+    } else if !url.is_empty() && !luna_base::txt::ENGINES().d().values().iter().any(|u| u.s() == url) {
+        p.brush("#171717"); p.drawEllipse_i_i_i_i(0, 0, S, S); p.drawPixmap_i_i_Pixmap(8, 8, &site_logo_px(48));   // kółko w kolorze tła logo
     } else {
         p.brush("#303030"); p.drawEllipse_i_i_i_i(0, 0, S, S);
         let f = QFont::new(); f.setPixelSize(34); f.setBold(true); p.setFont(&f); p.pen("#ececec");

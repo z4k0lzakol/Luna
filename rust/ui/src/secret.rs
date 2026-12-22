@@ -19,6 +19,8 @@ pub fn copy_secret(text: &str) {
     QGuiApplication::clipboard().setMimeData(&m); SECRET.with(|s| *s.borrow_mut() = text.to_owned());
     let t = CLIP_TIMER.with(|t| *t.borrow_mut().get_or_insert_with(|| { let t = QTimer::new(); t.setSingleShot(true); t.on_timeout(clear_secret); t })); t.start_i(CLIP_MS.with(|c| c.get()));
 }
+/// Czy `text` to ostatnie hasło albo kod skopiowany przez `copy_secret` (`text == SECRET_CLIP[0]`) – nie trafia na inne urządzenia.
+pub fn is_secret(text: &str) -> bool { !text.is_empty() && txt::SECRET_CLIP().l().at(0).str() == Some(text) }
 /// Czyści schowek, jeśli nadal jest w nim hasło skopiowane przez `copy_secret`. Wołać też przy zamykaniu Luny.
 pub fn clear_secret() {
     let s = SECRET.with(|s| s.take()); if s.is_empty() { return; }

@@ -7,13 +7,13 @@ use std::{cell::RefCell, rc::Rc};
 use unicode_normalization::{char::canonical_combining_class, UnicodeNormalization};
 use Qt::{Key, WindowType as Wt};
 
-/// Ikona karty: favicon (albo kropka) + kolorowa kropka kontenera; uśpiona karta – przygaszona.
+/// Ikona karty: favicon (albo logo Luny) + kolorowa kropka kontenera; uśpiona karta – przygaszona.
 pub fn tab_icon(icon: Option<&QIcon>, color: Option<&str>, asleep: bool) -> QIcon {
     let pm = clear_pixmap(32, 32); let p = Pt::aa(&pm);
     if asleep { p.setOpacity(0.4); }
     match icon {
         Some(i) if !i.is_null() && !i.isNull() => p.drawPixmap_i_i_Pixmap(2, 2, &i.pixmap_i_i(28, 28)),
-        _ => { p.no_pen(); p.brush("#2b2b2b"); p.drawRoundedRect(&rf(2.0, 2.0, 28.0, 28.0), 9.0, 9.0); }   // jak w filmie: strona bez ikony – ciemny zaokrąglony kwadracik
+        _ => p.drawPixmap_i_i_Pixmap(2, 2, &luna_ui::site_logo_px(28)),   // strona bez ikony albo ekran główny
     }
     p.setOpacity(1.0);
     if let Some(c) = color.filter(|c| !c.is_empty()) { p.setPen_Pen(&pen(&col("#111111"), 2.0)); p.brush(c); p.drawEllipse_i_i_i_i(19, 19, 12, 12); }

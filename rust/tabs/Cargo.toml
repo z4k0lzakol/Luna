@@ -1,0 +1,16 @@
+[package]
+name = "luna-tabs"
+version = "0.1.0"
+edition = "2024"
+authors = ["Kasper Stęclik"]
+license = "GPL-3.0-only"
+description = "Luna: karty – pasek i panel kart, karta, podział ekranu, panel AI i aplikacji, menu, „Do przeczytania”"
+[dependencies]
+luna-base = { path = "../base" }
+luna-core = { path = "../core" }
+luna-ui = { path = "../ui" }
+luna-secure = { path = "../secure" }
+luna-page = { path = "../page" }
+luna-home = { path = "../home" }
+[build-dependencies]
+cc = { version = "1", features = ["parallel"] }
