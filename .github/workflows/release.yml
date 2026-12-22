@@ -191,7 +191,7 @@ jobs:
           if ((Test-Path "$T\Programs\Luna") -or (Test-Path "HKCU:\Software\LunaInstallTest")) { throw "Odinstalowanie nie usunęło Luny" }
           Write-Host "Samoinstalacja z .zip, uruchomienie i odinstalowanie działają."
 
-      # Sklep Microsoft: pakiet MSIX bez podpisu – podpisuje go Sklep przy wysłaniu (instrukcja: packaging/msix/SKLEP.md).
+      # Sklep Microsoft: pakiet MSIX bez podpisu – podpisuje go Sklep przy wysłaniu.
       # Tożsamość z Partner Center w zmiennych repozytorium MSIX_IDENTITY_NAME, MSIX_PUBLISHER, MSIX_PUBLISHER_NAME
       # i nazwa zarezerwowana w Sklepie MSIX_DISPLAY_NAME;
       # bez nich powstaje pakiet testowy. Pakiet nie trafia do wydania na GitHubie – tylko do plików przebiegu.
@@ -320,7 +320,7 @@ jobs:
 
   # Sklep Microsoft: nowe zgłoszenie z pakietem MSIX przy każdym tagu v… – Sklep sprawdza je i rozsyła aktualizację
   # użytkownikom wersji ze Sklepu. Działa po dodaniu sekretów MSSTORE_TENANT_ID, MSSTORE_SELLER_ID, MSSTORE_CLIENT_ID,
-  # MSSTORE_CLIENT_SECRET (aplikacja Microsoft Entra z rolą Manager w Partner Center – packaging/msix/SKLEP.md)
+  # MSSTORE_CLIENT_SECRET (aplikacja Microsoft Entra z rolą Manager w Partner Center)
   # i zmiennej MSSTORE_PRODUCT_ID; bez nich krok tylko informuje, że wysyłka jest wyłączona.
   sklep:
     name: Wysłanie do Sklepu Microsoft
@@ -340,7 +340,7 @@ jobs:
         shell: pwsh
         run: |
           $ok = $env:MSSTORE_TENANT_ID -and $env:MSSTORE_SELLER_ID -and $env:MSSTORE_CLIENT_ID -and $env:MSSTORE_CLIENT_SECRET
-          if (-not $ok) { Write-Host "::notice::Wysyłka do Sklepu wyłączona – brak sekretów MSSTORE_* (packaging/msix/SKLEP.md). Pakiet wgraj ręcznie z plików przebiegu." }
+          if (-not $ok) { Write-Host "::notice::Wysyłka do Sklepu wyłączona – brak sekretów MSSTORE_*. Pakiet wgraj ręcznie z plików przebiegu." }
           "ok=$([int][bool]$ok)" >> $env:GITHUB_OUTPUT
 
       - uses: actions/download-artifact@v4
@@ -370,7 +370,7 @@ jobs:
           "Luna $env:GITHUB_REF_NAME wysłana do Sklepu Microsoft – certyfikacja trwa zwykle kilka godzin." >> $env:GITHUB_STEP_SUMMARY
 
   # winget (menedżer pakietów Windows): po wydaniu zgłasza nową wersję do microsoft/winget-pkgs (pull request z konta właściciela).
-  # Działa dopiero, gdy Luna jest już w winget (pierwsze zgłoszenie: packaging/winget/WINGET.md) i w ustawieniach repozytorium
+  # Działa dopiero, gdy Luna jest już w winget i w ustawieniach repozytorium
   # jest sekret WINGET_TOKEN – klasyczny token GitHuba z uprawnieniem public_repo.
   winget:
     name: Zgłoszenie do winget
@@ -383,11 +383,15 @@ jobs:
       - name: Nowa wersja w winget-pkgs
         shell: pwsh
         run: |
-          if (-not $env:WINGET_TOKEN) { Write-Host "::notice::Zgłoszenie do winget wyłączone – brak sekretu WINGET_TOKEN (packaging/winget/WINGET.md)."; exit 0 }
+          if (-not $env:WINGET_TOKEN) { Write-Host "::notice::Zgłoszenie do winget wyłączone – brak sekretu WINGET_TOKEN."; exit 0 }
           $v = $env:GITHUB_REF_NAME.TrimStart('v')
           # dopóki pierwsze zgłoszenie (Luna.Luna) czeka na moderatora, pakietu nie ma w winget-pkgs – wtedy tylko informacja
           try { Invoke-RestMethod -Headers @{ Authorization = "Bearer $env:WINGET_TOKEN" } https://api.github.com/repos/microsoft/winget-pkgs/contents/manifests/l/Luna/Luna | Out-Null }
-          catch { Write-Host "::notice::Luny nie ma jeszcze w winget (pierwsze zgłoszenie czeka na akceptację) – wersja $v zostanie zgłoszona po jej przyjęciu."; exit 0 }
+          catch {
+            # tylko 404 znaczy „jeszcze nie ma”; wygasły token albo brak sieci to błąd, a nie cisza
+            if ([int]$_.Exception.Response.StatusCode -ne 404) { throw }
+            Write-Host "::notice::Luny nie ma w winget-pkgs; działa instalacja ze Sklepu: winget install 9N8CKGTBW088 --source msstore"; exit 0
+          }
           Invoke-WebRequest -UseBasicParsing https://aka.ms/wingetcreate/latest -OutFile wingetcreate.exe
           .\wingetcreate.exe update Luna.Luna --version $v `
             --urls "https://github.com/z4k0lzakol/Luna/releases/download/$env:GITHUB_REF_NAME/Luna-Windows-Setup.exe" `

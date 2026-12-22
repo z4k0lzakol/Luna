@@ -9,3 +9,7 @@ build/
 packaging/build/
 appimagetool
 *.spec.bak
+
+# notatki tylko na tym komputerze (np. zgłoszenia do Microsoftu)
+prywatne/
+.claude/

@@ -171,17 +171,21 @@ The connection is encrypted (TLS with pinned certificates), off by default, and 
 | **macOS** (Apple M1 and newer) | `Luna-macOS-arm64.dmg` | Easiest with one command in Terminal (below). Or open the .dmg, drag Luna into Applications and the first time allow it in **System Settings → Privacy & Security → Open Anyway**. |
 | **Android** 7 and newer (preview) | `Luna-Android.apk` | Download it on your phone and open it – Android will ask you to allow installing apps from outside the Play Store. |
 
-**Windows without the SmartScreen warning.** One command in PowerShell – it downloads the latest installer from the release, checks its SHA-256 and installs Luna for you (no administrator rights):
+**Windows without warnings.** Install **[Luna Web Browser from the Microsoft Store](https://apps.microsoft.com/detail/9N8CKGTBW088)** – signed by Microsoft and updated by the Store. The same from the command line:
+
+```powershell
+winget install 9N8CKGTBW088 --source msstore
+```
+
+**Without the Store.** One command in PowerShell – it downloads the latest installer from the release, checks its SHA-256 and installs Luna for you (no administrator rights):
 
 ```powershell
 irm https://raw.githubusercontent.com/z4k0lzakol/Luna/main/packaging/install-windows.ps1 | iex
 ```
 
-Soon also via winget: `winget install luna` (the submission is awaiting Microsoft's approval; details in [`packaging/winget/WINGET.md`](packaging/winget/WINGET.md), in Polish).
+**Smart App Control (Windows 11):** if you have it turned on, Windows will block the files from GitHub, because they have no digital signature yet. In that case install the [Microsoft Store version](https://apps.microsoft.com/detail/9N8CKGTBW088) – Windows doesn't block it.
 
-**Smart App Control (Windows 11):** if you have it turned on, Windows will block the released Luna for now – this feature doesn't allow new programs without a digital signature to run, and Luna doesn't have one yet (signing the files on GitHub is planned). Until then, run Luna from source (see below) – that way it isn't blocked.
-
-Without a digital signature, Windows may also show “Windows protected your PC” on first launch (click **More info → Run anyway**), and macOS may say “Luna” Not Opened (how to get past it – below).
+With the files from GitHub, Windows may show “Windows protected your PC” on first launch (click **More info → Run anyway**), and macOS may say “Luna” Not Opened (how to get past it – below).
 
 **macOS without the warning.** Luna isn't signed by Apple yet, so macOS blocks a .dmg downloaded in a browser with ““Luna” Not Opened”. The easiest way is one command in Terminal – it downloads the latest version, copies it into Applications and opens it without the warning:
 
@@ -232,10 +236,10 @@ Plans for upcoming versions:
 
 - [x] **Installer** for Windows, AppImage for Linux and a .dmg image for macOS – no Python needed.
 - [x] **Releases on GitHub** – every version with instructions and downloadable files; Luna detects new releases by itself.
-- [x] **[Luna in the Microsoft Store](https://apps.microsoft.com/detail/9N8CKGTBW088)** as “Luna Web Browser” – a version signed by Microsoft that Smart App Control doesn't block; GitHub sends the updates by itself ([`packaging/msix/SKLEP.md`](packaging/msix/SKLEP.md), in Polish). Available since December 2026.
+- [x] **[Luna in the Microsoft Store](https://apps.microsoft.com/detail/9N8CKGTBW088)** as “Luna Web Browser” – a version signed by Microsoft that Smart App Control doesn't block; GitHub sends the updates by itself. Available since December 2026.
 - [ ] **Digital signature for the files on GitHub** – Windows and macOS will no longer show warnings on first launch.
 - [x] **Luna for Android** (preview, [`mobile/`](mobile/)) – home screen with widgets, tabs and spaces, menu sheet, AI assistant and messengers, two pages on screen, search suggestions, landscape layout and ad blocking.
-- [ ] **Luna on F-Droid and Google Play** – descriptions, icon and screenshots are ready ([`mobile/SKLEPY.md`](mobile/SKLEPY.md), in Polish); submission is left.
+- [ ] **Luna on F-Droid and Google Play** – descriptions, icon and screenshots are ready; submission is left.
 - [ ] **Luna for iPhone and iPad** – the app is ready in the code; publishing it requires an Apple signature.
 - [x] **Pairing your phone with your computer** – QR pairing, pages, files, bookmarks, tabs, clipboard and remote – without Luna servers.
 - [x] **Luna as your default browser** – links from email and other programs open in Luna.

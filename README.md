@@ -171,17 +171,21 @@ Połączenie jest szyfrowane (TLS z przypiętymi certyfikatami), domyślnie wył
 | **macOS** (Apple M1 i nowsze) | `Luna-macOS-arm64.dmg` | Najprościej jednym poleceniem w Terminalu (niżej). Albo otwórz .dmg, przeciągnij Lunę do Aplikacji i za pierwszym razem zezwól w **Ustawieniach systemowych → Prywatność i ochrona → Otwórz mimo to**. |
 | **Android** 7 i nowsze (wersja testowa) | `Luna-Android.apk` | Pobierz na telefonie i otwórz – Android zapyta o zgodę na instalację spoza Sklepu Play. Nowe wersje Luna pobierze sama (Ustawienia → Sprawdź aktualizacje). |
 
-**Windows bez ostrzeżenia SmartScreen.** Jednym poleceniem w PowerShellu – pobierze najnowszy instalator z wydania, sprawdzi jego sumę SHA-256 i zainstaluje Lunę dla Ciebie (bez uprawnień administratora):
+**Windows bez ostrzeżeń.** Zainstaluj **[Luna Web Browser ze Sklepu Microsoft](https://apps.microsoft.com/detail/9N8CKGTBW088)** – wersję podpisaną przez Microsoft, aktualizowaną przez Sklep. To samo z wiersza poleceń:
+
+```powershell
+winget install 9N8CKGTBW088 --source msstore
+```
+
+**Bez Sklepu.** Jednym poleceniem w PowerShellu – pobierze najnowszy instalator z wydania, sprawdzi jego sumę SHA-256 i zainstaluje Lunę dla Ciebie (bez uprawnień administratora):
 
 ```powershell
 irm https://raw.githubusercontent.com/z4k0lzakol/Luna/main/packaging/install-windows.ps1 | iex
 ```
 
-Wkrótce także przez winget: `winget install luna` (zgłoszenie czeka na akceptację Microsoftu, szczegóły: [`packaging/winget/WINGET.md`](packaging/winget/WINGET.md)).
+**Inteligentna kontrola aplikacji (Windows 11):** jeśli jest u Ciebie włączona, Windows zablokuje pliki z GitHuba, bo nie mają jeszcze podpisu cyfrowego. Zainstaluj wtedy [wersję ze Sklepu Microsoft](https://apps.microsoft.com/detail/9N8CKGTBW088) – tej Windows nie blokuje.
 
-**Inteligentna kontrola aplikacji (Windows 11):** jeśli jest u Ciebie włączona, Windows na razie zablokuje Lunę z wydania – ta funkcja nie pozwala uruchamiać nowych programów bez podpisu cyfrowego, a Luna jeszcze go nie ma (podpis plików z GitHuba jest planowany). Do tego czasu uruchom Lunę z kodu źródłowego (poniżej) – tak działa bez blokady.
-
-Bez podpisu cyfrowego przy pierwszym uruchomieniu Windows może też pokazać „System Windows ochronił ten komputer” (kliknij **Więcej informacji → Uruchom mimo to**), a macOS – „Rzecz »Luna« nie została otwarta” (jak to ominąć – niżej).
+Przy plikach z GitHuba Windows może przy pierwszym uruchomieniu pokazać „System Windows ochronił ten komputer” (kliknij **Więcej informacji → Uruchom mimo to**), a macOS – „Rzecz »Luna« nie została otwarta” (jak to ominąć – niżej).
 
 **macOS bez ostrzeżenia.** Luna nie ma jeszcze podpisu Apple, więc .dmg pobrany przeglądarką macOS blokuje komunikatem „Rzecz »Luna« nie została otwarta”. Najprościej zainstalować ją jednym poleceniem w Terminalu – pobierze najnowszą wersję, skopiuje do Aplikacji i uruchomi bez ostrzeżenia:
 
@@ -232,10 +236,10 @@ Plany na kolejne wersje:
 
 - [x] **Instalator** dla Windows, AppImage dla Linuksa i obraz .dmg dla macOS – bez instalowania Pythona.
 - [x] **Wydania na GitHubie** – każda wersja z instrukcją i plikami do pobrania; Luna sama wykrywa nowe wydania.
-- [x] **[Luna w Sklepie Microsoft](https://apps.microsoft.com/detail/9N8CKGTBW088)** jako „Luna Web Browser” – wersja podpisana przez Microsoft, której nie blokuje Inteligentna kontrola aplikacji; aktualizacje wysyła sam GitHub ([`packaging/msix/SKLEP.md`](packaging/msix/SKLEP.md)). Dostępna od grudnia 2026.
+- [x] **[Luna w Sklepie Microsoft](https://apps.microsoft.com/detail/9N8CKGTBW088)** jako „Luna Web Browser” – wersja podpisana przez Microsoft, której nie blokuje Inteligentna kontrola aplikacji; aktualizacje wysyła sam GitHub. Dostępna od grudnia 2026.
 - [ ] **Podpis cyfrowy plików z GitHuba** – Windows i macOS nie pokażą już ostrzeżeń przy pierwszym uruchomieniu.
 - [x] **Luna na Androida** (wersja testowa, [`mobile/`](mobile/)) – ekran główny z widgetami, karty i przestrzenie, menu w arkuszu, asystent AI i komunikatory, dwie strony na ekranie, podpowiedzi wyszukiwania, układ poziomy i blokada reklam.
-- [ ] **Luna w F-Droid i Google Play** – opisy, ikona i zrzuty ekranu są gotowe ([`mobile/SKLEPY.md`](mobile/SKLEPY.md)); zostało zgłoszenie.
+- [ ] **Luna w F-Droid i Google Play** – opisy, ikona i zrzuty ekranu są gotowe; zostało zgłoszenie.
 - [ ] **Luna na iPhone'a i iPada** – aplikacja jest gotowa w kodzie; do udostępnienia potrzebny jest podpis Apple.
 - [x] **Połączenie telefonu z komputerem** – parowanie kodem QR, strony, pliki, zakładki, karty, schowek i pilot – bez serwerów Luny.
 - [x] **Luna jako domyślna przeglądarka** – linki z poczty i innych programów otwierają się w Lunie.
