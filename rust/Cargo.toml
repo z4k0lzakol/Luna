@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["qt", "core", "base", "ui", "secure", "adblock", "luna"]
+members = ["qt", "core", "base", "ui", "secure", "adblock", "widgets", "luna"]
 [profile.dev]
 opt-level = 0
 debug = 1

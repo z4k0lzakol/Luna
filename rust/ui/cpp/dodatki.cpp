@@ -1,0 +1,42 @@
+// Funkcje Qt potrzebne warstwie wyglądu, a nieobecne w rust/qt (nazwy: u_…).
+#include "most.h"
+#include <private/qobject_p.h>
+#include <private/qmetaobjectbuilder_p.h>
+E void* u_vbar(void* a) { return reg(((QAbstractScrollArea*)a)->verticalScrollBar()); }
+E void* u_hbar(void* a) { return reg(((QAbstractScrollArea*)a)->horizontalScrollBar()); }
+E double u_dpr(void* w) { return ((QWidget*)w)->devicePixelRatioF(); }
+E int u_system_move(void* w) { auto* h = ((QWidget*)w)->windowHandle(); return h && h->startSystemMove(); }
+E void u_split_set(void* s, const int* v, size_t n) { ((QSplitter*)s)->setSizes(QList<int>(v, v + n)); }
+E size_t u_split_get(void* s, int* v, size_t n) { auto l = ((QSplitter*)s)->sizes(); for (size_t i = 0; i < n && i < (size_t)l.size(); i++) v[i] = l[i]; return l.size(); }
+E void u_icon_paint(void* i, void* p, int x, int y, int w, int h) { ((QIcon*)i)->paint((QPainter*)p, QRect(x, y, w, h)); }
+E void* u_grad_brush(void* g) { return new QBrush(*(QGradient*)g); }
+E void* u_chromium() { return new QString(QString::fromLatin1(qWebEngineChromiumVersion())); }
+E int u_rich(const char* s, size_t n) { return Qt::mightBeRichText(QString::fromUtf8(s, n)); }
+E void* u_opt_rect(void* o) { return new QRect(((QStyleOptionViewItem*)o)->rect); }
+E void* u_opt_font(void* o) { return new QFont(((QStyleOptionViewItem*)o)->font); }
+E long long u_opt_state(void* o) { return (long long)((QStyleOptionViewItem*)o)->state.toInt(); }
+E int u_index_bold(void* i) { auto v = ((QModelIndex*)i)->data(Qt::FontRole); return v.userType() == QMetaType::QFont ? (int)v.value<QFont>().bold() : -1; }
+E void* u_index_fg(void* i) {
+    auto v = ((QModelIndex*)i)->data(Qt::ForegroundRole);
+    if (v.userType() == QMetaType::QBrush) return new QColor(v.value<QBrush>().color());
+    if (v.userType() == QMetaType::QColor) return new QColor(v.value<QColor>());
+    return nullptr;
+}
+E int u_has_child(void* w, const char* c) { for (auto* o : ((QObject*)w)->findChildren<QObject*>()) if (o->inherits(c)) return 1; return 0; }
+E void* u_cursor(int shape) { return new QCursor((Qt::CursorShape)shape); }
+// Klasa Pythona dziedzicząca po QWidget ma własny QMetaObject, a wtedy styl (QSS) NIE maluje jej tła (robi to tylko dla czystego
+// QWidget, QFrame, QDialog…). Obiektom z Rusta nadajemy więc tak samo własną nazwę klasy.
+namespace {
+struct Meta : QDynamicMetaObjectData {
+    QMetaObject* m; Meta(QMetaObject* x) : m(x) {}
+    QMetaObject* toDynamicMetaObject(QObject*) override { return m; }
+    int metaCall(QObject* o, QMetaObject::Call c, int i, void** a) override { return o->qt_metacall(c, i, a); }
+};
+struct Acc : QObject { static QObjectData* d(QObject* o) { return static_cast<Acc*>(o)->d_ptr.data(); } };
+}
+E void u_subclass(void* p, const char* name) {
+    static QHash<QPair<const QMetaObject*, QByteArray>, QMetaObject*> all; auto* o = (QObject*)p; auto* d = Acc::d(o); if (d->metaObject) return;
+    auto& m = all[{o->metaObject(), name}];
+    if (!m) { QMetaObjectBuilder b; b.setClassName(name); b.setSuperClass(o->metaObject()); m = b.toMetaObject(); }
+    d->metaObject = new Meta(m);
+}
