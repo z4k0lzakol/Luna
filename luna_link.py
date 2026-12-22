@@ -193,11 +193,22 @@ class Link:
 
     # --- stan ---
     def _load(self):
-        try:
-            d = json.loads(self.path.read_text(encoding="utf-8"))
-            return d if isinstance(d, dict) else {}
-        except (OSError, ValueError):
-            return {}
+        self._unread = False   # nieodczytany plik (zablokowany, uszkodzony) – przed pierwszym zapisem idzie na bok
+        for n in range(5):
+            try:
+                d = json.loads(self.path.read_text(encoding="utf-8"))
+                if isinstance(d, dict):
+                    return d
+                break
+            except FileNotFoundError:
+                return {}
+            except OSError:   # chwilowa blokada (antywirus, kopia zapasowa) nie może skasować tożsamości i sparowań
+                if n < 4:
+                    time.sleep(.1)
+            except ValueError:
+                break
+        self._unread = True
+        return {}
 
     def save(self):
         with self.lock:
@@ -207,7 +218,17 @@ class Link:
                 os.chmod(tmp, 0o600)
             except OSError:
                 pass
-            tmp.replace(self.path)
+            for n in range(6):
+                try:
+                    if self._unread:
+                        if self.path.exists():
+                            os.replace(self.path, self.path.with_name(self.path.name + ".uszkodzony"))
+                        self._unread = False
+                    tmp.replace(self.path); break
+                except PermissionError:
+                    if n == 5:
+                        raise
+                    time.sleep(.05)
 
     @property
     def id(self):

@@ -1423,6 +1423,26 @@ def fit_size(w, h, frac=0.92):
 POPUPS, _PROFILE = [], []
 
 
+def release_profile(prof):
+    """Usuwa profil okna prywatnego z pamięci, gdy znikną jego strony. Profil z pobranymi plikami zostaje (należą do niego
+    wpisy na liście pobranych, a trwające pobieranie by się przerwało)."""
+    if prof is None:
+        return
+
+    def uses(p):
+        try:
+            return p.profile() is prof
+        except RuntimeError:   # strona już usunięta
+            return False
+
+    def go():
+        if any(uses(p) for p in list(LUNA_PAGES)):
+            QTimer.singleShot(500, go)
+        elif not any(d.parent() is prof for d in DOWNLOADS[0].items):
+            prof.deleteLater()
+    QTimer.singleShot(500, go)
+
+
 def get_profile(container: str = "") -> QWebEngineProfile:
     """Jeden trwały profil dla całej Luny: logowania na stronach (też w panelu AI) zostają po restarcie.
     container != "" → osobny profil kontenera (własne ciasteczka i logowania, np. drugie konto w tym samym serwisie)."""
@@ -1886,6 +1906,7 @@ class LunaPage(QWebEnginePage):
         super().__init__(profile, parent); LUNA_PAGES.add(self)
         self.fullScreenRequested.connect(self._fullscreen)
         self._err = None   # (adres, kod, opis) – na karcie jest strona błędu Luny
+        self._dlg = [0, 0.0, False]   # okienka alert/confirm/prompt pod rząd, kiedy zamknięto ostatnie, czy zablokowane
         if QWebEngineLoadingInfo is not None:
             self.loadingChanged.connect(self._loading_changed)
         self.renderProcessTerminated.connect(self._render_gone)
@@ -1922,7 +1943,7 @@ class LunaPage(QWebEnginePage):
         try:
             St = QWebEngineLoadingInfo.LoadStatus
             if info.status() == St.LoadStartedStatus:
-                self._err = None; return
+                self._err = None; self._dlg[2] = False; return
             if info.status() != St.LoadFailedStatus or not info.isErrorPage() or info.isDownload() or info.errorCode() == -3:
                 return   # -3: przerwane (Stop, nowa nawigacja) – bez komunikatu
             cert = info.errorDomain() == QWebEngineLoadingInfo.ErrorDomain.CertificateErrorDomain
@@ -1974,6 +1995,31 @@ class LunaPage(QWebEnginePage):
         if is_main_frame:   # autoodtwarzanie YouTube – ustawione przed wczytaniem dokumentu (później nie działa)
             yt_autoplay(self, url)
         return super().acceptNavigationRequest(url, nav_type, is_main_frame)
+
+    def _dialog(self, show, none):
+        """Strona zalewająca okienkami (alert w pętli) nie może uwięzić użytkownika: po 5 okienkach pod rząd (przerwa
+        poniżej 2 s) Luna proponuje zablokowanie kolejnych do następnego wczytania strony."""
+        n, last, off = self._dlg
+        if off:
+            return none
+        n = n + 1 if time.monotonic() - last < 2 else 1
+        if n > 5:
+            view = QWebEngineView.forPage(self); n = 0
+            if luna_confirm(view.window() if view is not None else None, "Okienka strony",
+                            f"Strona {host_of(self.url().toString())} otwiera okienko za okienkiem. Zablokować kolejne do następnego wczytania?",
+                            "Zablokuj okienka", "shield"):
+                self._dlg = [0, 0.0, True]; return none
+        r = show(); self._dlg[0], self._dlg[1] = n, time.monotonic()
+        return r
+
+    def javaScriptAlert(self, url, msg):
+        self._dialog(lambda: QWebEnginePage.javaScriptAlert(self, url, msg), None)
+
+    def javaScriptConfirm(self, url, msg):
+        return self._dialog(lambda: QWebEnginePage.javaScriptConfirm(self, url, msg), False)
+
+    def javaScriptPrompt(self, url, msg, default):
+        return self._dialog(lambda: QWebEnginePage.javaScriptPrompt(self, url, msg, default), (False, ""))
 
     def javaScriptConsoleMessage(self, level, msg, line, src):
         if not msg.startswith(PW_KEY):
@@ -2346,7 +2392,10 @@ class Vault(QObject):
             raw = _dpapi(self.PATH.read_bytes(), False)
         elif self.mode == "keyring":
             v = _keyring().get_password("Luna", self.key); raw = v.encode() if v else None
-        return json.loads(raw.decode("utf-8")) if raw else None
+        d = json.loads(raw.decode("utf-8")) if raw else None
+        if d is not None and not isinstance(d, dict):
+            raise ValueError("zły typ danych")
+        return d and {k: x for k, x in d.items() if x is not None}
 
     def _load(self):
         try:
@@ -2359,12 +2408,13 @@ class Vault(QObject):
         if self._unreadable and not self._recover():
             self.error = "Nie udało się zapisać haseł – poprzednich nie da się odczytać ani zachować."
             self.changed.emit(); return
-        raw = json.dumps(self.data, ensure_ascii=False).encode("utf-8")
+        raw = json.dumps(self.data, ensure_ascii=False).encode("utf-8", "replace")
         try:
             if self.mode == "dpapi":
-                tmp = self.PATH.with_suffix(".tmp"); tmp.write_bytes(_dpapi(raw, True)); tmp.replace(self.PATH)
+                write_file(self.PATH, _dpapi(raw, True), self.PATH.with_suffix(".tmp"))
             elif self.mode == "keyring":
                 _keyring().set_password("Luna", self.key, raw.decode("utf-8"))
+            self.error = ""
         except Exception:
             self.error = "Nie udało się zapisać haseł."
         self.changed.emit(); sync_touch()
@@ -2406,17 +2456,24 @@ class Vault(QObject):
     def find(self, origin, user):
         return next((x for x in self.data["logins"] if x["origin"] == origin and x["user"] == user), None)
 
+    def stamp(self, origin, user):
+        """Czas zmiany hasła do synchronizacji: zawsze późniejszy niż poprzednia zmiana i usunięcie tego wpisu – także gdy inne
+        urządzenie ma zegar w przyszłości albo wszystko dzieje się w jednej sekundzie (inaczej nowsza zmiana by przegrała)."""
+        x = self.find(origin, user) or {}
+        return max(int(time.time()), int(x.get("ts", 0)) + 1, int(self.data.get("deleted", {}).get(origin + "\n" + user, 0)) + 1)
+
     def put(self, origin, user, pw):
-        x = self.find(origin, user)
+        x = self.find(origin, user); ts = self.stamp(origin, user)
         if x:
-            x.update(pw=pw, ts=int(time.time()))
+            x.update(pw=pw, ts=ts)
         else:
-            self.data["logins"].append({"origin": origin, "user": user, "pw": pw, "ts": int(time.time())})
+            self.data["logins"].append({"origin": origin, "user": user, "pw": pw, "ts": ts})
         self.save()
 
     def remove(self, origin, user):
+        ts = self.stamp(origin, user)
         self.data["logins"] = [x for x in self.data["logins"] if not (x["origin"] == origin and x["user"] == user)]
-        self.data.setdefault("deleted", {})[origin + "\n" + user] = int(time.time())   # usunięcie trafi też na inne komputery
+        self.data.setdefault("deleted", {})[origin + "\n" + user] = ts   # usunięcie trafi też na inne komputery
         self.save()
 
     def never(self, origin, add=None):
@@ -2563,6 +2620,59 @@ class WebView(QWebEngineView):
 
 
 LOAD_FAILED = set()   # nazwy uszkodzonych plików z tego uruchomienia (synchronizacja nie może ich uznać za „usunięto wszystko”)
+UNREAD = set()        # pliki zablokowane przy starcie: na dysku są dobre dane, których Luna nie zna – przed zapisem idą na bok
+
+
+def write_file(path, data, tmp=None):
+    """Zapis przez plik tymczasowy i podmianę – przerwany zapis ani pełny dysk nie ruszą poprzedniej wersji. Chwilową blokadę
+    (antywirus, kopia zapasowa) przeczekuje do 0,25 s. Niepełny znak (np. z tytułu strony) staje się „?”. OSError = nie zapisano."""
+    tmp = tmp or path.with_name(path.name + ".tmp")
+    try:
+        tmp.write_bytes(data) if isinstance(data, bytes) else tmp.write_text(data, encoding="utf-8", errors="replace")
+    except OSError:
+        tmp.unlink(missing_ok=True); raise
+    for n in range(6):
+        try:
+            if path.name in UNREAD:
+                if path.exists():
+                    os.replace(path, path.with_name(path.name + ".uszkodzony"))
+                UNREAD.discard(path.name)
+            os.replace(tmp, path); return
+        except PermissionError:
+            if n == 5:
+                raise
+            time.sleep(.05)
+
+
+def good_rows(rows, *names):
+    """Wpisy listy z pliku, które mają adres; brakująca nazwa = adres. Jeden zepsuty wpis nie może zatrzymać startu Luny."""
+    out = [x for x in rows if isinstance(x, dict) and isinstance(x.get("url"), str) and x["url"]]
+    for x in out:
+        for k in names:
+            if not isinstance(x.get(k), str):
+                x[k] = secrets.token_hex(6) if k == "id" else next((x[n] for n in ("name", "title") if isinstance(x.get(n), str)), x["url"])
+    return out
+
+
+def good_settings(d):
+    """Ustawienia o niewłaściwym typie (plik zmieniony ręcznie lub uszkodzony) znikają – działa wartość domyślna."""
+    num, text = (int, float), lambda x: isinstance(x, str)
+    has = lambda *ks: lambda x: isinstance(x, dict) and all(isinstance(x.get(k), str) for k in ks)
+    kinds = {"bg": (str, None), "features": (dict, None), "session": (dict, None), "sync": (dict, None), "sleep_after": (num, None),
+             "privacy_report_at": (num, None), "widgets": (dict, lambda x: isinstance(x, dict)),
+             "days": (dict, lambda x: isinstance(x, num)), "shield_days": (dict, None), "containers": (list, has("id", "name", "color")),
+             "layouts": (list, lambda x: isinstance(x, dict)), "later_tabs": (list, has("url")), "todo": (list, has("t")),
+             "dark_except": (list, text), "toolbar_known": (list, text), "workspaces": (list, text),
+             "webapps": (list, lambda x: isinstance(x, (list, tuple)) and len(x) == 2 and all(map(text, x)))}
+    for k, (kind, ok) in kinds.items():
+        v = d.get(k)
+        if k in d and not isinstance(v, kind):
+            del d[k]
+        elif k in d and ok is not None:
+            d[k] = {a: b for a, b in v.items() if ok(b)} if kind is dict else [x for x in v if ok(x)]
+    for x in d.get("todo", []):
+        x["d"] = bool(x.get("d"))
+    return d
 
 
 class Store(QObject):
@@ -2577,10 +2687,14 @@ class Store(QObject):
         self.weather_ts = 0.0
         self._hist_dirty = False
         self._save_timer = QTimer(self); self._save_timer.setSingleShot(True); self._save_timer.timeout.connect(self.save_settings)
-        self.items = self._load(DATA, [dict(x) for x in DEFAULTS], keep=True)
-        self.recent = self._load(RECENT, [])
-        self.history = self._load(HIST, [])
-        self.settings = self._load(SETTINGS, {}, keep=True)
+        self.items = good_rows(self._load(DATA, [dict(x) for x in DEFAULTS], keep=True), "name")
+        self.recent = good_rows(self._load(RECENT, []), "name")
+        self.history = good_rows(self._load(HIST, []), "name")
+        self.settings = good_settings(self._load(SETTINGS, {}, keep=True))
+        for cid in self.settings.pop("containers_gone", None) or []:   # foldery usuniętych kontenerów
+            if re.fullmatch(r"[a-z0-9-]+", str(cid)) and not any(c["id"] == cid for c in self.settings.get("containers", [])):
+                import shutil
+                shutil.rmtree(HOME / ".luna_profile" / "kontenery" / str(cid), ignore_errors=True)
         old_keys = [k for k in ("gemini_key", "gemini_model", "ai_keys", "ai_models") if k in self.settings]
         for k in old_keys:
             self.settings.pop(k)
@@ -2621,21 +2735,21 @@ class Store(QObject):
         except FileNotFoundError:
             return default
         except OSError:
-            text = ""
+            text = ""; UNREAD.add(path.name)
         try:
             d = json.loads(text)
             if not isinstance(d, type(default)):
                 raise ValueError("zły typ danych")
             if keep:
                 try:
-                    bak.write_text(text, encoding="utf-8")
+                    write_file(bak, text)
                 except OSError:
                     pass
             return d
         except ValueError:
             LOAD_FAILED.add(path.name)
             try:   # uszkodzony plik zostaje obok do wglądu
-                path.replace(path.with_name(path.name + ".uszkodzony"))
+                path.replace(path.with_name(path.name + ".uszkodzony")); UNREAD.discard(path.name)
             except OSError:
                 pass
         if keep:
@@ -2652,12 +2766,13 @@ class Store(QObject):
         if FROZEN[0]:   # po przywróceniu kopii – zamykające się okna nie nadpisują przywróconych plików
             return
         text = json.dumps(data, ensure_ascii=False, indent=1)
+        tmp = path.with_name(path.name + ".tmp")
         try:   # zapis do pliku tymczasowego i podmiana – przerwany zapis nie zostawi połowy ustawień
-            tmp = path.with_name(path.name + ".tmp")
-            tmp.write_text(text, encoding="utf-8"); os.replace(tmp, path)
+            write_file(path, text, tmp)
         except OSError:
-            try:
-                path.write_text(text, encoding="utf-8")   # np. plik chwilowo zablokowany przez synchronizację w chmurze
+            try:   # podmiana zablokowana (np. synchronizacja w chmurze) – zapis wprost; nigdy przy pełnym dysku (tmp nie powstał)
+                if tmp.exists() and path.name not in UNREAD:
+                    path.write_text(text, encoding="utf-8", errors="replace"); tmp.unlink(missing_ok=True)
             except OSError:
                 pass
 
@@ -3775,27 +3890,30 @@ class Tween(QObject):
         self._clock = QElapsedTimer()
         self._t = QTimer(self); self._t.setTimerType(Qt.TimerType.PreciseTimer); self._t.timeout.connect(self._tick)
         self._curve = QEasingCurve(QEasingCurve.Type.OutCubic)
-        self._fine = [False]
+        self._fine = [False]; self._on = False
 
     def start(self):
         if not feature_on("animations"):   # animacje wyłączone – od razu stan końcowy
-            self._step(1.0)
+            self._step(1.0); self.deleteLater()
             if self.done is not None:
                 self.done()
             return
         FluidAnimation._hold(self._fine, self.ms)
-        self._clock.start(); self._t.start(FluidAnimation.frame_ms()); self._step(0.0)
+        self._on = True; self._clock.start(); self._t.start(FluidAnimation.frame_ms()); self._step(0.0)
+
+    def _end(self):   # jednorazowa: po animacji znika, inaczej każda zostawałaby przy swoim widgecie
+        self._on = False; self._t.stop(); FluidAnimation._release(self._fine); self.deleteLater()
 
     def stop(self, finish=False):
-        if self._t.isActive():
-            self._t.stop(); FluidAnimation._release(self._fine)
+        if self._on:
+            self._end()
             if finish:
                 self._step(1.0)
                 if self.done is not None:
                     self.done()
 
     def running(self):
-        return self._t.isActive()
+        return self._on
 
     def _step(self, t):
         try:
@@ -3805,8 +3923,8 @@ class Tween(QObject):
 
     def _tick(self):
         t = min(1.0, self._clock.elapsed() / self.ms); self._step(t)
-        if t >= 1.0 and self._t.isActive():
-            self._t.stop(); FluidAnimation._release(self._fine)
+        if t >= 1.0 and self._on:
+            self._end()
             if self.done is not None:
                 self.done()
 
@@ -4186,7 +4304,7 @@ class WidgetHost(QObject):
     """Tworzy i usuwa widgety zgodnie z ustawieniami (widoczność, strona, kolejność, funkcje)."""
 
     def __init__(self, store, browser):
-        super().__init__()
+        super().__init__(browser)   # znika razem z oknem – inaczej zmiana układu ruszałaby panele zamkniętego okna
         self.store, self.browser = store, browser
         self.inst = {}
         self._media = None
@@ -7012,12 +7130,15 @@ def page_privacy(dlg):
         if c and QMessageBox.question(dlg, "Luna", f"Usunąć kontener „{c['name']}”? Jego karty przejdą do zwykłego profilu, "
                                       "a zapisane w nim logowania zostaną usunięte.") == QMessageBox.StandardButton.Yes:
             b.containers().remove(c); st.save_soon()
-            for t in b.all_tabs():
-                if t.container == c["id"]:
-                    b.reopen_in(t, "")
+            for bw in browser_windows():
+                for t in bw.all_tabs():
+                    if t.container == c["id"]:
+                        bw.reopen_in(t, "")
             prof = _CONTAINER_PROFILES.pop(c["id"], None)
             if prof is not None:
                 prof.cookieStore().deleteAllCookies(); prof.clearHttpCache()
+            # pamięć stron (localStorage, IndexedDB – też logowania) silnik trzyma otwartą: folder znika przy następnym starcie
+            st.settings.setdefault("containers_gone", []).append(c["id"]); st.save_soon()
             fill()
     row = QHBoxLayout(); row.setSpacing(6)
     for text, fn in (("Nowy kontener…", lambda: (b.new_container(), fill())), ("Zmień nazwę…", rename), ("Usuń", delete)):
@@ -7087,7 +7208,7 @@ def page_passwords(dlg):
         key = key.strip()
         if key and totp_code(key) is None:
             QMessageBox.warning(dlg, "Klucz 2FA", "To nie wygląda na poprawny klucz 2FA (Base32 albo otpauth://…)."); return
-        x["totp"] = key; x["ts"] = int(time.time()); v.save(); fill()   # nowszy wpis – klucz trafi też na inne komputery
+        x["totp"] = key; x["ts"] = v.stamp(x["origin"], x["user"]); v.save(); fill()   # nowszy wpis – klucz trafi też na inne komputery
         if key:
             c = totp_code(key)
             QMessageBox.information(dlg, "Klucz 2FA", f"Zapisano. Bieżący kod: {c[0][:3]} {c[0][3:]} (ważny {c[1]} s).\n"
@@ -8248,7 +8369,7 @@ class HomePage(QWidget):
         it = self.grid.itemAt(pos)
         if not it or it.data(Qt.ItemDataRole.UserRole) == "__add__":
             return
-        m = QMenu(self)
+        m = popup_menu(self)
         a_edit, a_icon, a_del = m.addAction("Edytuj"), m.addAction("Odśwież ikonę"), m.addAction("Usuń")
         row0 = self.grid.row(it)
         b = dict(self.store.items[row0]) if 0 <= row0 < len(self.store.items) else None
@@ -8961,7 +9082,8 @@ class Highlights:
     @classmethod
     def data(cls):
         if cls._data is None:
-            cls._data = Store._load(HIGHLIGHTS, {}, keep=True)
+            cls._data = {k: [h for h in v if isinstance(h, dict)] for k, v in Store._load(HIGHLIGHTS, {}, keep=True).items()
+                         if isinstance(v, list) and any(isinstance(h, dict) for h in v)}
         return cls._data
 
     @classmethod
@@ -8969,8 +9091,7 @@ class Highlights:
         if FROZEN[0]:
             return
         try:
-            tmp = HIGHLIGHTS.with_suffix(".tmp"); tmp.write_text(json.dumps(cls.data(), ensure_ascii=False), encoding="utf-8")
-            tmp.replace(HIGHLIGHTS)
+            write_file(HIGHLIGHTS, json.dumps(cls.data(), ensure_ascii=False), HIGHLIGHTS.with_suffix(".tmp"))
         except OSError:
             pass
         sync_touch()
@@ -9062,8 +9183,11 @@ var map=[['email',/e-?mail/],['tel',/(^|\W)tel|phone|telefon|kom[oó]rk|mobile/]
 ['city',/city|locality|address-level2|miasto|miejscowo|town/],['country',/country|kraj|pa[nń]stw/],['first',/given|first|fname|imi[eę](?!.*nazw)/],
 ['last',/family|last|lname|surname|nazwisk/],['line2',/address-line2|addr(ess)?.?2|lokal|mieszkani|apartment/],
 ['company',/organi[sz]ation|company|firma/],['street',/street|address-line1|addr(ess)?.?1|ulica|adres|address/]];
-var n=0,kinds={};root.querySelectorAll('input,select,textarea').forEach(function(i){var t=(i.type||'').toLowerCase();if(t==='hidden'||t==='password'||t==='checkbox'||t==='radio'||t==='submit'||i.disabled||i.readOnly)return;
-var r=i.getBoundingClientRect();if(!r.width||!r.height)return;var lab='';if(i.id){var l=document.querySelector('label[for="'+CSS.escape(i.id)+'"]');if(l)lab=l.textContent}if(!lab&&i.closest('label'))lab=i.closest('label').textContent;
+var n=0,kinds={};function seen(i,r){ // pole niewidoczne dla człowieka (przezroczyste, poza stroną, w zwiniętym pudełku) nie dostaje danych – strona nie wyłudzi telefonu ani e-maila
+if(r.width<5||r.height<5||r.right+scrollX<=0||r.bottom+scrollY<=0||(i.checkVisibility&&!i.checkVisibility({opacityProperty:true,visibilityProperty:true})))return false;
+for(var p=i.parentElement;p&&p!==document.body;p=p.parentElement){var q=p.getBoundingClientRect();if((q.width<5||q.height<5)&&getComputedStyle(p).overflow!=='visible')return false}return true}
+root.querySelectorAll('input,select,textarea').forEach(function(i){var t=(i.type||'').toLowerCase();if(t==='hidden'||t==='password'||t==='checkbox'||t==='radio'||t==='submit'||i.disabled||i.readOnly)return;
+var r=i.getBoundingClientRect();if(!r.width||!r.height||(i.tagName!=='SELECT'&&!seen(i,r)))return;var lab='';if(i.id){var l=document.querySelector('label[for="'+CSS.escape(i.id)+'"]');if(l)lab=l.textContent}if(!lab&&i.closest('label'))lab=i.closest('label').textContent;
 var ac=(i.getAttribute('autocomplete')||'').toLowerCase().replace(/^(shipping|billing|section-\S+)\s+/g,'');var key=(ac+' '+(i.name||'')+' '+(i.id||'')+' '+(i.placeholder||'')+' '+(i.getAttribute('aria-label')||'')+' '+lab).toLowerCase();
 var k=null;if(ac==='name')k='full';for(var j=0;!k&&j<map.length;j++){if(map[j][1].test(ac))k=map[j][0]}for(var j=0;!k&&j<map.length;j++){if(map[j][1].test(key))k=map[j][0]}
 if(!k)return;kinds[k]=1;if(!fill||A[k]==null||A[k]==='')return;var v=String(A[k]);
@@ -9412,7 +9536,7 @@ class Bookmarks:
     @classmethod
     def items(cls):
         if cls._items is None:
-            cls._items = Store._load(BOOKMARKS, [], keep=True)
+            cls._items = good_rows(Store._load(BOOKMARKS, [], keep=True), "title")
         return cls._items
 
     @classmethod
@@ -9430,8 +9554,7 @@ class Bookmarks:
         if FROZEN[0]:   # po przywróceniu kopii zapasowej
             return
         try:
-            tmp = BOOKMARKS.with_suffix(".tmp"); tmp.write_text(json.dumps(cls.items(), ensure_ascii=False), encoding="utf-8")
-            tmp.replace(BOOKMARKS)
+            write_file(BOOKMARKS, json.dumps(cls.items(), ensure_ascii=False), BOOKMARKS.with_suffix(".tmp"))
         except OSError:
             pass
         sync_touch()
@@ -9599,7 +9722,7 @@ class BookmarksDialog(LunaDialog):
             return
         if not it.isSelected():
             self.list.clearSelection(); it.setSelected(True)
-        m = QMenu(self)
+        m = popup_menu(self)
         m.addAction(glyph("plus"), "Otwórz w nowej karcie", lambda: self.open([it]))
         m.addAction(glyph("copy"), "Kopiuj link", lambda: QGuiApplication.clipboard().setText(d[0]))
         m.addAction(glyph("qr"), "Kod QR (otwórz na telefonie)", lambda: show_qr(self, d[0]))
@@ -9671,10 +9794,11 @@ class ImportDialog(LunaDialog):
         for x in lst:
             cur = v.find(x["origin"], x["user"])
             if cur is None or cur.get("pw") != x["pw"]:
+                ts = v.stamp(x["origin"], x["user"])
                 if cur is None:
-                    v.data["logins"].append({"origin": x["origin"], "user": x["user"], "pw": x["pw"], "ts": int(time.time())})
+                    v.data["logins"].append({"origin": x["origin"], "user": x["user"], "pw": x["pw"], "ts": ts})
                 else:
-                    cur.update(pw=x["pw"], ts=int(time.time()))
+                    cur.update(pw=x["pw"], ts=ts)
                 n += 1
         if n:
             v.save()
@@ -10044,7 +10168,8 @@ class SyncManager(QObject):
                 # pierwszy raz widziana pusta (albo domyślna) kolekcja nie jest „nowsza” – świeża instalacja
                 # nie może przy pierwszej synchronizacji nadpisać zakładek i kafelków na drugim urządzeniu
                 fresh = not s and (not val or (k == "tiles" and val == DEFAULTS))
-                s = {"hash": h, "mtime": 0 if fresh else now}; state[k] = s
+                # + 1: po danych z urządzenia z zegarem w przyszłości zmiana zrobiona tutaj i tak jest nowsza
+                s = {"hash": h, "mtime": 0 if fresh else max(now, int(s.get("mtime", 0)) + 1)}; state[k] = s
             out[k] = s["mtime"]
         return out
 
@@ -10088,7 +10213,7 @@ class SyncManager(QObject):
     def read_all(self):
         if not self.enabled():
             return
-        seen = self.cfg().setdefault("seen", {})
+        seen = self.cfg().setdefault("seen", {}); self.error = ""
         try:
             files = [f for f in os.listdir(self.folder()) if f.endswith(".lunasync") and not f.startswith(self.cfg()["device"])]
         except OSError:
@@ -10143,11 +10268,17 @@ class SyncManager(QObject):
                     continue
                 if k not in local or not isinstance(val, type(local[k])):
                     continue
+                if k in ("tiles", "bookmarks", "readlater"):   # zepsute wpisy z innego urządzenia nie mogą trafić do danych
+                    val = good_rows(val, *{"tiles": ("name",), "bookmarks": ("title",), "readlater": ("title", "id")}[k])
+                elif k == "highlights":
+                    val = {u: [h for h in v if isinstance(h, dict)] for u, v in val.items() if isinstance(v, list) and any(isinstance(h, dict) for h in v)}
+                elif k == "settings":
+                    val = good_settings(dict(val))
                 lt, rt = int((state.get(k) or {}).get("mtime", 0)), int(mts.get(k, 0))
                 if first and k != "settings" and lt and rt and local[k] and val:   # obie strony mają własne dane
                     val = self._union(k, local[k], val); rt = max(lt, rt, int(time.time())) + 1
-                elif rt <= lt:
-                    continue
+                elif rt < lt or not rt or (rt == lt and self._hash(val) <= self._hash(local[k])):
+                    continue   # zmiany w tej samej sekundzie: obie strony wybierają tę samą wersję (większy skrót)
                 if k == "tiles":
                     self.store.items = val; self.store.save()
                 elif k == "bookmarks":
@@ -10193,7 +10324,7 @@ class SyncManager(QObject):
             cur = v.find(x["origin"], x["user"])
             if cur is None:
                 v.data["logins"].append(dict(x)); changed = True
-            elif int(x.get("ts", 0)) > int(cur.get("ts", 0)):
+            elif (int(x.get("ts", 0)), x.get("pw", "")) > (int(cur.get("ts", 0)), cur.get("pw", "")):
                 cur.update(x); changed = True
         if changed:
             v.save()
@@ -12134,7 +12265,7 @@ class KeychainDialog(LunaDialog):
                 for f in d.get("forms", [])]
 
     def fill(self):
-        self.list.clear(); q = self.search.text().strip().lower(); only = self.kind.currentData()
+        self.list.clear(); self.entries = []; q = self.search.text().strip().lower(); only = self.kind.currentData()
         icons = {"logins": "key", "cards": "card", "addresses": "home", "forms": "edit"}
         for kind, name in self.KINDS[1:]:
             rows = [r for r in self.rows(kind) if q in f"{r[1]} {r[2]}".lower()] if only in ("", kind) else []
@@ -12142,28 +12273,31 @@ class KeychainDialog(LunaDialog):
                 self.list.addItem(head_item(f"{name} ({len(rows)})"))
             for x, title, sub, side in rows:
                 it = row_item(title, sub, side, glyph(icons[kind]))
-                it.setData(Qt.ItemDataRole.UserRole, (kind, self.rows_index(kind, x))); self.list.addItem(it)
+                it.setData(Qt.ItemDataRole.UserRole, len(self.entries)); self.entries.append((kind, x)); self.list.addItem(it)
         self.show_empty(self.list.count() == 0, "Nic nie znaleziono" if q else "Nic tu jeszcze nie ma",
                         "" if q else "Luna zapyta o zapis, gdy wpiszesz hasło, kartę, adres albo formularz na stronie.")
 
-    def rows_index(self, kind, x):
-        return next(i for i, y in enumerate(self.v.data[kind]) if y is x)
+    def current(self, kind, x):
+        """Wpis w bieżącej liście (synchronizacja mogła ją w międzyczasie podmienić) albo None, gdy już go tam nie ma."""
+        lst = self.v.data.get(kind) or []
+        if kind == "logins":
+            return self.v.find(x["origin"], x["user"])
+        return next((y for y in lst if y is x), None) or next((y for y in lst if y == x), None)
 
     def open(self, it):
         d = it.data(Qt.ItemDataRole.UserRole)
-        if d:
-            self.edit(d[0], self.v.data[d[0]][d[1]])
+        if d is not None:
+            self.edit(*self.entries[d])
 
     def remove(self):
-        picked = [it.data(Qt.ItemDataRole.UserRole) for it in self.list.selectedItems() if it.data(Qt.ItemDataRole.UserRole)]
+        picked = [self.entries[it.data(Qt.ItemDataRole.UserRole)] for it in self.list.selectedItems() if it.data(Qt.ItemDataRole.UserRole) is not None]
         if not picked or not luna_confirm(self, "Usuń z pęku kluczy", f"Usunąć zaznaczone wpisy ({len(picked)})? Tej operacji nie można cofnąć.",
                                           "Usuń", "trash"):
             return
-        gone = [(k, self.v.data[k][i]) for k, i in picked]; now = int(time.time())
-        for k, x in gone:
+        for k, x in picked:
             if k == "logins":   # znacznik usunięcia – synchronizacja nie przywróci hasła z innego urządzenia
-                self.v.data.setdefault("deleted", {})[x["origin"] + "\n" + x["user"]] = now
-            self.v.data[k] = [y for y in self.v.data[k] if y is not x]
+                self.v.data.setdefault("deleted", {})[x["origin"] + "\n" + x["user"]] = self.v.stamp(x["origin"], x["user"])
+            cur = self.current(k, x); self.v.data[k] = [y for y in self.v.data[k] if y is not cur]
         self.v.save(); self.fill()
 
     def edit(self, kind, x=None):
@@ -12215,7 +12349,11 @@ class KeychainDialog(LunaDialog):
             if x is None:
                 self.v.data.setdefault(kind, []).append({**new, "ts": int(time.time())})
             elif any(x.get(k) != val for k, val in new.items()):
-                x.update(new); x["ts"] = int(time.time())
+                y = self.current(kind, x)
+                ts = self.v.stamp(x["origin"], x["user"]) if kind == "logins" else int(time.time())
+                if y is None:   # w międzyczasie usunięty na innym urządzeniu – zmieniony wpis zostaje
+                    y = dict(x); self.v.data.setdefault(kind, []).append(y)
+                y.update(new); y["ts"] = ts
             else:
                 d.accept(); return
             self.v.save(); d.accept()
@@ -12345,7 +12483,7 @@ class HistoryDialog(LunaDialog):
             return
         if not it.isSelected():
             lst.clearSelection(); it.setSelected(True)
-        url = it.data(Qt.ItemDataRole.UserRole); host = host_of(url); m = QMenu(self)
+        url = it.data(Qt.ItemDataRole.UserRole); host = host_of(url); m = popup_menu(self)
         m.addAction(glyph("plus"), "Otwórz w nowej karcie", lambda: self.open(it))
         m.addAction(glyph("external"), "Otwórz w bieżącej karcie", lambda: self.open(it, True))
         m.addAction(glyph("copy"), "Kopiuj link", lambda: QGuiApplication.clipboard().setText(url))
@@ -12495,13 +12633,26 @@ class ClearDataDialog(LunaDialog):
             for p in profs:
                 p.clearHttpCache()
         if self.opts["passwords"].isChecked() and VAULT and VAULT[0].available():
-            v = VAULT[0]; now = int(time.time()); dele = v.data.setdefault("deleted", {})
+            v = VAULT[0]; dele = v.data.setdefault("deleted", {})
             for x in v.data["logins"]:   # znaczniki usunięcia – inaczej synchronizacja przywróci hasła z innych urządzeń
-                dele[x["origin"] + "\n" + x["user"]] = now
+                dele[x["origin"] + "\n" + x["user"]] = v.stamp(x["origin"], x["user"])
             v.data["logins"] = []; v.save()
         if self.opts["autofill"].isChecked() and VAULT and VAULT[0].available():
             VAULT[0].data.update(cards=[], addresses=[], forms=[]); VAULT[0].save()
         self.b.notice.info("Dane przeglądania zostały usunięte."); self.accept()
+
+
+def popup_menu(parent):
+    """Menu podręczne pokazywane raz: usuwa się po zamknięciu (inaczej każde zostawałoby w pamięci do końca okna)."""
+    m = QMenu(parent); m.aboutToHide.connect(m.deleteLater)
+    return m
+
+
+def clear_menu(m):
+    """Czyści menu budowane od nowa przy każdym otwarciu – razem z podmenu, których samo clear() nie usuwa."""
+    m.clear()
+    for c in m.findChildren(QMenu, options=Qt.FindChildOption.FindDirectChildrenOnly):
+        c.deleteLater()
 
 
 class MenuRow(QWidget):
@@ -13258,14 +13409,13 @@ class ReadLater(QObject):
 
     def __init__(self):
         super().__init__(QApplication.instance())
-        self.items = Store._load(READLATER, [], keep=True)
+        self.items = good_rows(Store._load(READLATER, [], keep=True), "title", "id")
 
     def save(self):
         if FROZEN[0]:
             return
         try:
-            tmp = READLATER.with_suffix(".tmp"); tmp.write_text(json.dumps(self.items, ensure_ascii=False), encoding="utf-8")
-            tmp.replace(READLATER)
+            write_file(READLATER, json.dumps(self.items, ensure_ascii=False), READLATER.with_suffix(".tmp"))
         except OSError:
             pass
         self.changed.emit(); sync_touch()
@@ -14086,7 +14236,7 @@ class Assistant(QWidget):
 
     def more_menu(self, m):
         """Menu „…” przy usługach: akcje AI i narzędzia panelu (jak w filmie – bez rzędów przycisków na wierzchu)."""
-        m.clear()
+        clear_menu(m)
         for text, mode in self.ai_actions():
             m.addAction(glyph("assistant"), text, lambda md=mode: self.browser.ai_ask(md))
         if self.ai_actions():
@@ -14316,7 +14466,7 @@ class WebAppsPanel(Assistant):
         self.build_picks(); self.select(name.strip()[:30])
 
     def pick_menu(self, name, btn):
-        m = QMenu(self)
+        m = popup_menu(self)
         m.addAction("Zwolnij pamięć", lambda: self.close_app(name))
         m.addAction("Usuń z panelu", lambda: self.remove_app(name))
         m.exec(QCursor.pos())
@@ -15210,7 +15360,7 @@ class Browser(QMainWindow):
         self.end_focus(done=False) if self.focusing() else self.start_focus(25 * 60)
 
     def focus_menu(self, m):
-        m.clear()
+        clear_menu(m)
         if self.focusing():
             self.act(m, "plus", "Dodaj 5 minut", lambda: self.start_focus(int(self._focus_until - time.time()) + 300, keep=True))
             self.act(m, "close", "Zakończ teraz", lambda: self.end_focus(done=False), "Ctrl+Alt+F")
@@ -15258,7 +15408,7 @@ class Browser(QMainWindow):
         self.focus_pill.setText(f" Skupienie · {self._focus_left()}")
 
     def _focus_pill_menu(self):
-        m = QMenu(self); self.focus_menu(m); m.exec(self.focus_pill.mapToGlobal(QPoint(0, self.focus_pill.height() + 4)))
+        m = popup_menu(self); self.focus_menu(m); m.exec(self.focus_pill.mapToGlobal(QPoint(0, self.focus_pill.height() + 4)))
 
     def apply_focus_ui(self):
         on, vt = self.focusing(), self.store.feature("vertical_tabs")
@@ -15275,7 +15425,7 @@ class Browser(QMainWindow):
         t = self.tab_from_mime(data) or self._dragging
         if t is None or t not in self.all_tabs() or not self.store.feature("later_tabs"):
             return
-        m = QMenu(self); m.addAction("Odłóż kartę na później:").setEnabled(False)
+        m = popup_menu(self); m.addAction("Odłóż kartę na później:").setEnabled(False)
         for key, label in LATER_WHEN:
             m.addAction(glyph("moon"), label, lambda k=key: self.postpone_tab(t, k))
         m.exec(QCursor.pos())
@@ -15309,8 +15459,8 @@ class Browser(QMainWindow):
 
     def later_menu(self, m):
         if m is None:   # z palety: menu przy kursorze
-            mm = QMenu(self); self.later_menu(mm); mm.exec(QCursor.pos()); return
-        m.clear(); t = self.cur()
+            mm = popup_menu(self); self.later_menu(mm); mm.exec(QCursor.pos()); return
+        clear_menu(m); t = self.cur()
         om = m.addMenu(glyph("moon"), "Odłóż tę kartę")
         om.setEnabled(bool(t and (t.pending or (t.main is not None and not t.on_home()))))
         for key, label in LATER_WHEN:
@@ -15651,7 +15801,7 @@ class Browser(QMainWindow):
         self.store.save_settings()
         FOCUS["until"] = max([getattr(w, "_focus_until", 0) for w in browser_windows() if w is not self] + [0.0])
         if self.private and not any(w.private and w is not self and w.isVisible() for w in browser_windows()):
-            _CONTAINER_PROFILES.pop(PRIVATE, None)   # ostatnie okno prywatne: ciasteczka i logowania znikają razem z nim
+            release_profile(_CONTAINER_PROFILES.pop(PRIVATE, None))   # ostatnie okno prywatne: ciasteczka i logowania znikają razem z nim
         super().closeEvent(ev)
 
     def toggle_max(self):
@@ -15732,7 +15882,7 @@ class Browser(QMainWindow):
     def burger_menu(self):
         """Menu Luny w stylu ekranu głównego: rzędy kafelków (podmenu otwierają się z kafelka) i krótka lista –
         mieści się w jednej kolumnie. Wszystkie polecenia i skróty jak wcześniej."""
-        m = self.burger_m; m.clear(); web = self.web()
+        m = self.burger_m; clear_menu(m); web = self.web()
         menu_row_action(m, MenuSearch(lambda: (m.close(), QTimer.singleShot(0, self.palette))))
         sub = lambda: QMenu(m)   # podmenu kafelka (zamyka całe menu po wyborze)
         qt = MenuTiles(m)
@@ -16351,7 +16501,7 @@ class Browser(QMainWindow):
     def _image_picked(self, pm):
         if pm is None or pm.isNull():
             return
-        m = QMenu(self)
+        m = popup_menu(self)
         self.act(m, "search", "Szukaj w Google Lens", lambda: self.lens_search(pm))
         if self.store.feature("assistant"):
             self.act(m, "assistant", "Zapytaj AI o ten fragment", lambda: self.ai_image(pm))
@@ -16443,7 +16593,7 @@ class Browser(QMainWindow):
         self.dl_btn.show()
 
     def downloads_menu(self):
-        m = self.dl_btn.menu(); m.clear(); dm = DOWNLOADS[0]; S = QWebEngineDownloadRequest.DownloadState
+        m = self.dl_btn.menu(); clear_menu(m); dm = DOWNLOADS[0]; S = QWebEngineDownloadRequest.DownloadState
         for r in dm.items[:8]:
             st, tot, got = r.state(), r.totalBytes(), r.receivedBytes()
             info = (f"{got * 100 // tot}%" if tot > 0 else f"{got // 1024} KB") if st == S.DownloadInProgress else \
@@ -16480,7 +16630,7 @@ class Browser(QMainWindow):
         HistoryDialog(self).exec()
 
     def extensions_menu(self, m):
-        m.clear(); mgr = get_profile().extensionManager()
+        clear_menu(m); mgr = get_profile().extensionManager()
         exts = list(mgr.extensions()) if mgr is not None else []
         from PyQt6.QtCore import QLibraryInfo
         res = Path(QLibraryInfo.path(QLibraryInfo.LibraryPath.DataPath)) / "resources"
@@ -16734,7 +16884,7 @@ class Browser(QMainWindow):
         t = self.tab_from_mime(data) or self._dragging
         if t is None or t not in self.all_tabs():
             return
-        m = QMenu(self); m.addAction("Przenieś kartę do przestrzeni:").setEnabled(False)
+        m = popup_menu(self); m.addAction("Przenieś kartę do przestrzeni:").setEnabled(False)
         for w in self.workspaces():
             if w != t.ws:
                 m.addAction(glyph("layers"), w, lambda w=w: self.move_to_ws(t, w))
@@ -16933,7 +17083,7 @@ class Browser(QMainWindow):
         except RuntimeError:
             return
         A = QWebEnginePage.WebAction
-        m = QMenu(self)
+        m = popup_menu(self)
         trig = lambda a: (lambda: page.triggerAction(a))
         link, sel = d["link"], (d["sel"] or "").strip()
         if d["miss"] and d["sugg"]:   # podpowiedzi pisowni
@@ -17247,7 +17397,7 @@ class Browser(QMainWindow):
         rl.set_read(it, True)
 
     def read_later_menu(self, m):
-        m.clear(); web = self.web(); rl = ReadLater.get()
+        clear_menu(m); web = self.web(); rl = ReadLater.get()
         self.act(m, "plus", "Dodaj tę stronę", self.read_later_add, "Ctrl+Shift+O",
                  web is not None and web.url().scheme().startswith("http"))
         self.act(m, "book", "Cała lista…", self.show_read_later)
@@ -17500,7 +17650,7 @@ class Browser(QMainWindow):
         return not self.store.feature("workspaces") or t.ws == self.ws
 
     def ws_menu(self, m=None):
-        m = m if m is not None else self.ws_btn.menu(); m.clear()
+        m = m if m is not None else self.ws_btn.menu(); clear_menu(m)
         m.addAction(glyph("layers"), "Przestrzenie robocze").setEnabled(False)
         for name in self.workspaces():
             n = sum(1 for t in self.all_tabs() if t.ws == name)
@@ -17544,6 +17694,8 @@ class Browser(QMainWindow):
             if w is not self:
                 w._adopt_orphans()
         self.switch_ws(ws[0])
+        if len(mine) == self.stack.count():   # wyłączone przestrzenie: to były wszystkie karty – okno nie zostaje puste
+            self.new_tab()
         for t in mine:
             i = self.stack.indexOf(t)
             self.stack.removeWidget(t); self.bar.removeTab(i); t.deleteLater()
@@ -17596,7 +17748,10 @@ class Browser(QMainWindow):
 
     def toggle_tab_popup(self):
         if self.store.feature("vertical_tabs"):   # panel przypięty: logo zwija / rozwija panel
-            self.tabpanel.setVisible(not self.tabpanel.isVisible()); return
+            self.tabpanel.setVisible(not self.tabpanel.isVisible())
+            if self.tabpanel.isVisible():   # schowany panel nie śledził kart
+                self.tabpanel.rebuild()
+            return
         p = self.tab_popup
         if p.isVisible():
             p.hide(); return
@@ -17606,7 +17761,7 @@ class Browser(QMainWindow):
         p.move(pos); p.show(); self.tabpanel.tree.setFocus()
 
     def group_menu(self, name, pos):
-        m = QMenu(self)
+        m = popup_menu(self)
         m.addAction("Nowa karta w grupie", lambda: self.new_tab(group=name))
         m.addAction("Zmień nazwę…", lambda: self.rename_group(name))
         m.addAction("Rozgrupuj", lambda: self.set_group(name, ""))
@@ -17658,7 +17813,7 @@ class Browser(QMainWindow):
 
     def container_menu(self, pos, tab=None):
         """Nowa karta w kontenerze albo (dla karty) otwarcie jej strony ponownie w wybranym kontenerze."""
-        m = QMenu(self)
+        m = popup_menu(self)
         act = (lambda cid: self.reopen_in(tab, cid)) if tab is not None else (lambda cid: self.new_tab(container=cid))
         a = m.addAction("Bez kontenera (zwykły profil)"); a.triggered.connect(lambda _=False: act(""))
         for c in self.containers():
@@ -17680,7 +17835,7 @@ class Browser(QMainWindow):
 
     # --- menu karty (pasek poziomy i panel pionowy) ---
     def tab_menu(self, t, pos):
-        m = QMenu(self)
+        m = popup_menu(self)
         m.addAction(glyph("pin"), "Odepnij kartę" if t.pinned else "Przypnij kartę", lambda: self.pin_tab(t, not t.pinned))
         m.addSeparator()
         if t.group:
@@ -17779,7 +17934,7 @@ class Browser(QMainWindow):
 
     # --- profile: osobne Luny (praca / dom) – każdy w swoim oknie i procesie ---
     def profiles_menu(self, m):
-        m.clear()
+        clear_menu(m)
         for name in list_profiles():
             label = name or "Główny"
             if name == PROFILE:
@@ -17892,7 +18047,7 @@ class Browser(QMainWindow):
         self.store.settings["layouts"] = [x for x in self.layouts() if x.get("name") != name]; self.store.save_settings()
 
     def layouts_menu(self, m):
-        m.clear(); lst = self.layouts()
+        clear_menu(m); lst = self.layouts()
         for lay in lst:
             hosts = ", ".join(host_of(u) for u in lay.get("urls", []))
             a = self.act(m, "layouts", lay.get("name", "Układ"), lambda lay=lay: self.open_layout(lay)); a.setToolTip(hosts)
@@ -17930,7 +18085,7 @@ class Browser(QMainWindow):
 
     # --- tarcza (blokada śledzenia) ---
     def shield_menu(self, m=None):
-        m = m or self.shield_btn.menu(); m.clear(); t = self.cur(); sh = SHIELD[0] if SHIELD else None
+        m = m or self.shield_btn.menu(); clear_menu(m); t = self.cur(); sh = SHIELD[0] if SHIELD else None
         url = t.web.url().toString() if t and t.web is not None and not t.on_home() else ""
         if sh is None or not self.store.feature("adblock"):
             m.addAction("Blokada reklam i śledzenia jest wyłączona").setEnabled(False)
@@ -18028,7 +18183,7 @@ class Browser(QMainWindow):
         text = ("Zaktualizować hasło dla " if x else "Zapisać hasło dla ") + host + (f" ({u})?" if u else "?")
 
         def save():
-            v.put(o, u, p); self.notice.info("Hasło zapisane – zaszyfrowane na tym komputerze.")
+            v.put(o, u, p); self.notice.info(v.error or "Hasło zapisane – zaszyfrowane na tym komputerze.")
         self.notice.ask(text, [("Zapisz", save, True), ("Nie teraz", None, False),
                                ("Nigdy dla tej strony", lambda: v.never(o, True), False)])
 
@@ -18090,7 +18245,7 @@ class Browser(QMainWindow):
                 old.update(new); old["ts"] = now
             else:
                 lst.append({**new, "ts": now})
-            v.save(); self.notice.info(done, icon=icon)
+            v.save(); self.notice.info(v.error or done, icon=icon)
 
         def never():
             v.data.setdefault("never_fill", []).append(f"{k} {o}"); v.save()
@@ -18133,7 +18288,7 @@ class Browser(QMainWindow):
         view.page().runJavaScript(js, QWebEngineScript.ScriptWorldId.ApplicationWorld, lambda ok: None)
 
     def key_menu(self, m=None):
-        m = m or self.key_btn.menu(); m.clear(); t = self.cur()
+        m = m or self.key_btn.menu(); clear_menu(m); t = self.cur()
         view = t.web if t and t.web is not None and not t.on_home() else None
         v = self.vault()
         if v is None:
@@ -18755,9 +18910,9 @@ def log_error(text, when=None):
     """Wpis w dzienniku błędów ~/.luna_bledy.log (max ok. 256 KB, starsze wpisy obcinane). Dziennik zostaje
     na tym komputerze – Luna nigdzie go nie wysyła."""
     try:
-        old = ERROR_LOG.read_text(encoding="utf-8") if ERROR_LOG.exists() else ""
+        old = ERROR_LOG.read_text(encoding="utf-8", errors="replace") if ERROR_LOG.exists() else ""
         entry = f"--- {(when or datetime.now()).strftime('%Y-%m-%d %H:%M:%S')} · Luna {VERSION}\n{text.rstrip()}\n\n"
-        ERROR_LOG.write_text((old + entry)[-256 * 1024:], encoding="utf-8")
+        ERROR_LOG.write_text((old + entry)[-256 * 1024:], encoding="utf-8", errors="replace")
     except Exception:
         pass
 
