@@ -1,5 +1,5 @@
 //! Strona ustawień „Hasła i aliasy”: sejf, generator, aliasy e-mail, wycieki, adresy do formularzy.
-use crate::{hooks::*, import::ImportDialog, kit::*, pages::feature_row, settings::SettingsDialog};
+use crate::{hooks::*, import::ImportDialog, keychain::KeychainDialog, kit::*, pages::feature_row, settings::SettingsDialog};
 use luna_base::{HttpReply, py_to_int, strip, txt};
 use luna_core::{qt::*, *};
 use luna_secure::{LeakCheck, totp_code, vault};
@@ -12,7 +12,8 @@ fn entry(x: &Dict, pw: &str) -> String { let u = x.get("user").s(); format!("{} 
 
 pub(crate) fn page_passwords(dlg: &SettingsDialog) -> SmoothScroll {
     let (w, l) = page_box("Hasła i aliasy e-mail", "Hasła są szyfrowane na tym komputerze (Windows DPAPI – tak jak w Chrome i Edge) i nigdzie nie są wysyłane. Luna proponuje zapis po zalogowaniu i sama wypełnia formularz.");
-    let (st, b, dw) = (dlg.store.clone(), dlg.browser.clone(), QWidget(dlg.w.0)); let v = vault(); l.addWidget(feature_row(dlg, "passwords", ""));
+    let (st, b, dw) = (dlg.store.clone(), dlg.browser.clone(), QWidget(dlg.w.0)); let v = vault(); l.addWidget(feature_row(dlg, "passwords", "")); l.addWidget(feature_row(dlg, "autofill", ""));
+    let kc = v.as_ref().map(|_| { let k = QPushButton::new_s("Pęk kluczy – wszystkie zapisane dane…"); k.setIcon(&glyph("key")); add_left(&l, k); k });
     match &v { None => l.addWidget(lbl_wrap("Menedżer haseł wymaga Windows albo pakietu keyring (pip install keyring).", "muted2")), Some(v) => { let e = v.error.borrow().clone(); if !e.is_empty() { l.addWidget(lbl_wrap(&e, "muted2")); } } }
     let flt = glass_in("Szukaj strony lub loginu…"); l.addWidget(flt); let lw = wlist(0); lw.setMinimumHeight(170); l.addWidget(lw);
     let fill = Rc::new(move || {
@@ -55,8 +56,9 @@ pub(crate) fn page_passwords(dlg: &SettingsDialog) -> SmoothScroll {
     row.addWidget(db); let base = QLineEdit::new_s(&st.settings.get("alias_base").s()); base.setObjectName(b"glassin"); base.setPlaceholderText("Adres do aliasów z plusem (np. ty@gmail.com)");
     let s = st.clone(); base.on_editingFinished(move || { s.settings.set("alias_base", strip(&base.text())); s.save_soon(); }); row.addWidget_Widget_i(base, 1); l.addLayout(row);
     if v.is_some() {
-        let imp = push("Importuj hasła, zakładki i historię z innej przeglądarki…", move || { ImportDialog::new(&b).exec(); }); l.addSpacing(8); add_left(&l, imp);
-        l.addSpacing(14); leak_section(&l, dlg); l.addSpacing(14); address_section(&l, dw);
+        let b2 = b.clone(); let imp = push("Importuj hasła, zakładki i historię z innej przeglądarki…", move || { ImportDialog::new(&b).exec(); }); l.addSpacing(8); add_left(&l, imp);
+        l.addSpacing(14); leak_section(&l, dlg); l.addSpacing(14); let addr = address_section(&l, dw);
+        if let Some(k) = kc { let (b, f) = (b2, fill.clone()); k.on_clicked(move |_| { KeychainDialog::new(b.window()).exec(); f(); addr(); }); }   // adresy też mogły się zmienić, a przyciski niżej działają według numeru wiersza
     }
     l.addStretch_i(1); scroll_page(&w)
 }
@@ -82,14 +84,15 @@ fn leak_section(l: &QVBoxLayout, dlg: &SettingsDialog) {
 }
 
 /// Adresy do autouzupełniania formularzy (zaszyfrowane razem z hasłami).
-fn address_section(l: &QVBoxLayout, dw: QWidget) {
+/// Zwraca odświeżanie listy.
+fn address_section(l: &QVBoxLayout, dw: QWidget) -> Rc<dyn Fn()> {
     l.addWidget(lbl("Adresy do formularzy", "h3"));
     l.addWidget(lbl_wrap("Luna zaproponuje wypełnienie formularza adresu (zakupy, dostawy); także z prawego przycisku w polu tekstowym → Wypełnij adres. Dane są szyfrowane na tym komputerze jak hasła.", "muted"));
     let lst = wlist(110); l.addWidget(lst); let list = || vault().map(|v| v.addresses()).unwrap_or_default();
     let fill = Rc::new(move || {
         lst.clear(); for a in list().iter() { let g = |k: &str| a.get(k).s(); let n = g("label"); lst.addItem_s(&format!("{}  ·  {} {}, {}, {} {}", if n.is_empty() { "Adres" } else { &n }, g("first"), g("last"), g("street"), g("postal"), g("city"))); }
     });
-    fill(); let f = fill.clone();
+    fill(); let (f, refresh) = (fill.clone(), fill.clone());
     let edit = Rc::new(move |i: Option<usize>| {
         let cur = match i { Some(i) => list().at(i as i64).d(), None => dict! {"country" => "Polska"} };
         let d = QDialog::new_Widget(dw); d.setWindowTitle("Adres"); let v = QVBoxLayout::new_Widget(d); let mut edits = vec![];
@@ -105,4 +108,5 @@ fn address_section(l: &QVBoxLayout, dw: QWidget) {
     let row = move || usize::try_from(lst.currentRow()).ok(); let e = edit.clone();
     button_row(l, vec![("Dodaj adres", Box::new(move || edit(None))), ("Edytuj", Box::new(move || if let Some(i) = row() { e(Some(i)); })),
         ("Usuń", Box::new(move || if let Some(i) = row() { list().remove(i); if let Some(v) = vault() { v.save(); } fill(); }))]);
+    refresh
 }

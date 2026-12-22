@@ -115,7 +115,7 @@ impl Test {
     fn otworz(&self, n: &str) {
         self.zamknij(); let b: Br = self.b[0].clone(); let news = |s: &str| luna_dialogs::parse_changes(s);
         let w: QWidget = *match n {
-            "settings" => { let d = SettingsDialog::new(&b); *self.sett.borrow_mut() = Some(d.clone()); d.w } "backup" => BackupDialog::new(&b).w, "bookmarks" => BookmarksDialog::new(&b).w, "import" => ImportDialog::new(&b).w, "history" => HistoryDialog::new(&b).w, "report" => PrivacyReportDialog::new(&b).w, "downloads" => DownloadsDialog::new(&b).w, "tasks" => TaskManager::new(&b).w, "clear" => ClearDataDialog::new(&b).w,
+            "settings" => { let d = SettingsDialog::new(&b); *self.sett.borrow_mut() = Some(d.clone()); d.w } "backup" => BackupDialog::new(&b).w, "bookmarks" => BookmarksDialog::new(&b).w, "import" => ImportDialog::new(&b).w, "history" => HistoryDialog::new(&b).w, "report" => PrivacyReportDialog::new(&b).w, "downloads" => DownloadsDialog::new(&b).w, "tasks" => TaskManager::new(&b).w, "clear" => ClearDataDialog::new(&b).w, "keychain" => KeychainDialog::new(b.window()).w,
             "news" => WhatsNewDialog::new(&b, &news(&self.dane.get("news").s()), "Wersja z 2 stycznia").w, "news0" => WhatsNewDialog::new(&b, &[], "").w, "wizard" => WelcomeWizard::new(&b).w, "tour" => { let t = LunaTour::new(&b); *self.tour.borrow_mut() = Some(t.clone()); t.w } _ => panic!("{n}") };
         self.cel.borrow_mut().push(w); w.show(); w.activateWindow(); pump();
     }

@@ -56,8 +56,10 @@ pub trait TabBrowser: HomeBrowser + PageBrowser {
     /// `audio_changed.emit()`: któraś karta zaczęła albo przestała odtwarzać dźwięk.
     fn audio_changed(&self);
     /// `on_sponsor_skipped(strona, dane)`, `on_pw(dane)`, `on_reader(strona, dane)`: sygnały `LunaPage`.
+    /// `on_form(strona, dane)`: karta, adres, formularz – gotowa treść: `luna_tabs::on_form(self, &self.notice, v, d)`. Danych nie zapisywać do dziennika (numer karty).
     fn on_sponsor_skipped(&self, v: &WebView, d: &Dict);
     fn on_pw(&self, d: &Dict);
+    fn on_form(&self, v: &WebView, d: &Dict);
     fn on_reader(&self, v: &WebView, d: &Dict);
     /// `peek(adres, kontener)`: podgląd linku.
     fn peek(&self, url: &str, container: &str);

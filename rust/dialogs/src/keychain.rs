@@ -1,0 +1,122 @@
+//! Pęk kluczy: zapisane hasła, karty, adresy i formularze w jednym miejscu – podgląd, zmiana, dodawanie i usuwanie.
+use crate::{hooks::*, kit::*};
+use luna_base::{last_chars, strip, txt};
+use luna_core::{qt::*, *};
+use luna_secure::{Vault, card_date, card_ok, card_title, field, vault};
+use luna_ui::*;
+use regex::Regex;
+use std::{rc::Rc, sync::LazyLock};
+
+const KINDS: [(&str, &str); 5] = [("", "Wszystko"), ("logins", "Hasła"), ("cards", "Karty"), ("addresses", "Adresy"), ("forms", "Formularze")];
+static DIGITS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\d+").unwrap());
+fn icon_of(kind: &str) -> &'static str { match kind { "logins" => "key", "cards" => "card", "addresses" => "home", _ => "edit" } }
+fn host(x: &Dict) -> String { QUrl::new_s(&x.get("origin").s()).host() }
+/// `f.get("l") or f["n"]`
+fn field_name(f: &V) -> String { let l = f.get("l"); if l.truthy() { l.text() } else { field(&f.d(), "n") } }
+
+class! {
+    pub struct KeychainDialog(QDialog) { pub d: LunaDialog, v: Option<Rc<Vault>>, pub search: QLineEdit, pub kind: QComboBox, pub list: QListWidget }
+}
+impl KeychainDialog {
+    /// parent: okno przeglądarki. Otwarcie: `KeychainDialog::new(okno).exec();`
+    pub fn new(parent: impl Ptr<QWidget>) -> KeychainDialog {
+        let d = LunaDialog::new(parent, "Pęk kluczy", "key", DlgOpts { size: (720, 600), subtitle: "Zaszyfrowane na tym komputerze. Dwuklik pokazuje szczegóły. Kodu CVC karty Luna nigdy nie zapisuje.", ..DlgOpts::default() });
+        let search = glass_in("Szukaj w zapisanych danych…"); search.setClearButtonEnabled(true); d.head_widget(&search, true);
+        let kind = QComboBox::new(); for (k, n) in KINDS { kind.addItem_s_v(n, &k.into()); } d.head_widget(&kind, false);
+        let list = row_list(true); d.panel(&list, "key", "", ""); let w = d.w; let me = KeychainDialog::make(w, d.clone(), vault(), search, kind, list);
+        search.on_textChanged(bind!(me, |_t| me.fill())); kind.on_currentIndexChanged(bind!(me, |_i| me.fill())); list.on_itemActivated(bind!(me, |it| me.open(&it)));
+        d.footer(vec![primary("Pokaż", bind!(me, | | me.open(&me.list.currentItem()))), btn("Usuń zaznaczone", bind!(me, | | me.remove()))],
+            vec![btn("Dodaj kartę", bind!(me, | | me.edit("cards", None))), btn("Dodaj adres", bind!(me, | | me.edit("addresses", None)))]);
+        shortcut("Delete", list, bind!(me, | | me.remove())); shortcut("Ctrl+F", w, move || { search.setFocus(); search.selectAll(); });
+        me.fill(); search.setFocus(); me
+    }
+    /// Wpisy danego rodzaju: (wpis, numer na liście w sejfie, tytuł, druga linia, tekst po prawej).
+    fn rows(&self, kind: &str) -> Vec<(Dict, i64, String, String, String)> {
+        let Some(v) = &self.v else { return vec![] }; let g = |x: &Dict, k: &str| field(x, k); let join = |a: String, b: String| strip(&format!("{a} {b}")).to_owned();
+        let mut all: Vec<(Dict, i64)> = v.data().get(kind).l().iter().enumerate().filter_map(|(i, x)| Some((x.dict()?, i as i64))).collect(); if kind == "logins" { all.sort_by_key(|x| g(&x.0, "origin")); }
+        all.into_iter().map(|(x, i)| {
+            let (title, sub, side) = match kind {
+                "logins" => (host(&x), Some(g(&x, "user")).filter(|u| !u.is_empty()).unwrap_or_else(|| "(bez loginu)".into()), if x.get("totp").truthy() { "2FA".into() } else { String::new() }),
+                "cards" => (card_title(&x), g(&x, "name"), format!("{}/{}", g(&x, "month"), last_chars(&g(&x, "year"), 2))),
+                "addresses" => (["label", "street"].iter().map(|k| x.get(k)).find(|t| t.truthy()).map_or("Adres".into(), |t| t.text()),
+                    [join(g(&x, "first"), g(&x, "last")), g(&x, "street"), join(g(&x, "postal"), g(&x, "city"))].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", "), String::new()),
+                _ => (host(&x), x.get("fields").l().iter().map(|f| field_name(&f)).collect::<Vec<_>>().join(", "), String::new()),
+            };
+            (x, i, title, sub, side)
+        }).collect()
+    }
+    pub fn fill(&self) {
+        self.list.clear(); let t = self.search.text(); let q = strip(&t).to_lowercase(); let only = V::from(self.kind.currentData()).s();
+        for (kind, name) in &KINDS[1..] {
+            if !only.is_empty() && only != *kind { continue; }
+            let rows: Vec<_> = self.rows(kind).into_iter().filter(|r| format!("{} {}", r.2, r.3).to_lowercase().contains(&q)).collect(); if rows.is_empty() { continue; }
+            self.list.addItem(head_item(&format!("{name} ({})", rows.len())));
+            for (_, i, title, sub, side) in rows { self.list.addItem(row_item(&title, Row { sub: &sub, side: &side, icon: Some(glyph(icon_of(kind))), data: list![*kind, i].into(), ..Row::default() })); }
+        }
+        let text = if q.is_empty() { ("Nic tu jeszcze nie ma", "Luna zapyta o zapis, gdy wpiszesz hasło, kartę, adres albo formularz na stronie.") } else { ("Nic nie znaleziono", "") };
+        self.d.show_empty(self.list.count() == 0, Some(text));
+    }
+    /// Wpis sejfu, na który wskazuje wiersz listy.
+    fn record(&self, it: &QListWidgetItem) -> Option<(String, Dict)> { let d = user_data(it); let k = d.at(0).str()?.to_owned(); let x = self.v.as_ref()?.data().get(&k).at(d.at(1).i()).dict()?; Some((k, x)) }
+    /// Szczegóły wpisu z wiersza listy.
+    pub fn open(&self, it: &QListWidgetItem) { if let Some((k, x)) = self.record(it) { self.edit(&k, Some(x)); } }
+    /// Usuwa zaznaczone wpisy (po pytaniu).
+    pub fn remove(&self) {
+        let gone: Vec<(String, Dict)> = selected_items(&self.list).iter().filter_map(|i| self.record(i)).collect(); let Some(v) = &self.v else { return };
+        if gone.is_empty() || !luna_confirm(self.w, "Usuń z pęku kluczy", &format!("Usunąć zaznaczone wpisy ({})? Tej operacji nie można cofnąć.", gone.len()), "Usuń", "trash") { return; }
+        let d = v.data();
+        for (k, x) in gone {
+            if k == "logins" { d.sub("deleted").set(&format!("{}\n{}", x.get("origin").s(), x.get("user").s()), now() as i64); }   // znacznik usunięcia – synchronizacja nie przywróci hasła z innego urządzenia
+            d.sublist(&k).retain(|y| !y.dict().is_some_and(|y| y.same(&x)));
+        }
+        v.save(); self.fill();
+    }
+    /// Szczegóły wpisu: wszystkie pola do podglądu, skopiowania i zmiany; hasło i numer karty zakryte do kliknięcia „Pokaż”.
+    /// x=None – nowa karta („cards”) albo adres („addresses”).
+    pub fn edit(&self, kind: &str, x: Option<Dict>) {
+        let Some(vault) = self.v.clone() else { return }; let old = x.clone().unwrap_or_default(); let val = |k: &str| field(&old, k);
+        let spec: Vec<(String, String, String, u8)> = match kind {   // (klucz, nazwa, wartość, 0 – tylko do odczytu, 1 – zwykłe pole, 2 – zakryte)
+            "logins" => [("origin", "Strona", 0), ("user", "Login", 0), ("pw", "Hasło", 2)].map(|(k, n, m)| (k.into(), n.into(), val(k), m)).into(),
+            "cards" => [("label", "Nazwa (np. Karta firmowa)", 1), ("number", "Numer karty", 2), ("exp", "Ważna do (MM/RR)", 1), ("name", "Imię i nazwisko na karcie", 1)]
+                .map(|(k, n, m)| (k.into(), n.into(), if k == "exp" && x.is_some() { format!("{}/{}", val("month"), last_chars(&val("year"), 2)) } else { val(k) }, m)).into(),
+            "addresses" => [("label".to_owned(), "Nazwa (np. Dom, Praca)".to_owned())].into_iter().chain(txt::ADDR_FIELDS().l().iter().map(|f| (f.at(0).s(), f.at(1).s()))).map(|(k, n)| { let v = if x.is_none() && k == "country" { "Polska".into() } else { val(&k) }; (k, n, v, 1) }).collect(),
+            _ => old.get("fields").l().iter().enumerate().map(|(i, f)| (i.to_string(), field_name(&f), field(&f.d(), "v"), 1)).collect(),
+        };
+        let title = match kind { "logins" => "Hasło", "cards" => "Karta", "addresses" => "Adres", _ => "Formularz" };
+        let d = LunaDialog::new(self.w, title, icon_of(kind), DlgOpts { size: (500, 720.min(150 + 58 * spec.len() as i64)), ..DlgOpts::default() }); let w = d.w;
+        let inner = QWidget::new(); let f = QVBoxLayout::new_Widget(inner); f.setContentsMargins(0, 0, 8, 0); f.setSpacing(4); let mut eds: Vec<(String, QLineEdit)> = vec![];
+        for (k, name, v, mode) in spec {
+            f.addWidget(lbl(&name, "muted2")); let row = hbox(6); let e = QLineEdit::new_s(&v); e.setObjectName(b"glassin"); e.setReadOnly(mode == 0); eds.push((k, e)); row.addWidget_Widget_i(e, 1);
+            if mode == 2 && x.is_some() {
+                hide_text(&e, true); let sb = QPushButton::new_s("Pokaż"); row.addWidget(sb);
+                sb.on_clicked(move |_| { let show = sb.text() == "Pokaż"; hide_text(&e, !show); sb.setText(if show { "Ukryj" } else { "Pokaż" }); });
+            }
+            if x.is_some() { row.addWidget(push("Kopiuj", move || if mode == 2 { copy_secret(&e.text()) } else { QGuiApplication::clipboard().setText(&e.text()) })); }
+            f.addLayout(row);
+        }
+        f.addStretch_i(1); d.body.addWidget_Widget_i(scroll_page(&inner).w, 1); let err = lbl_wrap("", "muted2"); d.body.addWidget(err); err.hide();
+        let kind = kind.to_owned(); let save = move || {
+            let t = |k: &str| eds.iter().find(|e| e.0 == k).map(|e| strip(&e.1.text()).to_owned()).unwrap_or_default(); let fail = |s: &str| { err.setText(s); err.show(); };
+            let new = match kind.as_str() {
+                "logins" => dict! {"pw" => eds[2].1.text()},
+                "cards" => {
+                    let parts = |s: &str| DIGITS.find_iter(s).map(|m| m.as_str().to_owned()).collect::<Vec<_>>(); let (num, p) = (parts(&t("number")).concat(), parts(&t("exp")));
+                    let (m, y) = if let [m, y] = &p[..] { card_date(&m.into(), &y.into()) } else { Default::default() };
+                    if m.is_empty() { return fail("Podaj datę ważności w postaci MM/RR."); } if !card_ok(&num) { return fail("Sprawdź numer karty."); }
+                    dict! {"label" => t("label"), "number" => num, "month" => m, "year" => y, "name" => t("name")}
+                }
+                "forms" => { let l: List = old.get("fields").l().iter().enumerate().map(|(i, o)| { let o = o.d().copy(); o.set("v", t(&i.to_string())); V::from(o) }).collect(); dict! {"fields" => l} }
+                _ => { if eds[1..].iter().all(|e| e.0 == "country" || t(&e.0).is_empty()) { return fail("Wpisz adres."); } let n = Dict::new(); for e in &eds { n.set(&e.0, t(&e.0)); } n }
+            };
+            let ts = now() as i64;
+            match &x {
+                None => { new.set("ts", ts); vault.data().sublist(&kind).push(new); }
+                Some(x) if new.items().iter().any(|(k, v)| x.get(k) != *v) => { x.update(&new); x.set("ts", ts); }
+                Some(_) => { w.accept(); return; }
+            }
+            vault.save(); w.accept();
+        };
+        d.footer(vec![], vec![btn("Anuluj", move || w.reject()), primary("Zapisz", save)]);
+        let ok = d.exec(); w.deleteLater(); if ok { self.fill(); }
+    }
+}

@@ -35,7 +35,7 @@ fn path(pts: &[(f64, f64)], close: bool) -> QPainterPath {
 }
 /// Wszystkie rodzaje ikon `glyph`.
 pub const GLYPHS: &[&str] = &["back", "forward", "reload", "home", "star", "starfill", "plus", "min", "max", "restore", "gear", "chev_down", "chev_right", "history", "tabs", "app",
-    "external", "copy", "close", "assistant", "assistantfill", "send", "search", "shield", "lock", "key", "split", "book", "splitv", "folder", "swap", "scrollsync", "layouts", "layers",
+    "external", "copy", "close", "assistant", "assistantfill", "send", "search", "shield", "lock", "card", "key", "split", "book", "splitv", "folder", "swap", "scrollsync", "layouts", "layers",
     "moon", "sun", "dots", "volume", "mute", "up", "grid", "timer", "ruler", "text", "qr", "droplet", "package", "signal", "menu", "window", "private", "sidebar", "bookmark", "download",
     "puzzle", "trash", "zoom", "fullscreen", "pin", "print", "cut", "paste", "select", "share", "save", "tools", "help", "exit", "play", "pause", "prev", "next", "chat", "chatfill",
     "edit", "eye", "target"];
@@ -86,6 +86,7 @@ pub fn glyph_c(kind: &str, color: &str) -> QIcon {
         "search" => { p.setPen_Pen(&cap_pen(&col("#9a9a9a"), 3.0, Qt::PenStyle::SolidLine)); el(9, 9, 18, 18); ln(24, 24, 34, 34); }
         "shield" => p.drawPath(&path(&[(22., 8.), (34., 13.), (33., 24.), (22., 36.), (11., 24.), (10., 13.)], true)),
         "lock" => { rr(12., 20., 20., 15., 3.); arc(15., 9., 14., 20., 0, 180 * 16); }
+        "card" => { rr(8., 12., 28., 20., 4.); ln(8, 19, 36, 19); ln(13, 26, 19, 26); }
         "key" => { el(9, 15, 13, 13); ln(21, 21, 35, 21); ln(30, 21, 30, 27); ln(35, 21, 35, 26); }
         "split" => { rr(9., 11., 26., 22., 4.); ln(22, 11, 22, 33); }
         "book" => { pl(&[(22., 14.), (14., 11.), (8., 12.), (8., 31.), (14., 30.), (22., 33.)]); pl(&[(22., 14.), (30., 11.), (36., 12.), (36., 31.), (30., 30.), (22., 33.)]); ln(22, 14, 22, 33); }

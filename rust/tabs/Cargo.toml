@@ -12,5 +12,7 @@ luna-ui = { path = "../ui" }
 luna-secure = { path = "../secure" }
 luna-page = { path = "../page" }
 luna-home = { path = "../home" }
+[dev-dependencies]
+luna-dialogs = { path = "../dialogs" }
 [build-dependencies]
 cc = { version = "1", features = ["parallel"] }

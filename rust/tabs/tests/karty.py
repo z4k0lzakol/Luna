@@ -59,6 +59,7 @@ class Br(QWidget):
     def on_load_started(self, t, v): pass
     def on_sponsor_skipped(self, v, d): LOG.append(["sponsor", d])
     def on_pw(self, d): LOG.append(["hasło", d])
+    def on_form(self, v, d): LOG.append(["formularz", d.get("k"), d.get("t")])
     def on_reader(self, v, d): LOG.append(["czytanie", d])
     def peek(self, u, c): LOG.append(["podgląd", bez(u), c])
     def open_url_new_tab(self, u, c=""): LOG.append(["nowa karta", bez(u), c])

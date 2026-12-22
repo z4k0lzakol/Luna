@@ -1,6 +1,6 @@
-//! Luna: ustawienia i okna (kopia zapasowa, zakładki, import, nowości, przewodnik, kreator, zadania, pobrane, historia, raport, usuwanie danych).
-mod backup; mod bookmarks; mod clear; mod downloads; mod history; mod hooks; mod import; mod kit; mod pages; mod passwords; mod privacy; mod report; mod settings; mod tasks; mod tour; mod whatsnew; mod wizard;
-pub use backup::*; pub use bookmarks::*; pub use clear::*; pub use downloads::*; pub use history::*; pub use hooks::*; pub use import::*; pub use report::*; pub use settings::*; pub use tasks::*; pub use tour::*; pub use whatsnew::*; pub use wizard::*;
+//! Luna: ustawienia i okna (kopia zapasowa, zakładki, import, nowości, przewodnik, kreator, zadania, pobrane, historia, raport, usuwanie danych, pęk kluczy).
+mod backup; mod bookmarks; mod clear; mod downloads; mod history; mod hooks; mod import; mod keychain; mod kit; mod pages; mod passwords; mod privacy; mod report; mod settings; mod tasks; mod tour; mod whatsnew; mod wizard;
+pub use backup::*; pub use bookmarks::*; pub use clear::*; pub use downloads::*; pub use history::*; pub use hooks::*; pub use import::*; pub use keychain::*; pub use report::*; pub use settings::*; pub use tasks::*; pub use tour::*; pub use whatsnew::*; pub use wizard::*;
 pub use luna_ui::{SECRET_CLIP_MS, clear_secret, copy_secret};
 #[doc(hidden)] pub use luna_ui::test_clip_ms;
 
@@ -9,4 +9,4 @@ macro_rules! exec { ($n:ident) => { impl $n {
     /// Pokazuje okno, czeka na zamknięcie i usuwa je; true – zaakceptowane.
     pub fn exec(&self) -> bool { let ok = self.d.exec(); self.w.deleteLater(); ok }
 } } }
-exec!(BackupDialog); exec!(BookmarksDialog); exec!(ImportDialog); exec!(WhatsNewDialog); exec!(WelcomeWizard); exec!(TaskManager); exec!(DownloadsDialog); exec!(HistoryDialog); exec!(PrivacyReportDialog); exec!(ClearDataDialog);
+exec!(BackupDialog); exec!(BookmarksDialog); exec!(ImportDialog); exec!(WhatsNewDialog); exec!(WelcomeWizard); exec!(TaskManager); exec!(DownloadsDialog); exec!(HistoryDialog); exec!(PrivacyReportDialog); exec!(ClearDataDialog); exec!(KeychainDialog);

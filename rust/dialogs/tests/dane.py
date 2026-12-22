@@ -10,7 +10,10 @@ tiles = [{"name": n or "Bez", "url": u} for n, u in SITES[:5]]
 bms = [{"title": SITES[i % 10][0], "url": SITES[i % 10][1] + f"?z={i}", "folder": f} for i, f in enumerate(["Luna", "Żółte / Łódki", "", "Luna", "Praca", "Praca", "", "Żółte / Łódki", "Luna"])]
 login = lambda o, u, p, **k: {"origin": o, "user": u, "pw": p, "ts": NOW - 99, **k}
 vault = {"logins": [login("https://sklep.example", "ala@example.com", "haslo-Ala-1"), login("https://bank.example:8443", "", "zażółć 😀"), login("https://forum.example", "ola", "password", totp="JBSWY3DPEHPK3PXP"), login("https://forum.example", "ala", "password")],
-    "never": ["https://a.pl", "https://b.pl"], "ddg": "zeton-sztuczny", "addresses": [{"label": "Dom", "first": "Jan", "last": "Testowy", "street": "Długa 1/2", "postal": "00-001", "city": "Łódź", "country": "Polska"}, {"first": "X"}]}
+    "never": ["https://a.pl", "https://b.pl"], "ddg": "zeton-sztuczny", "addresses": [{"label": "Dom", "first": "Jan", "last": "Testowy", "street": "Długa 1/2", "postal": "00-001", "city": "Łódź", "country": "Polska"}, {"first": "X"}],
+    "cards": [{"number": "4111111111111111", "month": "04", "year": "2029", "name": "Jan Testowy", "label": "Moja żółta karta", "ts": NOW - 9}, {"number": "5555555555554444", "month": "12", "year": "2031", "ts": NOW - 9}, {"number": "378282246310005", "month": "01", "year": "2030", "name": "Ala Łódzka", "obce": [1, {"ż": 2.5}]}],
+    "forms": [{"origin": "https://klub.example", "fields": [{"n": "klub", "l": "Nazwa klubu", "v": "Orzeł"}, {"n": "legit", "l": "", "v": "A-77"}, {"n": "x", "l": "Bardzo długa nazwa pola, która na pewno nie zmieści się w jednym wierszu okna szczegółów", "v": "ąę " * 40}], "ts": NOW - 9}, {"origin": "https://duzy.example:8443", "fields": [{"n": f"p{i}", "l": f"Pole {i}", "v": str(i)} for i in range(30)]}],
+    "never_fill": ["card https://a.pl"], "z_przyszlosci": {"a": [1, 2.5, None, "ż"]}}
 tab = lambda t, u, **k: {"title": t, "url": u, "icon": None, "asleep": False, "pending": False, "split": False, "audible": False, "ws": "Główna", "container": "", "pids": [], **k}
 tabs = [tab("", None), tab("Wikipedia", "https://pl.wikipedia.org/", pids=[101], icon="#3355ff"), tab("", "https://bez.example/x", pids=[101, 102], split=True), tab("Muzyka", "https://m.example/", pids=[103], audible=True, ws="Praca", icon="#ff8800"),
     tab("Uśpiona", "https://s.example/", asleep=True, container="k2"), tab("Czeka", None, pending=True, ws="Żółta"), tab("Tło", "https://t.example/", pids=[104], container="k2")]
@@ -36,7 +39,7 @@ s = [["reset", 0], ["open", "settings"], ["page", "features"]]
 for i in range(24): s += [["click", "B", "", 2 + i, []], ["shot", f"ust_przelacznik_{i:02}"]] if i % 4 == 0 else [["click", "B", "", 2 + i, []]]
 S["przelaczniki"] = s
 # --- obrazy: okna
-OKNA = ["backup", "bookmarks", "import", "history", "report", "downloads", "tasks", "clear", "news", "news0"]
+OKNA = ["backup", "bookmarks", "import", "history", "report", "downloads", "tasks", "clear", "keychain", "news", "news0"]
 for c in range(4):
     s = [["reset", c]]
     for o in OKNA: s += [["open", o], ["shot", f"okno_{c}_{o}"], ["size", 620, 420], ["shot", f"okno_{c}_{o}_male"], ["size", 1000, 800], ["shot", f"okno_{c}_{o}_duze"], ["close"]]
@@ -108,7 +111,27 @@ S["historia_otworz"] = [["reset", 1], ["open", "history"], click("Otwórz"), ["r
 # --- pobrane, zadania, dane, raport
 S["pobrane"] = [["reset", 1], ["open", "downloads"]] + [x for i in range(7) for x in (["row", 0, i], click("Otwórz plik"), click("Pokaż w folderze"), click("Anuluj pobieranie"))] + [["dbl", 0, 0], ["dbl", 0, 1], click("Otwórz folder Pobrane"), ["dl", [["nowy.pdf", 1, 1000, 333]]], ["shot", "pobrane_postep"], ["dl", [["nowy.pdf", 2, 1000, 1000]]], ["shot", "pobrane_gotowe"], ["dl", []], ["shot", "pobrane_puste"], click("Pokaż w folderze"), ["close"], ["dl", dl]]
 S["zadania"] = [["reset", 1], ["open", "tasks"]] + [x for i in range(8) for x in (["trow", 0, i], ["shot", f"zadania_{i}"], click("Uśpij"), click("Przejdź do karty"))] + [["trow", 0, 2], click("Zamknij kartę"), ["wait", 400], ["trow", 0, 5], click("Zamknij kartę"), ["wait", 400], ["trow", 0, 0], click("Zamknij kartę"), ["trow", 0, 3], ["wait", 2200], ["close"]]
-S["usun_dane"] = [["reset", 1], ["open", "clear"], click("Anuluj"), ["files"], ["open", "clear"], ["key", "Escape", "\x1b"], ["open", "clear"], click("Usuń dane"), ["flush"], ["reset", 1], ["open", "clear"], click("Historia przeglądania"), click("Ciasteczka i dane stron"), click("Obrazy i pliki w pamięci podręcznej"), click("Zapisane hasła"), ["shot", "usun_dane_zaznaczone"], click("Usuń dane"), ["flush"]]
+S["usun_dane"] = [["reset", 1], ["open", "clear"], click("Anuluj"), ["files"], ["open", "clear"], ["key", "Escape", "\x1b"], ["open", "clear"], click("Usuń dane"), ["flush"], ["reset", 1], ["open", "clear"], click("Historia przeglądania"), click("Ciasteczka i dane stron"), click("Obrazy i pliki w pamięci podręcznej"), click("Zapisane hasła"), click("Karty, adresy i formularze"), ["shot", "usun_dane_zaznaczone"], click("Usuń dane"), ["flush"]]
+# --- pęk kluczy
+ESC, PK = ["key", "Escape", "\x1b"], "Pęk kluczy – wszystkie zapisane dane…"
+# wiersze: 0 Hasła, 1–4, 5 Karty, 6–8, 9 Adresy, 10–11, 12 Formularze, 13–14
+s = [["reset", 1], ["open", "keychain"]]
+for i in (1, 2, 6, 7, 8, 10, 11, 13, 14): s += [["row", 0, i], ["shot", f"pek_wiersz_{i}"], click("Pokaż", [["shot", f"pek_wpis_{i}"], click("Pokaż"), ["shot", f"pek_wpis_{i}_pokazany"], ["size", 440, 400], ["scroll", 1], ["shot", f"pek_wpis_{i}_maly"], ESC])]
+S["pek_obrazy"] = s + [click("Dodaj kartę", [["shot", "pek_nowa_karta"], click("Zapisz"), ["shot", "pek_nowa_karta_blad"], ESC]), click("Dodaj adres", [["shot", "pek_nowy_adres"], click("Zapisz"), ["shot", "pek_nowy_adres_blad"], ESC])]
+s = [["reset", 1], ["open", "keychain"]]
+for i in range(5): s += [["combo", 0, i], ["shot", f"pek_rodzaj_{i}"]]
+for i, q in enumerate(("polna", "DŁUGA", " visa ", "Żółta", "orzeł", "klub", "łódź", "nie ma", "1111", "4111111111111111")): s += [["combo", 0, 0], ["set", "E", 0, q], ["shot", f"pek_szukaj_{i}"]]
+S["pek_szukaj"] = s + [["combo", 0, 1], ["shot", "pek_szukaj_brak"], ["key", "F", "\x06", "ctrl"]]
+KA = lambda *k: click("Dodaj kartę", [*k])
+S["pek_karty"] = [["reset", 1], ["open", "keychain"], KA(["set", "E", 0, " Nowa "], ["set", "E", 1, "4111 1111-1111 1112"], ["set", "E", 2, "13/30"], click("Zapisz"), ["set", "E", 2, "5/30"], click("Zapisz"), ["shot", "pek_zly_numer"], ["set", "E", 1, "4242 4242-4242 4242"], ["set", "E", 3, " Ola "], click("Zapisz")),
+    KA(["set", "E", 1, "4242424242424242"], click("Anuluj")), KA(["set", "E", 1, "٤242424242424242"], ["set", "E", 2, "05/2030"], click("Zapisz"), ["set", "E", 1, "4242424242424242"], ["set", "E", 2, "05/2030/1"], click("Zapisz"), ["set", "E", 2, "05 - 2030"], click("Zapisz")), ["shot", "pek_po_dodaniu"],
+    ["row", 0, 6], click("Pokaż", [click("Kopiuj", n=1), ["clip"], click("Kopiuj", n=0), ["clip"], click("Pokaż"), click("Ukryj"), ["set", "E", 0, "Inna"], ["set", "E", 2, "06/31"], click("Zapisz")]), ["row", 0, 6], click("Pokaż", [click("Zapisz")]), ["row", 0, 8], click("Pokaż", [["set", "E", 3, "Zmieniona"], click("Zapisz")]), ["dbl", 0, 7], ["files"]]
+S["pek_wpisy"] = [["reset", 1], ["open", "keychain"], ["row", 0, 1], click("Pokaż", [["set", "E", 2, " nowe hasło "], click("Kopiuj", n=2), ["clip"], click("Zapisz")]), ["row", 0, 2], click("Pokaż", [click("Zapisz")]), ["row", 0, 11], click("Pokaż", [["set", "E", 4, "Lipowa 5"], click("Zapisz")]), ["row", 0, 10], click("Pokaż", [click("Zapisz")]),
+    click("Dodaj adres", [["set", "E", 0, "sama nazwa"], click("Zapisz"), ["set", "E", 1, " Żaneta "], click("Zapisz")]), ["row", 0, 14], click("Pokaż", [["set", "E", 1, "B-88 "], ["shot", "pek_formularz_zmiana"], click("Zapisz")]), ["row", 0, 15], click("Pokaż", [["set", "E", 0, "0"], click("Zapisz")]), ["shot", "pek_wpisy_po"], ["files"]]
+S["pek_usun"] = [["reset", 1], ["open", "keychain"], click("Usuń zaznaczone"), ["row", 0, 0], click("Usuń zaznaczone"), click("Pokaż"), ["row", 0, 3], ["row", 0, 6, "ctrl"], ["row", 0, 10, "ctrl"], ["row", 0, 13, "ctrl"], click("Usuń zaznaczone", [["shot", "pek_pytanie"], click("Anuluj")]), click("Usuń zaznaczone", [click("Usuń")]), ["shot", "pek_po_usunieciu"], ["row", 0, 1], ["key", "Delete", "\x7f"], ["files"],
+    ["reset", 0], ["open", "keychain"], ["shot", "pek_pusty"], click("Pokaż"), click("Usuń zaznaczone"), KA(["set", "E", 1, "4242424242424242"], ["set", "E", 2, "05/30"], click("Zapisz")), ["shot", "pek_jedna"], ["files"]]
+S["pek_z_ustawien"] = [["reset", 1], ["open", "settings"], ["page", "passwords"], click(PK, [["shot", "pek_z_ustawien"], ["row", 0, 1], click("Usuń zaznaczone", [click("Usuń")]), ESC]), ["shot", "ust_hasla_po_peku"], ["flush"]]
+S["pek_adresy_w_ustawieniach"] = [["reset", 1], ["open", "settings"], ["page", "passwords"], click(PK, [["row", 0, 10], click("Usuń zaznaczone", [click("Usuń")]), ESC]), ["files"]]
 S["raport"] = [["reset", c] if k == 0 else ["open", "report"] if k == 1 else click("Zamknij") for c in range(4) for k in range(3)] + [["open", "news"], click("Świetnie")]
 S["profile"] = [["icons"]]
 S["zz_filtry"] = [["reset", 1], ["open", "settings"], ["page", "privacy"], ["type", "P", 0, "||nowa.example^\n"], click("Zapisz i zastosuj"), ["flush"]]   # ostatni: po 1,5 s zaczyna pobierać listy

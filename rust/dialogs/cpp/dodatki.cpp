@@ -73,3 +73,5 @@ E bool d_icon_buttons(void* w) { for (auto* b : ((QWidget*)w)->findChildren<QAbs
 E void d_no_hover(void* w) { for (auto* b : ((QWidget*)w)->findChildren<QAbstractButton*>()) { b->setAttribute(Qt::WA_UnderMouse, false); b->update(); } }   // jak w tests/okna.py
 E void d_scroll_to(void* l, void* i) { ((QListWidget*)l)->scrollToItem((QListWidgetItem*)i); }
 E void d_tree_select(void* t, int i) { auto* w = (QTreeWidget*)t; if (auto* x = w->topLevelItem(i)) w->setCurrentItem(x); }
+// QLineEdit::setEchoMode: znaki zakryte (1) albo widoczne (0)
+E void d_hide_text(void* e, int on) { ((QLineEdit*)e)->setEchoMode(on ? QLineEdit::Password : QLineEdit::Normal); }

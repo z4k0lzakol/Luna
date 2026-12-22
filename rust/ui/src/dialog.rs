@@ -146,14 +146,22 @@ pub fn page_box(title: &str, subtitle: &str) -> (QWidget, QVBoxLayout) {
 pub type Action = (String, Option<Rc<dyn Fn()>>, bool);
 class! {
     /// Pasek pod narzędziami: pytanie (np. „Zapisać hasło?”) z przyciskami albo krótka informacja.
-    pub struct NoticeBar(QFrame) { pub ic: QLabel, pub text: QLabel, pub btns: QHBoxLayout, t: QTimer }
+    pub struct NoticeBar(QFrame) { pub ic: QLabel, pub text: QLabel, pub btns: QHBoxLayout, t: QTimer, /** Pytania (tekst, przyciski, ikona) czekające, aż użytkownik odpowie na bieżące. */ pub queue: RefCell<Vec<(String, Vec<Action>, String)>> }
 }
 impl NoticeBar {
     pub fn new() -> NoticeBar {
         let w = QFrame::new(); w.setObjectName(b"notice"); w.hide(); let h = QHBoxLayout::new_Widget(w); h.setContentsMargins(16, 6, 10, 6); h.setSpacing(6);
         let ic = QLabel::new(); ic.setPixmap(&glyph_c("key", "#ececec").pixmap_i_i(18, 18)); ic.setFixedSize_i_i(20, 20); let text = lbl("", "h3"); h.addWidget(ic); h.addWidget_Widget_i(text, 1);
         let btns = QHBoxLayout::new(); btns.setSpacing(6); h.addLayout(btns); let t = QTimer::new_Object(w); t.setSingleShot(true); t.on_timeout(move || w.hide());
-        NoticeBar::make(w, ic, text, btns, t)
+        NoticeBar::make(w, ic, text, btns, t, RefCell::default())
+    }
+    /// Na pasku jest pytanie, na które użytkownik jeszcze nie odpowiedział.
+    pub fn asking(&self) -> bool { self.w.isVisible() && self.btns.count() > 0 }
+    fn next(&self) { if self.asking() { return; } let q = { let mut q = self.queue.borrow_mut(); (!q.is_empty()).then(|| q.remove(0)) }; if let Some((text, actions, icon)) = q { self.ask(&text, actions, &icon); } }
+    /// Pytanie o zapis (`Browser._ask_save`): gdy na pasku jest już inne (np. o hasło z tego samego formularza), czeka na swoją kolej.
+    pub fn ask_or_queue(&self, text: &str, actions: Vec<Action>, icon: &str) {
+        if !self.asking() || self.text.text() == text { return self.ask(text, actions, icon); }
+        let mut q = self.queue.borrow().clone(); q.retain(|x| x.0 != text); let n = q.len().saturating_sub(2); q.drain(..n); q.push((text.into(), actions, icon.into())); let old = self.queue.replace(q); drop(old);
     }
     fn clear(&self) { while self.btns.count() > 0 { let it = self.btns.takeAt(0); let w = it.widget(); if !w.is_null() { w.deleteLater(); } it.delete(); } }
     pub fn set_icon(&self, kind: &str) { self.ic.setPixmap(&glyph_c(kind, "#ececec").pixmap_i_i(18, 18)); }
@@ -162,7 +170,7 @@ impl NoticeBar {
         self.t.stop(); self.clear(); self.text.setText(text); self.set_icon(icon); let w = self.w;
         for (label, f, main) in actions {
             let b = QPushButton::new_s(&label); if main { b.setObjectName(b"primary"); }
-            b.on_clicked(move |_| { w.hide(); if let Some(f) = &f { f(); } }); self.btns.addWidget(b);
+            let me = self.clone(); b.on_clicked(bind!(me, |_c| { w.hide(); if let Some(f) = &f { f(); } let me = me.clone(); single_shot(0, bind!(me, | | me.next())) })); self.btns.addWidget(b);
         }
         w.show();
     }

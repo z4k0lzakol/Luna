@@ -4,7 +4,7 @@ use luna_core::{qt::*, *};
 
 unsafe extern "C" {
     fn p_url_eq(_: P, _: P) -> i32; fn p_render_gone(_: P, _: P, _: Cb, _: Dr); fn p_menu_request(_: P) -> P;
-    fn p_media_rows(_: P, _: i32) -> P; fn p_media_select(_: P, _: i32, _: i32); fn p_downloads_dir() -> P; fn p_wait(_: i32); fn p_send(_: P, _: P) -> i32; fn p_download(_: P, _: P); fn p_texts(_: P, _: i32) -> P; fn p_press(_: P, _: *const u8, _: usize) -> i32; fn p_delete(_: P); fn p_track(_: P); fn p_dead(_: P) -> i32;
+    fn p_media_rows(_: P, _: i32) -> P; fn p_media_select(_: P, _: i32, _: i32); fn p_downloads_dir() -> P; fn p_wait(_: i32); fn p_send(_: P, _: P) -> i32; fn p_download(_: P, _: P); fn p_texts(_: P, _: i32) -> P; fn p_press(_: P, _: *const u8, _: usize) -> i32; fn p_delete(_: P); fn p_track(_: P); fn p_frames(_: P) -> P; fn p_dead(_: P) -> i32;
 }
 /// Śledzi życie obiektu (widoki, strony, profile) – patrz `living`.
 pub(crate) fn track(o: &QObject) { if !o.0.is_null() { unsafe { p_track(o.0) } } }
@@ -26,6 +26,8 @@ pub(crate) fn downloads_dir() -> String { take_str(unsafe { p_downloads_dir() })
 #[doc(hidden)] pub fn send_event(o: &QObject, e: P) -> bool { alive(o.0) && unsafe { p_send(o.0, e) != 0 } }
 #[doc(hidden)] pub fn window_texts(w: &QWidget, buttons: bool) -> Vec<String> { if !alive(w.0) { return vec![]; } V::parse(&take_str(unsafe { p_texts(w.0, buttons as i32) })).unwrap_or_default().l().strs() }
 #[doc(hidden)] pub fn press_button(w: &QWidget, text: &str) -> bool { alive(w.0) && unsafe { p_press(w.0, text.as_ptr(), text.len()) != 0 } }
+/// Wszystkie ramki strony (`mainFrame()` i kolejne `children()`), główna pierwsza.
+pub fn frames(p: &QWebEnginePage) -> Vec<QWebEngineFrame> { if living(p.0) { take_list(unsafe { p_frames(p.0) }).into_iter().map(QWebEngineFrame).collect() } else { vec![] } }
 /// `page.download(url)`
 pub fn download_url(p: &QWebEnginePage, u: &QUrl) { if living(p.0) && !u.0.is_null() { unsafe { p_download(p.0, u.0) } } }
 /// `del obiekt` w C++: usuwa od razu (na koniec programu – strony przed profilami).

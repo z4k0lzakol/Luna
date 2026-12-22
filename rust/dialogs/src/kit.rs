@@ -9,6 +9,7 @@ use Qt::AlignmentFlag as Al;
 unsafe extern "C" {
     fn d_get_text(_: P, _: *const u8, _: usize, _: *const u8, _: usize, _: *const u8, _: usize, _: i32) -> P;
     fn d_file(_: P, _: *const u8, _: usize, _: *const u8, _: usize, _: *const u8, _: usize, _: i32) -> P;
+    fn d_hide_text(_: P, _: i32);
     fn d_selected(_: P, _: *mut P, _: usize) -> usize;
 }
 fn text(parent: &QWidget, title: &str, label: &str, text: &str, hidden: bool) -> Option<String> {
@@ -34,6 +35,8 @@ pub(crate) fn os_error(e: &std::io::Error, path: &str) -> String {
 /// Nazwa pliku ze ścieżki.
 pub(crate) fn file_name(p: &str) -> String { std::path::Path::new(p).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default() }
 
+/// Zakrywa albo odsłania znaki w polu (`setEchoMode(Password / Normal)`).
+pub(crate) fn hide_text(e: &QLineEdit, on: bool) { if alive(e.0) { unsafe { d_hide_text(e.0, on as i32) } } }
 /// `selectedItems()` w kolejności zaznaczania.
 pub(crate) fn selected_items(l: &QListWidget) -> Vec<QListWidgetItem> {
     if !alive(l.0) { return vec![]; } let mut v = vec![std::ptr::null_mut(); l.count().max(0) as usize]; let n = unsafe { d_selected(l.0, v.as_mut_ptr(), v.len()) }; v.truncate(n); v.into_iter().map(QListWidgetItem).collect()

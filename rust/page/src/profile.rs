@@ -98,8 +98,9 @@ fn setup_profile(p: &QWebEngineProfile, base: Option<&Path>) {
     p.setHttpUserAgent(&UA.replace_all(&p.httpUserAgent(), ""));
     if let Some(s) = shield() { s.install(p); }   // osobny interceptor profilu, schemat zasobów zastępczych, kosmetyka
     use QWebEngineScriptE::InjectionPoint::{DocumentCreation, DocumentReady};
-    for (name, src, world, point) in [("luna-hasla", txt::PW_JS, APP_WORLD, DocumentReady), ("luna-ddg", txt::DDG_JS, MAIN_WORLD, DocumentCreation), ("luna-peek", txt::PEEK_JS, APP_WORLD, DocumentCreation)] {
-        let s = QWebEngineScript::new(); s.setName(name); s.setSourceCode(&with_key(src)); s.setWorldId(world); s.setInjectionPoint(point); s.setRunsOnSubFrames(false); p.scripts().insert(&s);
+    for (name, src, world, point) in [("luna-hasla", txt::PW_JS, APP_WORLD, DocumentReady), ("luna-ddg", txt::DDG_JS, MAIN_WORLD, DocumentCreation), ("luna-peek", txt::PEEK_JS, APP_WORLD, DocumentCreation),
+        ("luna-formularze", txt::FORM_JS, APP_WORLD, DocumentReady)] {
+        let s = QWebEngineScript::new(); s.setName(name); s.setSourceCode(&with_key(src)); s.setWorldId(world); s.setInjectionPoint(point); s.setRunsOnSubFrames(name == "luna-formularze"); p.scripts().insert(&s);   // pola karty często są w ramce operatora płatności
     }
 }
 

@@ -1,6 +1,7 @@
 #![allow(non_snake_case)]
 //! Te same kroki co tests/karty.py (oryginał); całość uruchamia tests/porownaj.sh.
 //!     karty KROKI.json KATALOG_WYNIKÓW PORT     (USERPROFILE i HOME → katalog tymczasowy)
+//!     karty pek CZĘŚĆ, karty pek-los DANE WYNIK     – zapis i wypełnianie kart, adresów i formularzy (pek/testy.rs, tests/pek.sh)
 //! `Okno` jest przy okazji najprostszą implementacją `TabBrowser`.
 use luna_base::{txt::{HOME_TAB, PRIVATE, TAB_MIME}, *};
 use luna_core::{qt::*, *};
@@ -10,6 +11,8 @@ use luna_tabs::{ext::testy, *};
 use luna_ui::*;
 use std::{any::Any, cell::{Cell, RefCell}, path::PathBuf, rc::Rc, time::{Duration, Instant}};
 use {QTabBarE::ButtonPosition::RightSide, Qt::WidgetAttribute as Wa};
+
+#[path = "pek/testy.rs"] mod pek;
 
 thread_local! { static OUT: RefCell<PathBuf> = RefCell::default(); static LOG: RefCell<Vec<List>> = RefCell::default(); static PORT: RefCell<String> = RefCell::default(); static DANE: RefCell<V> = RefCell::default(); }
 fn log(l: List) { LOG.with(|x| x.borrow_mut().push(l)); }
@@ -168,7 +171,12 @@ impl TabBrowser for Okno {
     fn on_load_started(&self, _: &Tab, _: &WebView) {}
     fn on_loaded(&self, t: &Tab, ok: bool, v: &WebView) { log(list!["wczytana", self.nr(t), ok, bez(&v.url())]); }
     fn audio_changed(&self) { log(list!["dźwięk"]); }
-    fn on_sponsor_skipped(&self, _: &WebView, d: &Dict) { log(list!["sponsor", d]); } fn on_pw(&self, d: &Dict) { log(list!["hasło", d]); } fn on_reader(&self, _: &WebView, d: &Dict) { log(list!["czytanie", d]); } fn peek(&self, u: &str, c: &str) { log(list!["podgląd", bez(u), c]); }
+    fn on_sponsor_skipped(&self, _: &WebView, d: &Dict) { log(list!["sponsor", d]); } fn on_pw(&self, d: &Dict) {
+        let (Some(n), Some(v), (o, u, p)) = (get_attr::<NoticeBar>(&self.w, "notice"), luna_secure::vault(), (d.get("origin").s(), d.get("u").s(), d.get("p").s())) else { return log(list!["hasło", d]) }; if self.private() || p.is_empty() { return; }
+        n.ask(&format!("Zapisać hasło dla {}?", host_of(&o)), vec![("Zapisz".into(), Some(Rc::new(move || v.put(&o, &u, &p))), true), ("Nie teraz".into(), None, false)], "key");
+    }
+    fn on_form(&self, v: &WebView, d: &Dict) { match get_attr::<NoticeBar>(&self.w, "notice") { Some(n) => luna_tabs::on_form(self, &n, v, d), None => log(list!["formularz", d.get("k"), d.get("t")]) } }
+    fn on_reader(&self, _: &WebView, d: &Dict) { log(list!["czytanie", d]); } fn peek(&self, u: &str, c: &str) { log(list!["podgląd", bez(u), c]); }
     fn sync_address(&self) { log(list!["pasek"]); } fn update_sidebars_soon(&self) {} fn update_page_bg(&self) { log(list!["tło"]); }
     fn split_focus_changed(&self, t: &Tab) { log(list!["aktywna strona", self.nr(t), t.active_side()]); }
     fn container_color(&self, id: &str) -> Option<String> { dane("kontenery").l().iter().find(|c| !id.is_empty() && c.get("id") == id).map(|c| c.get("color").s()) }
@@ -326,6 +334,7 @@ fn wycieki(o: &Okno) {
 }
 fn main() {
     let home = std::env::var("USERPROFILE").or(std::env::var("HOME")).unwrap_or_default(); assert!(home.contains("Temp") || home.contains("scratchpad"), "tylko tymczasowy katalog domowy");
+    let a: Vec<String> = std::env::args().skip(1).collect(); match a.first().map(String::as_str) { Some("pek") => return pek::main(app_new(&["luna".into()]), &a[1]), Some("pek-los") => return pek::los(app_new(&["luna".into()]), &a[1], &a[2]), _ => () }
     let arg = |i: usize| std::env::args().nth(i).expect("KROKI.json KATALOG PORT"); let out: PathBuf = arg(2).into(); std::fs::create_dir_all(&out).unwrap(); OUT.with(|o| *o.borrow_mut() = out.clone()); PORT.with(|p| *p.borrow_mut() = arg(3));
     DANE.with(|d| *d.borrow_mut() = json_loads(&std::fs::read_to_string(arg(1)).unwrap()).unwrap()); let app = app_new(&["luna".into()]); testy::setup(); luna_ui::load_local_fonts(); app.setStyleSheet(&full_style());
     let p = txt::PROVIDERS().d(); p.clear(); for (k, v) in dane("ai").d().items() { p.set(&k, url(&v.s())); } home_hooks(|h| *h.http.borrow_mut() = Some(Rc::new(|_, _| true)));

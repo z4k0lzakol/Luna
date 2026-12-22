@@ -187,7 +187,7 @@ def zamknij():
         d.done(0) if d.isVisible() else None
         d.deleteLater(); pump()
 def otworz(n):
-    zamknij(); w = {"settings": lambda: SettingsDialog(store, B0, B0), "backup": lambda: BackupDialog(B0), "bookmarks": lambda: BookmarksDialog(B0), "import": lambda: ImportDialog(B0), "history": lambda: HistoryDialog(B0), "report": lambda: PrivacyReportDialog(B0), "downloads": lambda: DownloadsDialog(B0), "tasks": lambda: TaskManager(B0), "clear": lambda: ClearDataDialog(B0),
+    zamknij(); w = {"settings": lambda: SettingsDialog(store, B0, B0), "backup": lambda: BackupDialog(B0), "bookmarks": lambda: BookmarksDialog(B0), "import": lambda: ImportDialog(B0), "history": lambda: HistoryDialog(B0), "report": lambda: PrivacyReportDialog(B0), "downloads": lambda: DownloadsDialog(B0), "tasks": lambda: TaskManager(B0), "clear": lambda: ClearDataDialog(B0), "keychain": lambda: luna.KeychainDialog(B0),
         "news": lambda: WhatsNewDialog(B0, luna.parse_changes(D["news"]), "Wersja z 2 stycznia"), "news0": lambda: WhatsNewDialog(B0, []), "wizard": lambda: WelcomeWizard(B0), "tour": lambda: LunaTour(B0)}[n]()
     CEL[0] = w; w.show(); w.activateWindow(); pump()
 def zapisz(n, w): (w.grab() if isinstance(w, QWidget) else w).save(os.path.join(out, n + ".png"), "PNG")

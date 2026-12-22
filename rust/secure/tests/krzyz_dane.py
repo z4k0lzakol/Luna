@@ -163,6 +163,20 @@ vf.write_bytes(b"uszkodzony plik"); r = rs("vault_open"); eq("uszkodzony sejf �
 rs("vault", "put", "https://nowy.pl", "x", "y"); keep = list(HOME.glob(".luna_hasla.nieczytelny-*.bin")); eq("stary sejf zachowany obok", [k.read_bytes() for k in keep], [b"uszkodzony plik"]); eq("nowy sejf czytelny", [x["origin"] for x in P.Vault().data["logins"]], ["https://nowy.pl"])
 good = P._dpapi(json.dumps({"logins": [{"origin": "https://stary.pl", "user": "s", "pw": "p", "ts": 1}]}).encode(), True)   # chwilowo nieczytelny → jednak czytelny
 vf.write_bytes(b"x"); rs("vault_open"); vf.write_bytes(good); d = rs("vault", "put", "https://nowy.pl", "x", "y"); eq("odzyskany sejf", sorted(x["origin"] for x in d["logins"]), ["https://nowy.pl", "https://stary.pl"])
+# --- karty, adresy i formularze: pełny sejf w obie strony, nieznane klucze, odzyskiwanie (suma list)
+pelny = {"logins": [{"origin": "https://a.pl", "user": "ż", "pw": "p", "ts": 5, "obce": {"x": [1.5, None]}}], "never": ["https://n.pl"], "ddg": "t", "cards": [{"number": "4111111111111111", "month": "04", "year": "2029", "name": "Łucja", "label": "", "ts": 1, "z_przyszlosci": [1, {"ż": 2.5}]}], "addresses": [{"first": "Ż", "ts": 2}],
+         "forms": [{"origin": "https://k.pl", "fields": [{"n": "a", "l": "Ą", "v": "😀"}], "ts": 3}], "never_fill": ["card https://a.pl"], "nowy_klucz": {"b": [True, 1e-7, 2 ** 53], "a": ""}, "nowa_lista": [[1], "x"]}
+v = P.Vault(); v.data = copy.deepcopy(pelny); v.save(); eq("pełny sejf Python→Rust", json.dumps(rs("vault_open")["data"]), json.dumps(pelny)); rs("vault", "save"); eq("pełny sejf Rust→Python (z kolejnością)", json.dumps(P.Vault().data), json.dumps(pelny))
+pol = lambda l: [x for i, x in enumerate(l) if x not in l[:i]]
+for i in range(20):   # nieudany odczyt, dopisanie w tej sesji, plik znów czytelny
+    los = {k: pol([{"n": R.randrange(4)} for _ in range(R.randrange(4))]) for k in ("cards", "addresses", "forms")}; los["never_fill"] = pol([str(R.randrange(4)) for _ in range(3)]); add = [(k, str(R.randrange(4)) if k == "never_fill" else {"n": R.randrange(4)}) for k in R.choices(list(los), k=5)]
+    v = P.Vault(); v.data = {"logins": [], "never": [], "ddg": "", "obce": {"a": 1}, **copy.deepcopy(los)}; v.save(); good = vf.read_bytes(); vf.write_bytes(b"x"); v = P.Vault(); rs("vault_open"); vf.write_bytes(good)
+    for k, x in add: v.data.setdefault(k, []).append(x); rs("vault", "add_quiet", k, x)
+    v.save(); mine = P.Vault().data; vf.write_bytes(good); rs("vault", "save"); eq(f"odzyskanie z listami {i}", P.Vault().data, mine)
+nums = lambda: "".join(R.choice("0123456789" * 5 + " -٤a") for _ in range(R.randrange(8, 22))) if R.random() < .5 else R.choice(["4", "51", "55", "2221", "2720", "34", "37", "50", "58", "59", "6"]) + "".join(R.choice("0123456789") for _ in range(R.randrange(9, 18)))
+for i in range(5000):
+    n = nums(); m, y = (R.choice(["1", "04", " 12", "13", "0", "00", "", None, 5, 11, "٤", "1.0", "+4", "\x1f7", "123"]), R.choice(["29", "2031", 31, 2030, "3", "029", None, "", " 28 ", "２９", "-1", "0000"])); c = R.choice([{"number": n}, {"number": n, "label": ""}, {"number": n, "label": "Żółta"}, {"label": None}, {}])
+    eq(f"karta {i}", rs("card", n, m, y, c), [P.card_ok(n), P.card_brand(n), *P.card_date(m, y), P.card_title(c)])
 vf.unlink(); rs("vault_open"); rs("vault", "sync_pw", "haslo-sync")
 # --- pliki danych i przywracanie kopii ---
 f = HOME / "p.json"; P.Store._write(f, data); a = f.read_bytes(); rs("store_write", str(f), data); eq("zapis jak Store._write (bajty)", f.read_bytes(), a)

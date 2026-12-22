@@ -1,8 +1,8 @@
-//! Wypełnianie pól na stronie: hasła, kody 2FA, adresy, wygenerowane hasło, alias; prędkość filmów, ukrywanie elementów, przewijanie.
+//! Wypełnianie pól na stronie: hasła, kody 2FA, karty, adresy, formularze, wygenerowane hasło, alias; prędkość filmów, ukrywanie elementów, przewijanie.
 use crate::*;
 use luna_base::{json_dumps, json_loads, txt};
 use luna_core::{qt::*, *};
-use luna_secure::{address_values, totp_code, vault};
+use luna_secure::{address_values, field, totp_code, vault};
 
 /// Wpisuje login i hasło (`Browser.fill`). Jedno przejście: nazwa użytkownika z napisem „%P%” nie może zepsuć skryptu.
 /// Pochodzenie strony sprawdza wołający – albo `fill_login_at`.
@@ -43,6 +43,16 @@ pub fn fill_address(view: &WebView, a: &Dict, cb: impl Fn(V) + 'static) { addres
 /// Sprawdza, czy strona ma formularz adresu (bez wypełniania).
 pub fn probe_address(view: &WebView, cb: impl Fn(V) + 'static) { address(view, "{}", "false", cb); }
 fn address(view: &WebView, a: &str, fill: &str, cb: impl Fn(V) + 'static) { safe_js_cb(&view.w, &js_fmt(txt::ADDR_JS, &[a, fill]), move |r| cb(r.str().and_then(json_loads).unwrap_or_default())); }
+
+/// Wypełnia kartę na stronie i w ramce płatności, w której użytkownik wszedł w pole karty (inne ramki odmawiają same –
+/// sprawdza to skrypt). Kod CVC użytkownik wpisuje sam.
+pub fn fill_card(view: &WebView, c: &Dict) {
+    if !view.exists() { return; }
+    let d = Dict::new(); for k in ["number", "month", "year", "name"] { d.set(k, field(c, k)); } let src = js_fmt(txt::CARD_FILL_JS, &[&json_dumps(&d.into(), None)]);
+    for f in frames(&view.w.page()) { f.runJavaScript_s_i(&src, APP_WORLD); }
+}
+/// Wypełnia puste pola formularza zapisanymi danymi (`{"fields": [{n, l, v}]}`).
+pub fn fill_form(view: &WebView, f: &Dict) { safe_js(&view.w, &js_fmt(txt::FORM_FILL_JS, &[&json_dumps(&f.get("fields").l().into(), None)])); }
 
 /// Prędkość filmów i dźwięku na stronie.
 pub fn set_speed(view: &WebView, rate: f64) { safe_js(&view.w, &js_fmt(txt::SPEED_JS, &[&V::Num(rate).text()])); }

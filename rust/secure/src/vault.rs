@@ -1,7 +1,7 @@
 //! Menedżer haseł: zaszyfrowany plik ~/.luna_hasla.bin (Windows DPAPI) albo pęk kluczy systemu. Odszyfrowany tylko w pamięci
 //! tego procesu. Zawiera też token DuckDuckGo do aliasów e-mail, adresy i hasło synchronizacji.
 use crate::{crypto::dpapi, util::{now_i, v_int, write_replace}};
-use luna_base::{json_dumps, json_loads, sync_touch};
+use luna_base::{json_dumps, json_loads, last_chars, strip, sync_touch};
 use luna_core::{Dict, List, Signal, V, dict};
 use std::{cell::{Cell, RefCell}, path::PathBuf, rc::Rc};
 
@@ -9,7 +9,9 @@ use std::{cell::{Cell, RefCell}, path::PathBuf, rc::Rc};
 pub enum Mode { Dpapi, Keyring, None }
 pub struct Vault {
     pub mode: Mode,
-    /// `{"logins": [{origin, user, pw, ts}], "never": […], "ddg": "…", "deleted": {…}, "addresses": […], "sync_pw": "…"}`
+    /// `{"logins": [{origin, user, pw, ts}], "never": […], "ddg": "…", "deleted": {…}, "addresses": […], "sync_pw": "…",
+    /// "cards": [{number, month, year, name, label, ts}], "forms": [{origin, fields: [{n, l, v}], ts}], "never_fill": ["rodzaj pochodzenie"]}`
+    /// Kodu CVC nie ma tu nigdy. Nieznane klucze (np. z nowszej wersji) zostają bez zmian.
     data: RefCell<Dict>,
     pub error: RefCell<String>,
     pub changed: Signal<()>,
@@ -84,6 +86,9 @@ impl Vault {
                 let never = d.sublist("never"); for o in new.get("never").l().iter() { if !never.contains(&o) { never.push(o); } }
                 for (k, v) in new.items() {
                     if &*k == "logins" || &*k == "never" || !v.truthy() { continue; }
+                    if ["cards", "addresses", "forms", "never_fill"].contains(&&*k) {   // suma obu list: odczytane + dodane w tej sesji
+                        let have = d.get(&k).l(); let all: List = have.iter().chain(v.l().iter().filter(|x| !have.contains(x))).collect(); d.set(&k, all); continue;
+                    }
                     match (v.dict(), d.get(&k).dict()) { (Some(n), Some(o)) => { let m = o.copy(); m.update(&n); d.set(&k, m); } _ => d.set(&k, v) }
                 }
             }
@@ -148,3 +153,43 @@ impl Vault {
 }
 /// `address_values(a)` – adres z dodanym polem „full” (imię i nazwisko).
 pub fn address_values(a: &Dict) -> Dict { let d = a.copy(); d.set("full", format!("{} {}", a.get("first").s(), a.get("last").s()).trim()); d }
+
+// --- karty, adresy i formularze (kod CVC nigdy nie jest odczytywany ani zapisywany) ---
+/// `saved(kind)`: lista zapisanych kart („cards”) albo formularzy („forms”) z sejfu; pusta, gdy sejf jest niedostępny.
+/// To wspólna lista – po zmianie `save()`.
+pub fn saved(kind: &str) -> List { vault().map(|v| v.data().sublist(kind)).unwrap_or_default() }
+/// `str(x.get(k, ""))`
+pub fn field(d: &Dict, k: &str) -> String { if d.has(k) { d.get(k).text() } else { String::new() } }
+/// Poprawny numer karty: 12–19 cyfr i suma kontrolna Luhna.
+pub fn card_ok(number: &str) -> bool {
+    if !(12..=19).contains(&number.len()) || !number.bytes().all(|c| c.is_ascii_digit()) { return false; }
+    number.bytes().rev().enumerate().map(|(i, c)| { let n = (c - b'0') as u32 * if i % 2 == 1 { 2 } else { 1 }; if n > 9 { n - 9 } else { n } }).sum::<u32>() % 10 == 0
+}
+/// Nazwa sieci po pierwszych cyfrach numeru.
+pub fn card_brand(number: &str) -> &'static str {
+    match number.as_bytes() {
+        [b'4', ..] => "Visa", [b'5', b'1'..=b'5', ..] | [b'2', b'2'..=b'7', ..] => "Mastercard", [b'3', b'4' | b'7', ..] => "American Express",
+        [b'5', b'0' | b'6'..=b'8', ..] | [b'6', ..] => "Maestro", _ => "Karta",
+    }
+}
+/// („04”, „2029”) z tego, co wpisano na stronie, albo puste napisy, gdy to nie jest data ważności.
+pub fn card_date(month: &V, year: &V) -> (String, String) {
+    let t = |v: &V| if v.truthy() { strip(&v.text()).to_owned() } else { String::new() }; let (m, y) = (t(month), t(year)); let num = |s: &str| s.bytes().all(|c| c.is_ascii_digit());
+    let ok = (1..=2).contains(&m.len()) && num(&m) && [2, 4].contains(&y.len()) && num(&y); let n: u32 = if ok { m.parse().unwrap_or(0) } else { 0 };
+    if !(1..=12).contains(&n) { return Default::default(); } (format!("{n:02}"), if y.len() == 4 { y } else { format!("20{y}") })
+}
+/// „Visa •••• 1111” (albo nazwa nadana karcie).
+pub fn card_title(c: &Dict) -> String {
+    let (l, n) = (c.get("label"), field(c, "number")); format!("{} •••• {}", if l.truthy() { l.text() } else { card_brand(&n).into() }, last_chars(&n, 4))
+}
+#[cfg(test)]
+mod t {
+    use super::*;
+    #[test] fn karty() {
+        assert!(card_ok("4111111111111111")); for n in ["4111111111111112", "", "4111 1111", "41111111111", "٤111111111111111"] { assert!(!card_ok(n)); }
+        let d = |m: &str, y: &str| card_date(&m.into(), &y.into()); let p = |a: &str, b: &str| (a.to_owned(), b.to_owned());
+        assert_eq!([d("4", "29"), d(" 12 ", "2031"), d("13", "29"), d("0", "29"), d("1", "029"), d("", "")], [p("04", "2029"), p("12", "2031"), p("", ""), p("", ""), p("", ""), p("", "")]); assert_eq!(card_date(&4.into(), &29.into()), p("04", "2029"));
+        assert_eq!(["4", "51", "2720", "28", "37", "5018", "6011", "59", ""].map(card_brand), ["Visa", "Mastercard", "Mastercard", "Karta", "American Express", "Maestro", "Maestro", "Karta", "Karta"]);
+        assert_eq!(card_title(&dict! {"number" => "4111111111111111"}), "Visa •••• 1111"); assert_eq!(card_title(&dict! {"number" => "4111111111111111", "label" => "Moja"}), "Moja •••• 1111"); assert_eq!(card_title(&Dict::new()), "Karta •••• ");
+    }
+}

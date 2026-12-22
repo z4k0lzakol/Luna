@@ -2,6 +2,7 @@
 #include "most.h"
 #include <QtWebEngineCore/QWebEngineContextMenuRequest>
 #include <QtWebEngineCore/QWebEngineDesktopMediaRequest>
+#include <QtWebEngineCore/QWebEngineFrame>
 E int p_url_eq(void* a, void* b) { static const QUrl z; return (a ? *(QUrl*)a : z) == (b ? *(QUrl*)b : z); }
 E void p_render_gone(void* page, void* d, CB f, DR r) { sig((QWebEnginePage*)page, &QWebEnginePage::renderProcessTerminated, nullptr, mk2<QWebEnginePage::RenderProcessTerminationStatus, int>(d, f, r)); }
 static QString js(const QJsonDocument& d) { return QString::fromUtf8(d.toJson(QJsonDocument::Compact)); }
@@ -21,6 +22,12 @@ E void* p_media_rows(void* req, int window) {
 E void p_media_select(void* req, int window, int row) {
     auto* q = (QWebEngineDesktopMediaRequest*)req;
     if (window) q->selectWindow(q->windowsModel()->index(row, 0)); else q->selectScreen(q->screensModel()->index(row, 0));
+}
+// wszystkie ramki strony, główna pierwsza
+E void* p_frames(void* page) {
+    QList<QWebEngineFrame> q{((QWebEnginePage*)page)->mainFrame()}; auto* r = new QList<void*>;
+    while (!q.isEmpty()) { auto f = q.takeLast(); q += f.children(); r->append(new QWebEngineFrame(f)); }
+    return r;
 }
 E void* p_downloads_dir() { return new QString(QStandardPaths::writableLocation(QStandardPaths::DownloadLocation)); }
 // osobna pętla zdarzeń na podany czas (testy)
