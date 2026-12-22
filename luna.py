@@ -573,6 +573,16 @@ def logo_pixmap(size: int) -> QPixmap:
     return pm
 
 
+_SITE_LOGO = []
+
+
+def site_logo() -> QIcon:
+    """Logo Luny zamiast ikony strony, która jej nie ma (i na karcie, w której dopiero się szuka)."""
+    if not _SITE_LOGO:
+        _SITE_LOGO.append(QIcon(_logo_src().scaled(128, 128, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)))
+    return _SITE_LOGO[0]
+
+
 def app_icon() -> QIcon:
     ic = QIcon()
     for sz in (16, 24, 32, 48, 64, 128, 256):
@@ -1070,6 +1080,8 @@ def glyph(kind: str, color: str = "#c9c9c9") -> QIcon:
     elif kind == "lock":
         p.drawRoundedRect(QRectF(12, 20, 20, 15), 3, 3)
         p.drawArc(QRectF(15, 9, 14, 20), 0, 180 * 16)
+    elif kind == "card":
+        p.drawRoundedRect(QRectF(8, 12, 28, 20), 4, 4); p.drawLine(8, 19, 36, 19); p.drawLine(13, 26, 19, 26)
     elif kind == "key":
         p.drawEllipse(9, 15, 13, 13); p.drawLine(21, 21, 35, 21); p.drawLine(30, 21, 30, 27); p.drawLine(35, 21, 35, 26)
     elif kind == "split":
@@ -1284,7 +1296,8 @@ def brand_icon(name: str, color=None, size: int = 32):
 
 
 def mini_icon(name: str, url: str = "") -> QIcon:
-    """Okrągła ikonka wyszukiwarki / AI / komunikatora: logo usługi na kółku w jej kolorze, favicon albo monogram."""
+    """Okrągła ikonka wyszukiwarki / AI / komunikatora: logo usługi na kółku w jej kolorze, favicon,
+    logo Luny (strona bez ikony) albo monogram (wyszukiwarka)."""
     S = 64
     pm = QPixmap(S, S); pm.fill(Qt.GlobalColor.transparent)
     p = QPainter(pm)
@@ -1300,6 +1313,8 @@ def mini_icon(name: str, url: str = "") -> QIcon:
         p.setBrush(QColor("#ececea")); p.drawEllipse(0, 0, S, S)
         sc = fav.scaled(38, 38, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
         p.drawPixmap((S - sc.width()) // 2, (S - sc.height()) // 2, sc)
+    elif url and url not in ENGINES.values():
+        p.setBrush(QColor("#171717")); p.drawEllipse(0, 0, S, S); p.drawPixmap(8, 8, site_logo().pixmap(QSize(48, 48), 1.0))   # kółko w kolorze tła logo
     else:
         p.setBrush(QColor("#303030")); p.drawEllipse(0, 0, S, S)
         f = QFont(); f.setPixelSize(34); f.setBold(True); p.setFont(f); p.setPen(QColor("#ececec"))
@@ -1487,6 +1502,9 @@ def _setup_profile(prof, base):
                                       QWebEngineScript.InjectionPoint.DocumentCreation)):
         s = QWebEngineScript(); s.setName(name); s.setSourceCode(src); s.setWorldId(world)
         s.setInjectionPoint(point); s.setRunsOnSubFrames(False); prof.scripts().insert(s)
+    s = QWebEngineScript(); s.setName("luna-formularze"); s.setSourceCode(FORM_JS.replace("%K%", PW_KEY))
+    s.setWorldId(QWebEngineScript.ScriptWorldId.ApplicationWorld); s.setInjectionPoint(QWebEngineScript.InjectionPoint.DocumentReady)
+    s.setRunsOnSubFrames(True); prof.scripts().insert(s)   # pola karty często są w ramce operatora płatności
 
 
 _CONTAINER_PROFILES = {}
@@ -1859,6 +1877,7 @@ class LunaPage(QWebEnginePage):
     """Strona z kanałem zwrotnym z naszych skryptów (hasła, token DuckDuckGo) przez komunikaty konsoli z kluczem sesji.
     Pilnuje też ciemnego trybu: włączony w silniku przed wczytaniem strony (wyjątki dla wybranych domen)."""
     pw_captured = pyqtSignal(dict)
+    form_event = pyqtSignal(dict)     # karta, adres albo formularz wysłany na stronie; wejście w pole do wypełnienia
     reader_state = pyqtSignal(dict)   # tryb czytania: {"state": "on"|"off"|"none", "prefs": {...}}
     sb_skipped = pyqtSignal(dict)     # YouTube: pominięty fragment sponsorowany {"c": kategoria, "d": sekundy}
     peek_requested = pyqtSignal(str)  # Shift+klik na linku → podgląd w okienku
@@ -1975,6 +1994,14 @@ class LunaPage(QWebEnginePage):
             u = body[5:].strip()
             if u.startswith(("http://", "https://")):
                 self.peek_requested.emit(u)
+            return
+        if body.startswith("form:"):
+            try:
+                d = json.loads(body[5:])
+            except ValueError:
+                return
+            if isinstance(d, dict):
+                d["origin"] = origin_of(self.url().toString()); self.form_event.emit(d)
             return
         if body.startswith("sb:"):
             try:
@@ -2366,7 +2393,9 @@ class Vault(QObject):
                 cur.update(x) if cur else self.data["logins"].append(x)
             self.data["never"] = list(dict.fromkeys(self.data["never"] + new["never"]))
             for k, v in new.items():
-                if k not in ("logins", "never") and v:
+                if k in ("cards", "addresses", "forms", "never_fill") and v:
+                    have = self.data.get(k) or []; self.data[k] = have + [x for x in v if x not in have]
+                elif k not in ("logins", "never") and v:
                     self.data[k] = {**self.data.get(k, {}), **v} if isinstance(v, dict) else v
         self._unreadable = False; self.error = ""
         return True
@@ -3167,6 +3196,8 @@ FEATURES = {  # id: (nazwa, opis, domyślnie)
                 "reklamy, śledzenie, wyskakujące okna i komunikaty „wyłącz AdBlocka”. Działa niewidocznie dla stron.", True),
     "passwords": ("Menedżer haseł", "Proponuje zapis haseł po zalogowaniu i sam wypełnia formularze. Hasła są szyfrowane "
                   "na tym komputerze.", True),
+    "autofill": ("Karty, adresy i formularze", "Pyta, czy zapisać kartę, adres albo formularz wpisany na stronie, i proponuje ich "
+                 "wypełnienie. Dane są szyfrowane na tym komputerze, a kod CVC nigdy nie jest zapisywany.", True),
     "shortcuts": ("Skróty klawiszowe i gesty myszy", "Ctrl+T/W/R/Tab, F5, środkowy przycisk myszy na kartach.", True),
     "ui_sounds": ("Dźwięki interfejsu", "Ciche dźwięki przy przeciąganiu kart, podziale ekranu, wysuwaniu paneli, widgetach, "
                   "odhaczaniu zadań, blokadzie reklam i kliknięciach przycisków. Głośność: Ustawienia → Wygląd.", True),
@@ -6620,7 +6651,7 @@ def page_features(dlg):
               ("Karty i strony", ["tab_drag_split", "link_peek", "later_tabs", "page_notes", "history_thumbs",
                                   "restore_tabs", "sleep_tabs", "instant_back", "battery_saver",
                                   "translate_offer", "spellcheck", "sponsorblock", "shortcuts"]),
-              ("Prywatność i bezpieczeństwo", ["adblock", "privacy_report", "passwords", "login_guard", "otp_offer"]),
+              ("Prywatność i bezpieczeństwo", ["adblock", "privacy_report", "passwords", "autofill", "login_guard", "otp_offer"]),
               ("AI i komunikatory", ["assistant", "webapps"]),
               ("Aktualizacje", ["updates", "auto_update", "whats_new"])]
     listed = {f for _, ids in groups for f in ids}
@@ -6759,6 +6790,11 @@ class NoticeBar(QFrame):
         self.text = lbl("", "h3"); h.addWidget(self.ic); h.addWidget(self.text, 1)
         self.btns = QHBoxLayout(); self.btns.setSpacing(6); h.addLayout(self.btns)
         self._t = QTimer(self); self._t.setSingleShot(True); self._t.timeout.connect(self.hide)
+        self.queue = []   # pytania czekające, aż użytkownik odpowie na bieżące
+
+    def _next(self):
+        if self.queue and not (self.isVisible() and self.btns.count()):
+            text, actions, icon = self.queue.pop(0); self.ask(text, actions, icon)
 
     def _clear(self):
         while self.btns.count():
@@ -6775,7 +6811,7 @@ class NoticeBar(QFrame):
             b = QPushButton(label)
             if primary:
                 b.setObjectName("primary")
-            b.clicked.connect(lambda _=False, f=fn: (self.hide(), f() if f else None))
+            b.clicked.connect(lambda _=False, f=fn: (self.hide(), f() if f else None, QTimer.singleShot(0, self._next)))
             self.btns.addWidget(b)
         self.show()
 
@@ -6993,6 +7029,11 @@ def page_passwords(dlg):
     v = VAULT[0] if VAULT else None
     name, desc, _ = FEATURES["passwords"]
     l.addWidget(switch_row(name, desc, st.feature("passwords"), lambda on: st.set_feature("passwords", on)))
+    name, desc, _ = FEATURES["autofill"]
+    l.addWidget(switch_row(name, desc, st.feature("autofill"), lambda on: st.set_feature("autofill", on)))
+    if v is not None and v.available():
+        kc = QPushButton("Pęk kluczy – wszystkie zapisane dane…"); kc.setIcon(glyph("key"))
+        kc.clicked.connect(lambda: (KeychainDialog(b).exec(), fill())); l.addWidget(kc, 0, Qt.AlignmentFlag.AlignLeft)
     if v is None or not v.available():
         l.addWidget(lbl("Menedżer haseł wymaga Windows albo pakietu keyring (pip install keyring).", "muted2", wrap=True))
     elif v.error:
@@ -9038,6 +9079,105 @@ def fill_address(view, a, cb=None):
     _safe_js(view, ADDR_JS % (json.dumps(address_values(a), ensure_ascii=False), "true"), cb)
 
 
+# --- zapisywanie kart, adresów i formularzy (sejf haseł; kod CVC nigdy nie jest odczytywany ani zapisywany) ---
+CARD_MAP = r"""var cmap=[['cvc',/cc-csc|cvc|cvv|csc|security.?code|kod.?(zabezp|bezpiecz)/],['number',/cc-number|card.?(number|num|no)\b|cardnumber|ccnum|numer.?karty|nr.?karty/],
+['month',/cc-exp-month|(exp|wa[zż]n).*(month|mies)|card.?month|\bmm\b(?!.*\b(yy|rr))/],['year',/cc-exp-year|(exp|wa[zż]n).*(year|rok)|card.?year/],
+['exp',/cc-exp|expir|exp.?date|data.?wa[zż]|wa[zż]na|wa[zż]no|\bmm\s*\/\s*(yy|rr)/],['name',/cc-name|card.?holder|name.?on.?card|(posiadacz|w[lł]a[sś]ciciel|imi[eę]).*kart/]];
+function lab(i){var t='';if(i.id){var l=document.querySelector('label[for="'+CSS.escape(i.id)+'"]');if(l)t=l.textContent}if(!t&&i.closest('label'))t=i.closest('label').textContent;return t.trim().replace(/\s+/g,' ')}
+function ac(i){return (i.getAttribute('autocomplete')||'').toLowerCase().replace(/^(section-\S+\s+)?((shipping|billing)\s+)?/,'')}
+function key(i){return (ac(i)+' '+(i.name||'')+' '+(i.id||'')+' '+(i.placeholder||'')+' '+(i.getAttribute('aria-label')||'')+' '+lab(i)).toLowerCase()}
+function shown(i){var r=i.getBoundingClientRect();return r.width>0&&r.height>0&&!i.disabled}
+function kind(i,m){var a=ac(i),k=key(i),j;if(a&&a!=='on'&&a!=='off')for(j=0;j<m.length;j++)if(m[j][1].test(a))return m[j][0];for(j=0;j<m.length;j++)if(m[j][1].test(k))return m[j][0];return null}
+function fields(root){return [].slice.call(root.querySelectorAll('input,select')).filter(function(i){return !/^(hidden|checkbox|radio|submit|button|reset|image|file|range|color|search)$/.test((i.type||'').toLowerCase())&&shown(i)})}
+function cards(root){var o={};fields(root).forEach(function(i){var k=kind(i,cmap);if(k&&!o[k])o[k]=i});return o.number&&(o.exp||o.month||o.cvc||ac(o.number)==='cc-number')?o:null}
+"""
+FORM_JS = r"""(function(){if(window.__lunaForm)return;window.__lunaForm=1;var K="%K%form:",top_=window===window.top,dirty=false,last='';
+""" + CARD_MAP + ADDR_JS[ADDR_JS.index("var map="):ADDR_JS.index("var n=0")] + r"""
+var SKIP=/otp|one-time|jednoraz|captcha|kod.?(sms|weryf|autor)|verif|\bpin\b|pesel|iban|passw|has[lł]o|search|szuk|query|(^|\s)q(\s|$)/;
+function say(d){console.log(K+JSON.stringify(d))}
+function val(i){return i.tagName==='SELECT'?((i.selectedOptions[0]||{}).text||'').trim():String(i.value||'').trim()}
+function plain(root){return fields(root).filter(function(i){return i.type!=='password'&&(i.name||i.id)&&ac(i)!=='off'&&!SKIP.test(key(i))&&!kind(i,cmap)})}
+function card(root){var c=cards(root);if(!c)return false;var n=c.number.value.replace(/\D/g,''),m='',y='',e;
+if(c.exp){e=c.exp.value.match(/\d+/g)||[];if(c.exp.type==='month'){y=e[0]||'';m=e[1]||''}else if(e.length===1){m=e[0].slice(0,2);y=e[0].slice(2)}else{m=e[0]||'';y=e[1]||''}}
+if(c.month)m=(c.month.value.match(/\d+/)||val(c.month).match(/\d+/)||[''])[0];if(c.year)y=(c.year.value.match(/\d+/)||val(c.year).match(/\d+/)||[''])[0];
+if(n.length>11)say({k:'card',number:n,month:m,year:y,name:c.name?c.name.value.trim():''});return true}
+function addr(root){var a={},n=0;fields(root).forEach(function(i){if(i.type==='password'||kind(i,cmap))return;var k=ac(i)==='name'?'full':kind(i,map),v=val(i);if(k&&v&&!a[k]){a[k]=v;n++}});
+if(!a.street||!(a.postal||a.city))return false;a.k='addr';say(a);return true}
+function form(f){if(f.querySelector('input[type=password]'))return;var o=plain(f).filter(function(i){return val(i)}).slice(0,30).map(function(i){return {n:i.name||i.id,l:(lab(i)||i.getAttribute('aria-label')||i.placeholder||i.name||i.id).slice(0,60),v:val(i).slice(0,300)}});
+if(o.length>1)say({k:'form',f:o})}
+function grab(f,sent){if(!dirty)return;var root=f||document;if(card(root)||!top_)return;if(!addr(root)&&f&&sent)form(f)}
+document.addEventListener('input',function(e){if(e.isTrusted)dirty=true},true);
+document.addEventListener('submit',function(e){if(e.target&&e.target.querySelectorAll)grab(e.target,true)},true);
+document.addEventListener('click',function(e){var b=e.isTrusted&&e.target.closest&&e.target.closest('button,input[type=submit],[role=button]');if(b&&dirty)setTimeout(function(){grab(b.form||null,false)},0)},true);
+document.addEventListener('focusin',function(e){var i=e.target;if(!e.isTrusted||!i||!/^(INPUT|SELECT)$/.test(i.tagName))return;var root=i.form||document,c=cards(root);
+if(c&&(i===c.number||i===c.exp||i===c.month||i===c.year||i===c.name)){window.__lunaCard=1;if(last!=='card'&&!c.number.value&&isSecureContext){last='card';say({k:'focus',t:'card'})}return}
+if(top_&&i.form){var n=plain(i.form).filter(function(x){return x.tagName==='SELECT'||!x.value}).map(function(x){return x.name||x.id}),s=n.join('\n');if(n.length>1&&last!==s){last=s;say({k:'focus',t:'form',n:n.slice(0,60)})}}},true);
+})();"""
+SET_FIELD_JS = r"""function put(i,v){var s=i.tagName==='SELECT';if(s){var n=parseInt(v,10),o=[].slice.call(i.options),w=String(v).toLowerCase(),h=o.filter(function(o){return o.value.toLowerCase()===w||o.text.trim().toLowerCase()===w})[0]||
+(/^\d+$/.test(v)?o.filter(function(o){var a=parseInt(o.value,10),b=parseInt(o.text,10);return a===n||b===n||(n>99&&(a===+String(n).slice(-2)||b===+String(n).slice(-2)))})[0]:null);if(!h)return 0;i.value=h.value}
+else Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,v);
+i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}));return 1}
+"""
+# ramki wypełniane są tylko wtedy, gdy użytkownik wszedł w nich w pole karty – ukryta ramka nie dostanie numeru
+CARD_FILL_JS = r"""(function(A){if(!isSecureContext||(window!==window.top&&!window.__lunaCard))return 0;
+""" + CARD_MAP + SET_FIELD_JS + r"""var el=document.activeElement,c=cards((el&&el.form)||document)||cards(document);if(!c)return 0;var n=put(c.number,A.number),y2=A.year.slice(-2);
+if(c.exp){var h=key(c.exp),four=/yyyy|rrrr/.test(h);n+=put(c.exp,c.exp.type==='month'?A.year+'-'+A.month:A.month+'/'+(four?A.year:y2))}
+if(c.month)n+=put(c.month,A.month);if(c.year)n+=put(c.year,c.year.tagName!=='SELECT'&&(c.year.maxLength===2||/\b(yy|rr)\b/.test(key(c.year)))?y2:A.year);
+if(c.name&&A.name)n+=put(c.name,A.name);return n})(%s)"""
+FORM_FILL_JS = r"""(function(F){""" + SET_FIELD_JS + r"""var n=0,e=document.activeElement,r=(e&&e.form)||document;
+F.forEach(function(f){var i=[].slice.call(r.querySelectorAll('input,select')).filter(function(i){return (i.name||i.id)===f.n&&!/^(hidden|password|file|checkbox|radio|submit)$/.test(i.type)})[0];
+if(i&&(i.tagName==='SELECT'||!i.value))n+=put(i,f.v)});return n})(%s)"""
+
+
+def saved(kind):
+    """Lista zapisanych kart („cards”) albo formularzy („forms”) z sejfu; pusta, gdy sejf jest niedostępny."""
+    v = VAULT[0] if VAULT and VAULT[0].available() else None
+    return v.data.setdefault(kind, []) if v is not None else []
+
+
+def card_ok(number):
+    """Poprawny numer karty: 12–19 cyfr i suma kontrolna Luhna."""
+    if not re.fullmatch(r"[0-9]{12,19}", number or ""):
+        return False
+    t = 0
+    for i, c in enumerate(reversed(number)):
+        n = int(c) * (2 if i % 2 else 1); t += n - 9 if n > 9 else n
+    return t % 10 == 0
+
+
+def card_brand(number):
+    for rx, name in ((r"4", "Visa"), (r"5[1-5]|2[2-7]", "Mastercard"), (r"3[47]", "American Express"),
+                     (r"5[06-8]|6", "Maestro")):
+        if re.match(rx, number or ""):
+            return name
+    return "Karta"
+
+
+def card_date(month, year):
+    """(„04”, „2029”) z tego, co wpisano na stronie, albo puste napisy, gdy to nie jest data ważności."""
+    m, y = str(month or "").strip(), str(year or "").strip()
+    if not (re.fullmatch(r"[0-9]{1,2}", m) and re.fullmatch(r"[0-9]{2}|[0-9]{4}", y) and 1 <= int(m) <= 12):
+        return "", ""
+    return f"{int(m):02d}", y if len(y) == 4 else "20" + y
+
+
+def card_title(c):
+    return f"{c.get('label') or card_brand(c.get('number'))} •••• {str(c.get('number', ''))[-4:]}"
+
+
+def fill_card(view, c):
+    """Wypełnia kartę na stronie i w ramce płatności, w której użytkownik wszedł w pole karty. Kod CVC wpisuje sam."""
+    src = CARD_FILL_JS % json.dumps({k: str(c.get(k, "")) for k in ("number", "month", "year", "name")}, ensure_ascii=False)
+    todo = [view.page().mainFrame()]
+    while todo:
+        f = todo.pop(); todo += f.children()
+        f.runJavaScript(src, QWebEngineScript.ScriptWorldId.ApplicationWorld.value)
+
+
+def fill_form(view, f):
+    _safe_js(view, FORM_FILL_JS % json.dumps(f.get("fields", []), ensure_ascii=False))
+
+
 # --- YouTube: pomijanie fragmentów sponsorowanych (otwarta baza SponsorBlock; zapytanie po 4 znakach skrótu SHA-256
 # identyfikatora filmu – serwis nie wie, który film oglądasz) ---
 SB_CATS = {"sponsor": "fragment sponsorowany", "selfpromo": "autopromocję", "interaction": "prośbę o subskrypcję"}
@@ -10350,8 +10490,8 @@ class LinkManager(QObject, luna_link.Handler):
         if not (self.on() and self.link and self.feat("clip")):
             return
         text = QGuiApplication.clipboard().text()
-        if not text or text == self._clip_ignore or len(text) > 1_000_000:
-            return
+        if not text or text == self._clip_ignore or len(text) > 1_000_000 or text == SECRET_CLIP[0]:
+            return   # (hasła i kody skopiowane z Luny zostają na tym komputerze)
         self._clip_ignore = text
         for pid in self.peers():
             if self.reachable(pid):
@@ -11947,6 +12087,135 @@ class FindBar(QFrame):
         self.hide()
 
 
+class KeychainDialog(LunaDialog):
+    """Pęk kluczy: zapisane hasła, karty, adresy i formularze w jednym miejscu – podgląd, zmiana, dodawanie i usuwanie."""
+    KINDS = [("", "Wszystko"), ("logins", "Hasła"), ("cards", "Karty"), ("addresses", "Adresy"), ("forms", "Formularze")]
+
+    def __init__(self, browser):
+        super().__init__(browser, "Pęk kluczy", "key", (720, 600),
+                         "Zaszyfrowane na tym komputerze. Dwuklik pokazuje szczegóły. Kodu CVC karty Luna nigdy nie zapisuje.")
+        self.b = browser; self.v = VAULT[0] if VAULT and VAULT[0].available() else None
+        self.search = QLineEdit(); self.search.setObjectName("glassin"); self.search.setPlaceholderText("Szukaj w zapisanych danych…")
+        self.search.setClearButtonEnabled(True); self.search.textChanged.connect(lambda _: self.fill()); self.head_widget(self.search, True)
+        self.kind = QComboBox()
+        for k, name in self.KINDS:
+            self.kind.addItem(name, k)
+        self.kind.currentIndexChanged.connect(lambda _: self.fill()); self.head_widget(self.kind)
+        self.list = row_list(True); self.list.itemActivated.connect(lambda it: self.open(it))
+        self.panel(self.list, "key")
+        self.footer(left=[("Pokaż", lambda: self.list.currentItem() and self.open(self.list.currentItem()), True),
+                          ("Usuń zaznaczone", self.remove)],
+                    right=[("Dodaj kartę", lambda: self.edit("cards")), ("Dodaj adres", lambda: self.edit("addresses"))])
+        QShortcut(QKeySequence("Delete"), self.list, self.remove)
+        QShortcut(QKeySequence("Ctrl+F"), self, lambda: (self.search.setFocus(), self.search.selectAll()))
+        self.fill(); self.search.setFocus()
+
+    def rows(self, kind):
+        """[(wpis, tytuł, druga linia, tekst po prawej)] danego rodzaju."""
+        d = self.v.data if self.v else {}
+        if kind == "logins":
+            return [(x, QUrl(x["origin"]).host(), x["user"] or "(bez loginu)", "2FA" if x.get("totp") else "")
+                    for x in sorted(d.get("logins", []), key=lambda x: x["origin"])]
+        if kind == "cards":
+            return [(c, card_title(c), c.get("name", ""), f"{c.get('month', '')}/{str(c.get('year', ''))[-2:]}") for c in d.get("cards", [])]
+        if kind == "addresses":
+            return [(a, a.get("label") or a.get("street") or "Adres", ", ".join(x for x in (
+                f"{a.get('first', '')} {a.get('last', '')}".strip(), a.get("street", ""),
+                f"{a.get('postal', '')} {a.get('city', '')}".strip()) if x), "") for a in d.get("addresses", [])]
+        return [(f, QUrl(f.get("origin", "")).host(), ", ".join(x.get("l") or x["n"] for x in f.get("fields", [])), "")
+                for f in d.get("forms", [])]
+
+    def fill(self):
+        self.list.clear(); q = self.search.text().strip().lower(); only = self.kind.currentData()
+        icons = {"logins": "key", "cards": "card", "addresses": "home", "forms": "edit"}
+        for kind, name in self.KINDS[1:]:
+            rows = [r for r in self.rows(kind) if q in f"{r[1]} {r[2]}".lower()] if only in ("", kind) else []
+            if rows:
+                self.list.addItem(head_item(f"{name} ({len(rows)})"))
+            for x, title, sub, side in rows:
+                it = row_item(title, sub, side, glyph(icons[kind]))
+                it.setData(Qt.ItemDataRole.UserRole, (kind, self.rows_index(kind, x))); self.list.addItem(it)
+        self.show_empty(self.list.count() == 0, "Nic nie znaleziono" if q else "Nic tu jeszcze nie ma",
+                        "" if q else "Luna zapyta o zapis, gdy wpiszesz hasło, kartę, adres albo formularz na stronie.")
+
+    def rows_index(self, kind, x):
+        return next(i for i, y in enumerate(self.v.data[kind]) if y is x)
+
+    def open(self, it):
+        d = it.data(Qt.ItemDataRole.UserRole)
+        if d:
+            self.edit(d[0], self.v.data[d[0]][d[1]])
+
+    def remove(self):
+        picked = [it.data(Qt.ItemDataRole.UserRole) for it in self.list.selectedItems() if it.data(Qt.ItemDataRole.UserRole)]
+        if not picked or not luna_confirm(self, "Usuń z pęku kluczy", f"Usunąć zaznaczone wpisy ({len(picked)})? Tej operacji nie można cofnąć.",
+                                          "Usuń", "trash"):
+            return
+        gone = [(k, self.v.data[k][i]) for k, i in picked]; now = int(time.time())
+        for k, x in gone:
+            if k == "logins":   # znacznik usunięcia – synchronizacja nie przywróci hasła z innego urządzenia
+                self.v.data.setdefault("deleted", {})[x["origin"] + "\n" + x["user"]] = now
+            self.v.data[k] = [y for y in self.v.data[k] if y is not x]
+        self.v.save(); self.fill()
+
+    def edit(self, kind, x=None):
+        """Szczegóły wpisu: wszystkie pola do podglądu, skopiowania i zmiany; hasło i numer karty zakryte do kliknięcia oka."""
+        if self.v is None:
+            return
+        cur = x or ({"country": "Polska"} if kind == "addresses" else {})
+        if kind == "logins":
+            spec = [("origin", "Strona", 0), ("user", "Login", 0), ("pw", "Hasło", 2)]
+        elif kind == "cards":
+            spec = [("label", "Nazwa (np. Karta firmowa)", 1), ("number", "Numer karty", 2), ("exp", "Ważna do (MM/RR)", 1), ("name", "Imię i nazwisko na karcie", 1)]
+            cur = {**cur, "exp": f"{x['month']}/{x['year'][-2:]}" if x else ""}
+        elif kind == "addresses":
+            spec = [("label", "Nazwa (np. Dom, Praca)", 1)] + [(k, n, 1) for k, n in ADDR_FIELDS]
+        else:
+            spec = [(i, f.get("l") or f["n"], 1) for i, f in enumerate(x["fields"])]; cur = {i: f["v"] for i, f in enumerate(x["fields"])}
+        title = {"logins": "Hasło", "cards": "Karta", "addresses": "Adres", "forms": "Formularz"}[kind]
+        d = LunaDialog(self, title, {"logins": "key", "cards": "card", "addresses": "home", "forms": "edit"}[kind],
+                       (500, min(720, 150 + 58 * len(spec))))
+        box = QWidget(); f = QVBoxLayout(box); f.setContentsMargins(0, 0, 8, 0); f.setSpacing(4); eds = {}
+        for key, name, mode in spec:   # 0 – tylko do odczytu, 1 – zwykłe pole, 2 – zakryte
+            f.addWidget(lbl(name, "muted2")); row = QHBoxLayout(); row.setSpacing(6)
+            e = QLineEdit(str(cur.get(key, ""))); e.setObjectName("glassin"); e.setReadOnly(mode == 0); eds[key] = e; row.addWidget(e, 1)
+            if mode == 2 and x is not None:
+                e.setEchoMode(QLineEdit.EchoMode.Password); sb = QPushButton("Pokaż"); row.addWidget(sb)
+                sb.clicked.connect(lambda _=False, e=e, sb=sb: (
+                    e.setEchoMode(QLineEdit.EchoMode.Normal if sb.text() == "Pokaż" else QLineEdit.EchoMode.Password),
+                    sb.setText("Ukryj" if sb.text() == "Pokaż" else "Pokaż")))
+            if x is not None:
+                cb = QPushButton("Kopiuj"); row.addWidget(cb)
+                cb.clicked.connect(lambda _=False, e=e, m=mode: copy_secret(e.text()) if m == 2 else QGuiApplication.clipboard().setText(e.text()))
+            f.addLayout(row)
+        f.addStretch(1); d.body.addWidget(scroll_page(box), 1); err = lbl("", "muted2", wrap=True); d.body.addWidget(err); err.hide()
+
+        def save():
+            t = {k: e.text().strip() for k, e in eds.items()}; new = t
+            if kind == "logins":
+                new = {"pw": eds["pw"].text()}
+            elif kind == "cards":
+                num = re.sub(r"\D", "", t["number"]); p = re.findall(r"\d+", t["exp"])
+                m, y = card_date(*p) if len(p) == 2 else ("", "")
+                if not card_ok(num) or not m:
+                    err.setText("Sprawdź numer karty." if m else "Podaj datę ważności w postaci MM/RR."); err.show(); return
+                new = {"label": t["label"], "number": num, "month": m, "year": y, "name": t["name"]}
+            elif kind == "forms":
+                new = {"fields": [{**o, "v": t[i]} for i, o in enumerate(x["fields"])]}
+            elif not any(t[k] for k, _ in ADDR_FIELDS if k != "country"):
+                err.setText("Wpisz adres."); err.show(); return
+            if x is None:
+                self.v.data.setdefault(kind, []).append({**new, "ts": int(time.time())})
+            elif any(x.get(k) != val for k, val in new.items()):
+                x.update(new); x["ts"] = int(time.time())
+            else:
+                d.accept(); return
+            self.v.save(); d.accept()
+        d.footer(right=[("Anuluj", d.reject), ("Zapisz", save, True)])
+        if d.exec() == QDialog.DialogCode.Accepted:
+            self.fill()
+
+
 class HistoryDialog(LunaDialog):
     """Pełna historia (Ctrl+H): wyszukiwanie po tytule i adresie, grupy według dni, otwieranie, kopiowanie i usuwanie wpisów."""
     MONTHS = ["stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca", "lipca", "sierpnia", "września",
@@ -12001,7 +12270,7 @@ class HistoryDialog(LunaDialog):
         h = host_of(url)
         if h not in self._icons:
             path = icon_path(url)
-            self._icons[h] = QIcon(str(path)) if path.exists() else glyph("app", "#8c8c8c")
+            self._icons[h] = QIcon(str(path)) if path.exists() else site_logo()
         return self._icons[h]
 
     def _grid_toggled(self, on):
@@ -12190,14 +12459,15 @@ class ClearDataDialog(LunaDialog):
     """Usuń dane przeglądania (Ctrl+Shift+Del): historia, ciasteczka i dane stron, pamięć podręczna, hasła."""
 
     def __init__(self, browser):
-        super().__init__(browser, "Usuń dane przeglądania", "trash", (520, 440),
+        super().__init__(browser, "Usuń dane przeglądania", "trash", (520, 500),
                          "Wybierz, co usunąć z tego komputera. Tej operacji nie można cofnąć.")
         self.b = browser; self.opts = {}
         for key, text, hint, on in (
                 ("history", "Historia przeglądania", "Odwiedzone strony i sekcja „Ostatnie” na ekranie głównym.", True),
                 ("cookies", "Ciasteczka i dane stron", "Wylogowuje ze stron – także w kontenerach.", False),
                 ("cache", "Obrazy i pliki w pamięci podręcznej", "Strony wczytają się raz trochę wolniej.", True),
-                ("passwords", "Zapisane hasła", "Usuwa wszystkie hasła z sejfu Luny.", False)):
+                ("passwords", "Zapisane hasła", "Usuwa wszystkie hasła z sejfu Luny.", False),
+                ("autofill", "Karty, adresy i formularze", "Usuwa zapisane karty, adresy i formularze z sejfu Luny.", False)):
             box = QVBoxLayout(); box.setSpacing(0); box.setContentsMargins(0, 0, 0, 4)
             cb = QCheckBox(text); cb.setChecked(on); box.addWidget(cb); self.opts[key] = cb
             h = lbl(hint, "muted", wrap=True); h.setContentsMargins(30, 0, 0, 0); box.addWidget(h); self.body.addLayout(box)
@@ -12221,6 +12491,8 @@ class ClearDataDialog(LunaDialog):
             for x in v.data["logins"]:   # znaczniki usunięcia – inaczej synchronizacja przywróci hasła z innych urządzeń
                 dele[x["origin"] + "\n" + x["user"]] = now
             v.data["logins"] = []; v.save()
+        if self.opts["autofill"].isChecked() and VAULT and VAULT[0].available():
+            VAULT[0].data.update(cards=[], addresses=[], forms=[]); VAULT[0].save()
         self.b.notice.info("Dane przeglądania zostały usunięte."); self.accept()
 
 
@@ -12517,7 +12789,7 @@ def status_icon(icon, dot=None):
 
 
 def tab_icon(icon, color=None, asleep=False):
-    """Ikona karty: favicon (albo kropka) + kolorowa kropka kontenera; uśpiona karta – przygaszona."""
+    """Ikona karty: favicon (albo logo Luny) + kolorowa kropka kontenera; uśpiona karta – przygaszona."""
     S = 32
     pm = QPixmap(S, S); pm.fill(Qt.GlobalColor.transparent)
     p = QPainter(pm); p.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -12525,8 +12797,8 @@ def tab_icon(icon, color=None, asleep=False):
         p.setOpacity(0.4)
     if icon is not None and not icon.isNull():
         p.drawPixmap(2, 2, icon.pixmap(28, 28))
-    else:   # jak w filmie: strona bez ikony – ciemny zaokrąglony kwadracik
-        p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor("#2b2b2b")); p.drawRoundedRect(QRectF(2, 2, 28, 28), 9, 9)
+    else:   # strona bez ikony albo ekran główny
+        p.drawPixmap(2, 2, site_logo().pixmap(QSize(28, 28), 1.0))
     p.setOpacity(1.0)
     if color:
         p.setPen(QPen(QColor("#111111"), 2)); p.setBrush(QColor(color)); p.drawEllipse(19, 19, 12, 12)
@@ -12670,7 +12942,7 @@ class SplitSide(QFrame):
         t = (w.title() or host_of(w.url().toString())) if w is not None else ""
         self.title.setText(t or "Nowa strona"); self.title.setToolTip(plain_tip(t))
         ic = w.icon() if w is not None else QIcon()
-        self.ic.setPixmap((ic if not ic.isNull() else glyph("app", "#6f6f6f")).pixmap(32, 32))
+        self.ic.setPixmap((ic if not ic.isNull() else site_logo()).pixmap(32, 32))
         sides = self.tab.sides or []
         i = sides.index(self) if self in sides else 0; j = i + 1 if i + 1 < len(sides) else i - 1
         self.b_swap.setEnabled(0 <= j < len(sides) and self.view is not None and sides[j].view is not None)
@@ -13307,6 +13579,7 @@ class Tab(QStackedWidget):
         v.page().sb_skipped.connect(lambda d, v=v: v.owner.browser.on_sponsor_skipped(v, d))
         v.page().peek_requested.connect(lambda u, v=v: v.owner.browser.peek(u, v.container))
         v.page().pw_captured.connect(lambda d, v=v: v.owner.browser.on_pw(d))
+        v.page().form_event.connect(lambda d, v=v: v.owner.browser.on_form(v, d))
         v.page().reader_state.connect(lambda d, v=v: v.owner.browser.on_reader(v, d))
         return v
 
@@ -16716,6 +16989,10 @@ class Browser(QMainWindow):
                 for a_ in adr:
                     am.addAction(a_.get("label") or a_.get("street") or "Adres").triggered.connect(
                         lambda _=False, a_=a_: fill_address(view, a_))
+            if saved("cards"):
+                cm = m.addMenu(glyph("card"), "Wypełnij kartę")
+                for c_ in saved("cards"):
+                    cm.addAction(card_title(c_)).triggered.connect(lambda _=False, c_=c_: fill_card(view, c_))
             m.addSeparator()
         if sel:
             short = sel[:28] + ("…" if len(sel) > 28 else "")
@@ -17747,6 +18024,93 @@ class Browser(QMainWindow):
         self.notice.ask(text, [("Zapisz", save, True), ("Nie teraz", None, False),
                                ("Nigdy dla tej strony", lambda: v.never(o, True), False)])
 
+    # --- karty, adresy i formularze ---
+    def fill_vault(self):
+        return VAULT[0] if VAULT and VAULT[0].available() and self.store.feature("autofill") else None
+
+    def _ask_save(self, text, actions, icon):
+        """Pytanie o zapis; gdy na pasku jest już inne (np. o hasło z tego samego formularza), czeka na swoją kolej."""
+        if self.notice.isVisible() and self.notice.btns.count() and self.notice.text.text() != text:
+            self.notice.queue = [q for q in self.notice.queue if q[0] != text][-2:] + [(text, actions, icon)]
+        else:
+            self.notice.ask(text, actions, icon=icon)
+
+    def on_form(self, view, d):
+        v = self.fill_vault(); o = d.get("origin", ""); k = d.get("k")
+        if v is None or not o.startswith("http"):
+            return
+        if k == "focus":
+            return self._offer_fill(view, d, o)
+        if self.private or f"{k} {o}" in v.data.get("never_fill", []):
+            return
+        host = QUrl(o).host(); txt = lambda x, n=300: str(x or "").strip()[:n]
+        if k == "card":
+            m, y = card_date(d.get("month"), d.get("year")); num = txt(d.get("number"))
+            if not card_ok(num) or not m:
+                return
+            new = {"number": num, "month": m, "year": y, "name": txt(d.get("name"), 80)}; lst = saved("cards")
+            old = next((c for c in lst if c.get("number") == num), None)
+            if not new["name"]:
+                new.pop("name")
+            what, icon = f"kartę {card_title(new)}", "card"; done = "Karta zapisana – zaszyfrowana na tym komputerze, bez kodu CVC."
+        elif k == "addr":
+            new = {x: txt(d.get(x)) for x, _ in ADDR_FIELDS if txt(d.get(x))}; lst = addresses()
+            full = txt(d.get("full")).split()
+            if full and not new.get("last"):
+                new["first"], new["last"] = " ".join(full[:-1]) or full[0], full[-1] if len(full) > 1 else ""
+            low = lambda a, x: str(a.get(x, "")).strip().lower()
+            old = next((a for a in lst if low(a, "street") == low(new, "street") and low(a, "last") == low(new, "last")
+                        and low(a, "city") == low(new, "city")), None)
+            what, icon = f"adres {new.get('street', '')}, {new.get('city') or new.get('postal', '')}", "home"
+            done = "Adres zapisany – zaszyfrowany na tym komputerze."
+        elif k == "form" and isinstance(d.get("f"), list):
+            fs = [{"n": txt(f.get("n"), 120), "l": txt(f.get("l"), 60), "v": txt(f.get("v"))} for f in d["f"][:30]
+                  if isinstance(f, dict) and txt(f.get("n")) and txt(f.get("v"))]
+            if len(fs) < 2:
+                return
+            new = {"origin": o, "fields": fs}; lst = saved("forms"); names = {f["n"] for f in fs}
+            old = next((f for f in lst if f.get("origin") == o and {x["n"] for x in f.get("fields", [])} == names), None)
+            what, icon = f"dane formularza ze strony {host}", "edit"; done = "Formularz zapisany – zaszyfrowany na tym komputerze."
+        else:
+            return
+        if old is not None and all(old.get(a) == b for a, b in new.items()):
+            return
+
+        def save():
+            now = int(time.time())
+            if old is not None and any(x is old for x in lst):
+                old.update(new); old["ts"] = now
+            else:
+                lst.append({**new, "ts": now})
+            v.save(); self.notice.info(done, icon=icon)
+
+        def never():
+            v.data.setdefault("never_fill", []).append(f"{k} {o}"); v.save()
+        self._ask_save(("Zaktualizować " if old is not None else "Zapisać ") + what + "?",
+                       [("Zapisz", save, True), ("Nie teraz", None, False), ("Nigdy dla tej strony", never, False)], icon)
+
+    def _offer_fill(self, view, d, o):
+        """Wejście w pole karty albo znanego formularza → pytanie, czy wypełnić zapisanymi danymi."""
+        if view is not self.web() or (self.notice.isVisible() and self.notice.btns.count()):
+            return
+        same = lambda: origin_of(view.url().toString()) == o
+        if d.get("t") == "card":
+            cs = saved("cards")
+            if cs:
+                acts = [(card_title(c), lambda c=c: same() and fill_card(view, c), i == 0) for i, c in enumerate(cs[:3])]
+                self.notice.ask(f"Wypełnić dane karty na {QUrl(o).host()}? Kod CVC wpisz samodzielnie.",
+                                acts + [("Nie", None, False)], icon="card")
+            return
+        names = set(map(str, d.get("n") or []))
+        best = max((f for f in saved("forms") if f.get("origin") == o),
+                   key=lambda f: len(names & {x["n"] for x in f["fields"]}), default=None)
+        if best is not None and len(names & {x["n"] for x in best["fields"]}) > 1:
+            self.notice.ask("Wypełnić ten formularz zapisanymi danymi?",
+                            [("Wypełnij", lambda: same() and fill_form(view, best), True), ("Nie", None, False)], icon="edit")
+
+    def show_keychain(self):
+        KeychainDialog(self).exec()
+
     def autofill(self, view):
         v = self.vault()
         if v is None or view is None:
@@ -17780,7 +18144,10 @@ class Browser(QMainWindow):
             m.addSeparator()
             m.addAction("Wygeneruj silne hasło i wpisz", lambda: self.fill_generated(view))
             m.addAction("Wstaw alias e-mail", lambda: self.fill_alias(view))
-        m.addSeparator(); m.addAction("Hasła i aliasy…", lambda: self.open_settings("passwords"))
+            for c in saved("cards"):
+                m.addAction(glyph("card"), f"Wypełnij kartę: {card_title(c)}", lambda _=False, c=c: fill_card(view, c))
+        m.addSeparator(); m.addAction(glyph("key"), "Pęk kluczy…", self.show_keychain)
+        m.addAction("Hasła i aliasy…", lambda: self.open_settings("passwords"))
 
     def fill_totp(self, view, x, origin=""):
         """Wpisuje bieżący kod 2FA w pole kodu na stronie (i kopiuje go do schowka). origin: strona, dla której

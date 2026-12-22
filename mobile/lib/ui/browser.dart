@@ -757,7 +757,7 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
           ListTile(leading: const Icon(Icons.add), title: const Text('Nowa karta'), onTap: () => Navigator.pop(ctx, '+')),
           for (final t in others)
             ListTile(
-                leading: t.isHome ? const Icon(Icons.nightlight_round, color: C.cream) : SiteLetter(t.host, size: 24),
+                leading: SiteLetter(t.isHome ? '' : t.host, size: 24),
                 title: Text(t.isHome ? 'Nowa karta' : t.title, maxLines: 1, overflow: TextOverflow.ellipsis),
                 onTap: () => Navigator.pop(ctx, t.id)),
         ]));

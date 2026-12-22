@@ -253,7 +253,7 @@ Future<T?> showLunaSheet<T>(BuildContext context, WidgetBuilder builder, {double
   );
 }
 
-/// Litera zamiast ikony strony (bez pobierania ikon z zewnętrznych usług).
+/// Ikona strony, a gdy strona jej nie ma (albo to nowa karta) – logo Luny. Bez pobierania z zewnętrznych usług.
 class SiteLetter extends StatelessWidget {
   final String host;
   final double size;
@@ -264,8 +264,8 @@ class SiteLetter extends StatelessWidget {
         valueListenable: Favicons.instance.version,
         builder: (context, _, __) {
           final icon = Favicons.instance.get(host);
-          if (icon == null) return _letter();
-          // ikona strony na tym samym jasnym kwadracie co litera – czytelna na czarnym tle
+          if (icon == null) return _logo();
+          // ikona strony na jasnym kwadracie – czytelna na czarnym tle
           return Container(
             width: size,
             height: size,
@@ -280,25 +280,14 @@ class SiteLetter extends StatelessWidget {
                   gaplessPlayback: true,
                   filterQuality: FilterQuality.medium,
                   cacheWidth: (size * MediaQuery.devicePixelRatioOf(context)).ceil(),
-                  errorBuilder: (_, __, ___) => _letter()),
+                  errorBuilder: (_, __, ___) => _logo()),
             ),
           );
         },
       );
 
-  Widget _letter() {
-    final p = host.split('.').where((x) => x.isNotEmpty).toList();
-    var name = p.length >= 2 ? p[p.length - 2] : (p.isEmpty ? '' : p.first);
-    if (p.length >= 3 && name.length <= 3 && p.last.length == 2) name = p[p.length - 3]; // np. onet.com.pl
-    final letter = name.isEmpty ? '·' : name[0].toUpperCase();
-    return Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(color: const Color(0xFFF2F2F2), borderRadius: BorderRadius.circular(size / 4)),
-      child: Text(letter, style: TextStyle(color: const Color(0xFF111111), fontWeight: FontWeight.w700, fontSize: size * 0.6)),
-    );
-  }
+  Widget _logo() => Image.asset('assets/luna.png',
+      width: size, height: size, filterQuality: FilterQuality.medium, cacheWidth: 128, excludeFromSemantics: true);
 }
 
 const weekdaysPl = ['poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek', 'sobota', 'niedziela'];

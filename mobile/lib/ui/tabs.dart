@@ -218,7 +218,7 @@ class _TabsScreenState extends State<TabsScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(10, 6, 2, 4),
             child: Row(children: [
-              t.isHome ? const Icon(Icons.nightlight_round, size: 15, color: C.cream) : SiteLetter(t.host),
+              SiteLetter(t.isHome ? '' : t.host),
               const SizedBox(width: 6),
               Expanded(child: Text(t.isHome ? 'Nowa karta' : t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Color(0xFFDCDCDC)))),
               if (!t.isHome && (widget.asleep?.call(t.id) ?? false))

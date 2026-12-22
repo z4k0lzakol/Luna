@@ -93,7 +93,7 @@
 **Privacy and security**
 - Ad and tracker blocking (uBlock Origin lists, EasyList, Polish filters), including YouTube ads and pop-ups. When YouTube makes you wait for a video to start after an ad is blocked, Luna immediately reloads it in ad-free mode (it starts in about 5 s instead of 11 s), and videos opened from the address bar or a bookmark play on their own.
 - Skipping sponsored segments on YouTube (SponsorBlock).
-- A password manager encrypted on your computer, 2FA codes, addresses for forms.
+- A keychain encrypted on your computer: passwords, 2FA codes, payment cards (without the CVC code), addresses and forms.
 - Warnings about fake login pages (lookalikes of banks and other services).
 - Hide any element on a page with a right-click.
 

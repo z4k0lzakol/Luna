@@ -220,10 +220,10 @@ class _HomeViewState extends State<HomeView> {
               height: 56,
               alignment: Alignment.center,
               decoration: BoxDecoration(color: C.card2, borderRadius: BorderRadius.circular(16), border: Border.all(color: C.border2)),
-              // ikona strony, gdy Luna już ją zna (strona była odwiedzona); inaczej litera
+              // ikona strony, gdy Luna już ją zna (strona była odwiedzona); inaczej logo Luny (litera tylko, gdy to nie strona)
               child: ValueListenableBuilder<int>(
                 valueListenable: Favicons.instance.version,
-                builder: (_, _, _) => Favicons.instance.get(host) != null
+                builder: (_, _, _) => host.isNotEmpty
                     ? SiteLetter(host, size: 28)
                     : Text(letter, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
               ),
