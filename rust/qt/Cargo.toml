@@ -1,0 +1,11 @@
+[package]
+name = "luna-qt"
+version = "0.1.0"
+edition = "2024"
+authors = ["Kasper Stęclik"]
+license = "GPL-3.0-only"
+description = "Połączenie Rusta z Qt WebEngine dla Luny"
+[dependencies]
+serde_json = { version = "1", features = ["preserve_order"] }
+[build-dependencies]
+cc = { version = "1", features = ["parallel"] }

@@ -1,0 +1,9 @@
+[package]
+name = "luna-secure"
+version = "0.1.0"
+edition = "2024"
+authors = ["Kasper Stęclik"]
+license = "GPL-3.0-only"
+[dependencies]
+luna-base = { path = "../base" }
+luna-core = { path = "../core" }

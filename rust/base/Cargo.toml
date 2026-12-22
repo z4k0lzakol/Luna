@@ -1,0 +1,9 @@
+[package]
+name = "luna-base"
+version = "0.1.0"
+edition = "2024"
+authors = ["Kasper Stęclik"]
+license = "GPL-3.0-only"
+description = "Luna: ścieżki, ustawienia, magazyn danych, adresy, integracja z systemem"
+[dependencies]
+luna-core = { path = "../core" }

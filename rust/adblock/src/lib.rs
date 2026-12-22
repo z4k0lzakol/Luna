@@ -1,0 +1,1 @@
+//! Luna: moduł adblock.

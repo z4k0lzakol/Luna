@@ -1,0 +1,9 @@
+[package]
+name = "luna"
+version = "1.0.20"
+edition = "2024"
+authors = ["Kasper Stęclik"]
+license = "GPL-3.0-only"
+description = "Luna – przeglądarka (wersja w Rust)"
+[dependencies]
+luna-qt = { path = "../qt" }
