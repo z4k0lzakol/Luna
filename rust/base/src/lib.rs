@@ -1,3 +1,6 @@
 //! Luna: ścieżki, ustawienia, magazyn danych i integracja z systemem (odpowiednik początku luna.py i klasy Store).
 pub mod state; pub mod txt;
-pub use state::*;
+pub mod py; pub mod addr; pub mod store; pub mod system; pub mod errors; pub mod taskbar;
+#[cfg(windows)] pub mod win;
+pub use state::*; pub use py::*; pub use addr::*; pub use store::*; pub use system::*; pub use errors::*; pub use taskbar::*;
+#[cfg(test)] mod tests;

@@ -41,6 +41,8 @@ impl<T: Class> W<T> { pub fn none() -> Self { W(Weak::new()) } pub fn up(&self) 
 /// `bind!(me, |a, b| …)` – domknięcie do sygnałów i timerów: `me` w środku to uchwyt; gdy obiekt już nie istnieje, nic się nie dzieje.
 /// `bind!(me => wartość, |a| …)` – jak wyżej, ale zwraca wartość domyślną, gdy obiektu nie ma.
 #[macro_export] macro_rules! bind {
+    ($me:ident, || $e:expr) => { $crate::bind!($me, | | $e) };
+    ($me:ident => $d:expr, || $e:expr) => { $crate::bind!($me => $d, | | $e) };
     ($me:ident, |$($a:pat_param),* $(,)?| $e:expr) => {{ let w_ = $crate::Class::weak(&$me); move |$($a),*| { if let Some($me) = w_.up() { let _ = &$me; { $e }; } } }};
     ($me:ident => $d:expr, |$($a:pat_param),* $(,)?| $e:expr) => {{ let w_ = $crate::Class::weak(&$me); move |$($a),*| { if let Some($me) = w_.up() { let _ = &$me; $e } else { $d } } }};
 }
