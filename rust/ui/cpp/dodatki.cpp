@@ -40,3 +40,4 @@ E void u_subclass(void* p, const char* name) {
     if (!m) { QMetaObjectBuilder b; b.setClassName(name); b.setSuperClass(o->metaObject()); m = b.toMetaObject(); }
     d->metaObject = new Meta(m);
 }
+E void u_clip_clear() { QGuiApplication::clipboard()->clear(); }

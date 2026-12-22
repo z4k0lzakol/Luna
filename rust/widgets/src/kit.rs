@@ -62,8 +62,6 @@ pub(crate) fn empty(l: &QBoxLayout) { while l.count() > 0 { let it = l.takeAt(0)
 /// Obraz przeskalowany do kwadratu: `cover` – wypełnia cały, inaczej mieści się w środku.
 pub(crate) fn fit(pm: &QPixmap, s: i64, cover: bool) -> QPixmap { pm.scaled_i_i_AspectRatioMode_TransformationMode(s, s, if cover { Qt::AspectRatioMode::KeepAspectRatioByExpanding } else { Qt::AspectRatioMode::KeepAspectRatio }, Qt::TransformationMode::SmoothTransformation) }
 pub(crate) fn selectable(l: &QLabel) { l.setTextInteractionFlags(Qt::TextInteractionFlag::TextSelectableByMouse); }
-/// Hasło skopiowane przez Lunę – widget Schowek go nie zapamiętuje.
-pub fn copy_secret(text: &str) { luna_base::txt::SECRET_CLIP().l().set(0, text); QGuiApplication::clipboard().setText(text); }
 /// Zmiana schowka: jeden nasłuch na program, z którego widgety mogą się wypisać.
 pub(crate) fn clipboard_changed() -> std::rc::Rc<Signal> {
     thread_local! { static S: std::cell::OnceCell<std::rc::Rc<Signal>> = const { std::cell::OnceCell::new() }; }

@@ -1,0 +1,70 @@
+//! Pełna historia (Ctrl+H): wyszukiwanie po tytule i adresie, grupy według dni, otwieranie, kopiowanie i usuwanie wpisów.
+use crate::{hooks::*, kit::*};
+use luna_base::{Store, days_from_civil, host_of, icon_path, split_ws, strip, thumb_path};
+use luna_core::{qt::*, *};
+use luna_ui::*;
+use std::{cell::RefCell, collections::{HashMap, HashSet}};
+use Qt::{ContextMenuPolicy::CustomContextMenu, ItemDataRole::UserRole};
+
+const MONTHS: [&str; 12] = ["stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca", "lipca", "sierpnia", "września", "października", "listopada", "grudnia"];
+class! { pub struct HistoryDialog(QDialog) { pub d: LunaDialog, b: Br, store: Store, pub search: QLineEdit, pub grid_btn: QToolButton, pub count: QLabel, pub list: QListWidget, pub grid: QListWidget, views: QStackedWidget, icons: RefCell<HashMap<String, QIcon>>, t: QTimer } }
+/// „Dziś”, „Wczoraj”, „3 maja”, „3 maja 2024”; bez daty – „Wcześniej”.
+fn day_label(t: f64) -> String {
+    if t == 0.0 { return "Wcześniej".into(); } let p = parts(t); let (d, now) = (days_from_civil(p[0], p[1], p[2]), today());
+    if d == now { return "Dziś".into(); } if d == now - 1 { return "Wczoraj".into(); }
+    let n = format!("{} {}", p[2], MONTHS[(p[1] - 1).clamp(0, 11) as usize]); if p[0] != luna_base::civil_from_days(now).0 { format!("{n} {}", p[0]) } else { n }
+}
+fn hour(t: f64) -> String { if t == 0.0 { return String::new(); } let p = parts(t); format!("{:02}:{:02}", p[3], p[4]) }
+impl HistoryDialog {
+    pub fn new(b: &Br) -> HistoryDialog {
+        let d = LunaDialog::new(b.window(), "Historia", "history", DlgOpts { size: (860, 660), ..DlgOpts::default() }); let (w, store) = (d.w, b.store()); let search = glass_in("Szukaj w historii (tytuł lub adres)…"); search.setClearButtonEnabled(true); d.head_widget(&search, true);
+        let gb = QToolButton::new(); gb.setObjectName(b"acct"); gb.setCheckable(true); gb.setIcon(&glyph("grid")); gb.setIconSize(&QSize::new_i_i(18, 18)); gb.setFixedSize_i_i(34, 34); gb.setToolTip("Miniatury stron / lista"); hand(&gb);
+        let thumbs = store.feature("history_thumbs"); gb.setVisible(thumbs); gb.setChecked(thumbs && store.settings.get("history_grid").b_or(true)); d.head_widget(&gb, false);
+        let count = lbl("", "muted2"); d.body.addWidget(count); let list = row_list(true); let grid = QListWidget::new(); grid.setObjectName(b"thumbgrid"); grid.setViewMode(QListViewE::ViewMode::IconMode);
+        grid.setIconSize(&QSize::new_i_i(208, 130)); grid.setGridSize(&QSize::new_i_i(232, 186)); grid.setWordWrap(true); grid.setResizeMode(QListViewE::ResizeMode::Adjust); grid.setMovement(QListViewE::Movement::Static); grid.setUniformItemSizes(true);
+        grid.setSelectionMode(QAbstractItemViewE::SelectionMode::ExtendedSelection); grid.setVerticalScrollMode(QAbstractItemViewE::ScrollMode::ScrollPerPixel); grid.setFrameShape(QFrameE::Shape::NoFrame); grid.viewport().setAutoFillBackground(false);
+        let views = QStackedWidget::new(); views.setObjectName(b"clear"); views.addWidget(list); views.addWidget(grid); views.setCurrentIndex(gb.isChecked() as i64); d.panel(&views, "history", "", ""); let t = QTimer::new_Object(w); t.setSingleShot(true);
+        let me = HistoryDialog::make(w, d.clone(), b.clone(), store, search, gb, count, list, grid, views, RefCell::default(), t);
+        search.on_textChanged(move |_| t.start_i(150)); t.on_timeout(bind!(me, | | me.fill())); gb.on_toggled(bind!(me, |on| { me.store.settings.set("history_grid", on); me.store.save_soon(); me.views.setCurrentIndex(on as i64); me.fill(); }));
+        for l in [list, grid] { l.on_itemActivated(bind!(me, |i| me.open(&i, false))); l.setContextMenuPolicy(CustomContextMenu); l.on_customContextMenuRequested(bind!(me, |p| me.menu(&p, &l))); shortcut("Delete", l, bind!(me, | | me.remove_selected())); }
+        d.footer(vec![primary("Otwórz", bind!(me, | | for i in me.selected() { me.open(&i, false); })), btn("Usuń zaznaczone", bind!(me, | | me.remove_selected()))], vec![btn("Wyczyść całą historię…", bind!(me, | | me.clear_all()))]);
+        shortcut("Ctrl+F", w, move || { search.setFocus(); search.selectAll(); }); me.fill(); search.setFocus(); me
+    }
+    fn icon(&self, url: &str) -> QIcon {
+        let h = host_of(url); if let Some(i) = self.icons.borrow().get(&h) { return i.clone(); }
+        let p = icon_path(url); let i = if p.exists() { QIcon::new_s(&p.to_string_lossy()) } else { glyph_c("app", "#8c8c8c") }; self.icons.borrow_mut().insert(h, i.clone()); i
+    }
+    fn thumb(&self, url: &str) -> QIcon {
+        let f = thumb_path(url); if f.exists() { return QIcon::new_s(&f.to_string_lossy()); }
+        let pm = QPixmap::new_i_i(208, 130); pm.fill_Color(&col("#161616")); let p = Pt::aa(&pm); self.icon(url).paint(&p, &QRect::new_i_i_i_i(88, 49, 32, 32)); drop(p); QIcon::new_Pixmap(&pm)
+    }
+    pub fn fill(&self) {
+        let raw = self.search.text(); let q = strip(&raw).to_lowercase(); let words = split_ws(&q); self.list.clear(); self.grid.clear(); let grid = self.views.currentIndex() == 1; let (mut shown, mut last) = (0, String::new()); let all = self.store.history();
+        for h in all.iter() {
+            let (name, url, t) = (h.get("name").s(), h.get("url").s(), h.get("t").f()); let hay = format!("{name} {url}").to_lowercase(); if !words.iter().all(|w| hay.contains(w)) { continue; }
+            let title = if name.is_empty() { host_of(&url) } else { name };
+            if grid {
+                if shown < 300 {
+                    let long = title.chars().count() > 30; let cut: String = title.chars().take(30).collect(); let time = hour(t);
+                    let it = QListWidgetItem::new_Icon_s(&self.thumb(&url), &format!("{cut}{}\n{}{}{time}", if long { "…" } else { "" }, day_label(t), if time.is_empty() { "" } else { ", " })); it.setData(UserRole, &url[..].into()); it.setToolTip(&url); self.grid.addItem(it);
+                }
+                shown += 1; continue;
+            }
+            let day = day_label(t); if day != last { self.list.addItem(head_item(&day)); last = day; }
+            self.list.addItem(row_item(&title, Row { sub: &short_url(&url), side: &hour(t), icon: Some(self.icon(&url)), data: V::from(&url[..]), tip: &url, ..Row::default() })); shown += 1;
+        }
+        let n = all.len(); self.count.setText(&if q.is_empty() { format!("{n} {} w historii", if n == 1 { "strona" } else { "stron" }) } else { format!("Znaleziono {shown} z {n}") }); self.count.setVisible(n > 0);
+        if q.is_empty() { self.d.show_empty(shown == 0, Some(("Historia jest pusta", "Odwiedzone strony pojawią się tutaj, pogrupowane według dni."))); } else { self.d.show_empty(shown == 0, Some(("Brak wyników", &format!("Nic w historii nie pasuje do „{}”.", strip(&raw))))); }
+    }
+    fn selected(&self) -> Vec<QListWidgetItem> { selected_items(if self.views.currentIndex() == 1 { &self.grid } else { &self.list }).into_iter().filter(|i| user_data(i).truthy()).collect() }
+    fn open(&self, it: &QListWidgetItem, same_tab: bool) { let u = user_data(it).s(); if u.is_empty() { return; } if same_tab { self.b.go(&u); } else { self.b.open_url_new_tab(&u); } self.w.accept(); }
+    fn menu(&self, pos: &QPoint, l: &QListWidget) {
+        let it = l.itemAt(pos); let url = user_data(&it).s(); if url.is_empty() { return; } if !it.isSelected() { l.clearSelection(); it.setSelected(true); } let host = host_of(&url); let me = self.clone(); let m = QMenu::new_Widget(self.w);
+        m.addAction_Icon_s_cb(&glyph("plus"), "Otwórz w nowej karcie", bind!(me, | | me.open(&it, false))); m.addAction_Icon_s_cb(&glyph("external"), "Otwórz w bieżącej karcie", bind!(me, | | me.open(&it, true))); m.addAction_Icon_s_cb(&glyph("copy"), "Kopiuj link", move || QGuiApplication::clipboard().setText(&url));
+        m.addSeparator(); m.addAction_Icon_s_cb(&glyph("trash"), "Usuń z historii", bind!(me, | | me.remove_selected())); let t = format!("Usuń wszystko z {host}"); m.addAction_Icon_s_cb(&glyph("trash"), &t, bind!(me, | | me.remove(|h| host_of(&h.get("url").s()) == host)));
+        m.exec_Point(&l.viewport().mapToGlobal(pos)); m.deleteLater();
+    }
+    fn remove(&self, pred: impl Fn(&V) -> bool) { self.store.remove_history(pred); self.fill(); }
+    pub fn remove_selected(&self) { let u: HashSet<String> = self.selected().iter().map(|i| user_data(i).s()).collect(); if !u.is_empty() { self.remove(|h| u.contains(&h.get("url").s())); } }
+    fn clear_all(&self) { if luna_confirm(self.w, "Wyczyścić historię?", "Cała historia przeglądania i sekcja „Ostatnie” zostaną usunięte. Tej operacji nie można cofnąć.", "Wyczyść", "trash") { self.store.clear_history(); self.fill(); } }
+}

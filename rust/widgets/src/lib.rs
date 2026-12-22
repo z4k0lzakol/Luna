@@ -1,7 +1,7 @@
 //! Luna: widgety paneli bocznych, Rynek Widgetów, odczyt systemu, kody QR, sterowanie muzyką Windows.
 mod kit;
 pub mod audio; pub mod basic; pub mod calc; pub mod feed; pub mod fmt; pub mod hooks; pub mod info; pub mod market; pub mod media; pub mod place; pub mod qr; pub mod sysinfo; pub mod tools;
-pub use basic::*; pub use calc::{calc_fmt, safe_eval}; pub use hooks::*; pub use kit::copy_secret; pub use market::WidgetMarket; pub use media::{MediaCmd, MediaSession, MediaState, MediaUpdate}; pub use place::WeatherPlaceDialog;
+pub use basic::*; pub use calc::{calc_fmt, safe_eval}; pub use hooks::*; pub use luna_ui::copy_secret; pub use market::WidgetMarket; pub use media::{MediaCmd, MediaSession, MediaState, MediaUpdate}; pub use place::WeatherPlaceDialog;
 pub use audio::AudioWidget; pub use info::*; pub use qr::{qr_matrix, qr_pixmap, qr_pixmap_ex}; pub use sysinfo::*; pub use tools::*;
 #[doc(hidden)] pub use kit::{test_find, test_send, test_trigger, test_freeze, test_offline};
 use luna_base::Store;

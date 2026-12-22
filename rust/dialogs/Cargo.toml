@@ -1,0 +1,18 @@
+[package]
+name = "luna-dialogs"
+version = "0.1.0"
+edition = "2024"
+authors = ["Kasper Stęclik"]
+license = "GPL-3.0-only"
+description = "Luna: ustawienia i okna (historia, zakładki, kopia, import, przewodnik, menedżer zadań…)"
+[dependencies]
+luna-adblock = { path = "../adblock" }
+luna-base = { path = "../base" }
+luna-core = { path = "../core" }
+luna-secure = { path = "../secure" }
+luna-ui = { path = "../ui" }
+unicode-normalization = "0.1"
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Power", "Win32_System_ProcessStatus", "Win32_System_Threading"] }
+[build-dependencies]
+cc = { version = "1", features = ["parallel"] }
