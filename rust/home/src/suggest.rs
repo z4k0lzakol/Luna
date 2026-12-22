@@ -142,12 +142,14 @@ impl SuggestController {
         if t.is_empty() || !self.store.feature("suggest") { self.hide(); return; }
         self.abort(); if n < 2 { self.net.borrow_mut().clear(); }
         self.rebuild();
-        if self.store.feature("suggest_net") && n >= 2 && !Self::looks_like_url(t) { self.timer.start_i(250); }   // debounce – zapytanie po 250 ms bez pisania
+        if self.net_on() && n >= 2 && !Self::looks_like_url(t) { self.timer.start_i(250); }   // debounce – zapytanie po 250 ms bez pisania
     }
+    /// Okno prywatne: wpisywany tekst nie wychodzi do wyszukiwarki, dopóki nie zostanie zatwierdzony.
+    fn net_on(&self) -> bool { self.store.feature("suggest_net") && !self.br.private() }
     /// Zapytanie do sieci o obecny tekst (woła je `timer`).
     pub fn fetch_net(&self) {
         let full = self.edit.text(); let mut t = strip(&full).to_owned();
-        if t.is_empty() || !self.store.feature("suggest") || !self.store.feature("suggest_net") { return; }
+        if t.is_empty() || !self.store.feature("suggest") || !self.net_on() { return; }
         let n = self.seq.get() + 1; self.seq.set(n);
         if let Some((_, _, q)) = app_match(&t) { if q.is_empty() || q.starts_with(['@', '#']) { return; } t = q; }
         let urls = txt::SUGGEST_URLS().d(); let eng = current_engine();

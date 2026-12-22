@@ -44,6 +44,7 @@ class Stos:
     def count(self): return len(self.b.karty)
     def widget(self, i): return self.b.karty[i]
 class Br(QWidget):
+    private = "LUNA_TEST_PRYWATNE" in os.environ
     suggest_popup, _suggest_choose, hide_suggest = Browser.suggest_popup, Browser._suggest_choose, Browser.hide_suggest
     def __init__(self, store):
         super().__init__(); self.store = store; self._suggest = None; self.karty = []; self.nr = 0; self.stack = Stos(self); self._closed = []; self.ws = "Główna"; self.strona = None

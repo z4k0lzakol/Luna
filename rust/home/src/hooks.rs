@@ -28,6 +28,8 @@ pub trait HomeBrowser {
     /// Samo okno – rodzic wyskakujących okienek i punkt odniesienia dla ich położenia.
     fn window(&self) -> QWidget;
     fn store(&self) -> Store;
+    /// Okno prywatne (`private`): podpowiedzi nie wysyłają wpisywanego tekstu do sieci.
+    fn private(&self) -> bool;
     /// Wspólne okienko podpowiedzi tego okna (pole `_suggest`): trzymaj w oknie `SuggestSlot::default()`.
     fn suggest(&self) -> &SuggestSlot;
     /// Pasek adresu (`address`).

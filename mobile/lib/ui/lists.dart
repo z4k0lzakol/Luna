@@ -295,7 +295,7 @@ class SettingsScreen extends StatelessWidget {
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Podpowiedzi z sieci'),
-              subtitle: const Text('Wpisywany tekst trafia do wyszukiwarki po propozycje. Wyłącz dla pełnej prywatności.',
+              subtitle: const Text('Wpisywany tekst trafia do wyszukiwarki po propozycje (nigdy z karty prywatnej). Wyłącz dla pełnej prywatności.',
                   style: TextStyle(color: C.muted, fontSize: 12.5)),
               value: s.suggestNet,
               onChanged: (v) {

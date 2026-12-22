@@ -3150,7 +3150,7 @@ FEATURES = {  # id: (nazwa, opis, domyślnie)
     "right": ("Prawy panel boczny", "Pokazuje widgety przypisane do prawej strony.", True),
     "everywhere": ("Panele także na stronach WWW", "Domyślnie panele są widoczne tylko na ekranie głównym.", False),
     "suggest": ("Podpowiedzi wyszukiwania", "Lista pod paskiem adresu: historia, kafelki i otwarte karty (lokalnie, bez sieci).", True),
-    "suggest_net": ("Podpowiedzi z sieci", "Wysyła wpisywany tekst do wybranej wyszukiwarki po propozycje. Wyłącz dla pełnej prywatności.", True),
+    "suggest_net": ("Podpowiedzi z sieci", "Wysyła wpisywany tekst do wybranej wyszukiwarki po propozycje (nigdy w oknie prywatnym). Wyłącz dla pełnej prywatności.", True),
     "dark_pages": ("Ciemny tryb stron", "Jasne strony wyświetlają się w ciemnych kolorach, jak reszta Luny (strony z własnym "
                    "ciemnym motywem zostają bez zmian). Wyjątki ustawisz dla pojedynczych stron w menu lub w Wyglądzie.", False),
     "vertical_tabs": ("Panel kart przypięty po lewej", "Lista kart z grupami na stałe po lewej stronie zamiast paska kart u góry. "
@@ -7830,12 +7830,15 @@ class SuggestController(QObject):
             self.hide(); return
         self.abort(); self.net = [] if len(t) < 2 else self.net
         self.rebuild()
-        if self.store.feature("suggest_net") and len(t) >= 2 and not self.looks_like_url(t):
+        if self.net_on() and len(t) >= 2 and not self.looks_like_url(t):
             self.timer.start(250)    # debounce – zapytanie po 250 ms bez pisania
+
+    def net_on(self):   # okno prywatne: wpisywany tekst nie wychodzi do wyszukiwarki, dopóki nie zostanie zatwierdzony
+        return self.store.feature("suggest_net") and not self.br.private
 
     def fetch_net(self):
         t = self.edit.text().strip()
-        if not t or not self.store.feature("suggest") or not self.store.feature("suggest_net"):
+        if not t or not self.store.feature("suggest") or not self.net_on():
             return
         self.seq += 1; n = self.seq
         app = app_match(t)

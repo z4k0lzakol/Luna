@@ -24,6 +24,7 @@ impl std::ops::Deref for O { type Target = Okno; fn deref(&self) -> &Okno { &sel
 impl HomeBrowser for O {
     fn window(&self) -> QWidget { self.w }
     fn store(&self) -> Store { self.store.clone() }
+    fn private(&self) -> bool { std::env::var_os("LUNA_TEST_PRYWATNE").is_some() }
     fn suggest(&self) -> &SuggestSlot { &self.slot }
     fn address(&self) -> QLineEdit { self.address }
     fn tabs(&self) -> Vec<QWidget> { self.karty.borrow().iter().map(|k| k.w).collect() }

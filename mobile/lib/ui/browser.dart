@@ -695,7 +695,9 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
   void _typed(String v) {
     setState(() => _sugg = s.suggest(v).take(3).toList());
     _netT?.cancel();
-    if (!s.suggestNet || v.trim().length < 2 || v.contains('://')) {
+    // karta prywatna: wpisywany tekst nie wychodzi do wyszukiwarki, dopóki nie zostanie zatwierdzony
+    final private = (s.byId(_editId ?? '') ?? s.current).private;
+    if (!s.suggestNet || private || v.trim().length < 2 || v.contains('://')) {
       if (_net.isNotEmpty) setState(() => _net = []);
       return;
     }
