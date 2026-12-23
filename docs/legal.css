@@ -1,15 +1,16 @@
 /* Wspólny wygląd stron prawnych Luny (polityka prywatności, regulamin, licencje) – jak strona główna */
-:root { --bg:#0a0a0a; --card:#141414; --line:#232323; --line2:#2e2e2e; --fg:#d9d9d9; --hi:#f4f4f4; --muted:#8c8c8c; --link:#9cb6ff; }
+@font-face { font-family:"Inter Luna"; src:url(fonts/inter-luna.woff2) format("woff2"); font-weight:100 900; font-display:swap; }
+:root { --bg:#070708; --card:#141414; --line:#232323; --line2:#2e2e2e; --fg:#d9d9d9; --hi:#f2f1ee; --muted:#8c8c8c; --link:#f2f1ee; }
 * { box-sizing:border-box; }
 html { scroll-behavior:smooth; }
-body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.7 "Segoe UI", system-ui, -apple-system, sans-serif;
+body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.7 "Inter Luna","Segoe UI", system-ui, -apple-system, sans-serif;
        -webkit-font-smoothing:antialiased; }
-a { color:var(--link); text-decoration:none; } a:hover { text-decoration:underline; }
+a { color:var(--link); text-decoration:none; } p a, li a, td a { text-decoration:underline; text-decoration-color:#5a5a62; text-underline-offset:.2em; } a:hover { text-decoration:underline; text-decoration-color:currentColor; }
 img { max-width:100%; height:auto; display:block; }
 code { font-family:Consolas, "Cascadia Mono", monospace; background:#181818; border:1px solid var(--line); padding:1px 6px;
        border-radius:6px; font-size:14px; }
 
-nav { position:sticky; top:0; z-index:10; background:rgba(10,10,10,.85); backdrop-filter:blur(12px); border-bottom:1px solid var(--line); }
+nav { position:sticky; top:0; z-index:10; background:rgba(7,7,8,.85); backdrop-filter:blur(12px); border-bottom:1px solid var(--line); }
 nav .wrap { display:flex; align-items:center; gap:22px; height:60px; }
 .wrap { max-width:1060px; margin:0 auto; padding:0 20px; }
 .brand { display:flex; align-items:center; gap:10px; font-weight:600; color:var(--hi); font-size:18px; }
