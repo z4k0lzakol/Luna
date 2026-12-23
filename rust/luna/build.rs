@@ -28,7 +28,7 @@ fn resources(ico: &[u8], ver: &str) -> Vec<u8> {
     res(&mut o, 14, 1, 0, &group);
     let p: Vec<u32> = ver.split('.').map(|x| x.parse().unwrap_or(0)).chain([0; 4]).take(4).collect(); let (hi, lo) = (p[0] << 16 | p[1], p[2] << 16 | p[3]);
     let fixed: Vec<u8> = [0xfeef04bd, 0x10000, hi, lo, hi, lo, 0x3f, 0, 0x40004, 1, 0, 0, 0].iter().flat_map(|x: &u32| x.to_le_bytes()).collect();
-    let texts: Vec<Vec<u8>> = [("CompanyName", "Luna"), ("FileDescription", "Luna – przeglądarka"), ("FileVersion", ver), ("InternalName", "Luna"), ("LegalCopyright", "Luna – GNU GPL v3"), ("OriginalFilename", "Luna.exe"), ("ProductName", "Luna"), ("ProductVersion", ver)]
+    let texts: Vec<Vec<u8>> = [("CompanyName", "Kasper Stęclik"), ("FileDescription", "Luna – przeglądarka"), ("FileVersion", ver), ("InternalName", "Luna"), ("LegalCopyright", "Kasper Stęclik – GNU GPL v3"), ("OriginalFilename", "Luna.exe"), ("ProductName", "Luna"), ("ProductVersion", ver)]
         .iter().map(|(k, v)| block(k, true, &wide(v), &[])).collect();
     let strings = block("StringFileInfo", true, &[], &[block("041504B0", true, &[], &texts)]);
     let vars = block("VarFileInfo", true, &[], &[block("Translation", false, &[0x15, 0x04, 0xb0, 0x04], &[])]);

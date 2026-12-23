@@ -14,7 +14,7 @@ AppId={{6F1B9C2E-3D4A-4E8B-9C7D-2A5E1F0B8C31}
 AppName=Luna
 AppVersion={#AppVersion}
 AppVerName=Luna {#AppVersion}
-AppPublisher=Luna
+AppPublisher=Kasper Stęclik
 AppPublisherURL=https://z4k0lzakol.github.io/Luna/
 AppSupportURL=https://github.com/z4k0lzakol/Luna/issues
 AppUpdatesURL=https://github.com/z4k0lzakol/Luna/releases/latest
@@ -46,6 +46,10 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[InstallDelete]
+; biblioteki dawnej Luny (w Pythonie) – po aktualizacji niepotrzebne
+Type: filesandordirs; Name: "{app}\_internal"
 
 [Icons]
 Name: "{autoprograms}\Luna"; Filename: "{app}\Luna.exe"

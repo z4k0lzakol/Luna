@@ -33,6 +33,8 @@ fn go() {
     for _ in 0..3 { let t = Instant::now(); let pm = b.ui.bg.w.grab(); let x = t.elapsed().as_millis(); let t = Instant::now(); b.view_change(false); b.view_change(true); println!("grab {x} ms ({}), osłona {} ms", pm.width(), t.elapsed().as_millis()); pump(700, || {}); }
     for _ in 0..6 { b.activate(&dom); pump(25, || {}); b.activate(&str_); pump(25, || {}); } pump(500, || {}); ok(b.is_cur(&str_) && b.ui.stack.width() == szer, "szybkie przełączanie");
     b.activate(&dom); pump(600, || {});
+    let baza = b.ui.stack.width(); let mut ile = 0; for n in 0..30 { let ai = n % 3 == 0; for _ in 0..2 { if ai { b.toggle_assistant() } else { b.toggle_webapps() } pump(if n % 4 == 3 { 120 } else { 430 }, || {}); } pump(420, || {}); if b.ui.stack.width() != baza { ile += 1; } }
+    println!("panele 30× tam i z powrotem: źle {ile}"); ok(ile == 0, "po zamknięciu panelu środek wraca na miejsce");
     for (co, i) in [("komunikatory", 1), ("asystent", 0)] {
         let klik = || if i == 1 { b.toggle_webapps() } else { b.toggle_assistant() }; let p = if i == 1 { b.apps() } else { b.ai() }.w;
         for ruch in ["otwarcie", "zamknięcie"] {

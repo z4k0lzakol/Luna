@@ -1,4 +1,4 @@
-"""Pakiet MSIX Luny dla Sklepu Microsoft – z gotowego folderu dist/Luna (PyInstaller).
+"""Pakiet MSIX Luny dla Sklepu Microsoft – z gotowego folderu dist/Luna (packaging/zbuduj_rust.ps1).
 
 Użycie:  python packaging/msix/build_msix.py --version 1.0.18 [--name ...] [--publisher ...] [--publisher-name ...]
          [--display-name ...]
@@ -88,7 +88,7 @@ def main():
     a = ap.parse_args()
     name = a.name or TEST_NAME
     publisher = a.publisher or TEST_PUBLISHER
-    publisher_name = a.publisher_name or "Luna"
+    publisher_name = a.publisher_name or "Kasper Stęclik"
     ver = msix_version(a.version)
     out = Path(a.out); stage = out / "pakiet"
     shutil.rmtree(stage, ignore_errors=True)
@@ -97,7 +97,7 @@ def main():
     else:
         src = Path(a.src)
         if not (src / "Luna.exe").is_file():
-            raise SystemExit(f"Brak {src / 'Luna.exe'} – najpierw zbuduj Lunę (PyInstaller)")
+            raise SystemExit(f"Brak {src / 'Luna.exe'} – najpierw zbuduj Lunę (packaging/zbuduj_rust.ps1)")
         shutil.copytree(src, stage)
     (stage / "AppxManifest.xml").write_text(manifest(name, publisher, publisher_name, ver, a.display_name or "Luna"), encoding="utf-8")
     make_assets(stage / "Assets")

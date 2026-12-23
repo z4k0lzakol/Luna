@@ -53,18 +53,18 @@ pub fn screen_dialog(win: &QWidget, host: &str, screens: &[String], windows: &[S
 
 class! {
     /// Powiadomienia stron (Notification API) jako dymki systemu Windows; kliknięcie pokazuje kartę strony.
-    pub struct SiteNotifications(QObject) { tray: QSystemTrayIcon, last: Cell<QWebEngineNotification>, cb: RefCell<Option<Rc<dyn Fn()>>> }
+    pub struct SiteNotifications(QObject) { tray: QSystemTrayIcon, last: Cell<QWebEngineNotification>, nr: Cell<u64>, cb: RefCell<Option<Rc<dyn Fn()>>> }
 }
 thread_local! { static INST: RefCell<W<SiteNotifications>> = RefCell::new(W::none()); }
 impl SiteNotifications {
     fn inst() -> SiteNotifications {
         if let Some(s) = INST.with(|i| i.borrow().up()) { return s; }
         let w = QObject::new_Object(app()); let tray = QSystemTrayIcon::new_Icon_Object(&app_icon(), w); tray.setToolTip("Luna");
-        let me = SiteNotifications::make(w, tray, Cell::new(QWebEngineNotification::null()), RefCell::new(None)); tray.on_messageClicked(bind!(me, | | me.clicked()));
+        let me = SiteNotifications::make(w, tray, Cell::new(QWebEngineNotification::null()), Cell::new(0), RefCell::new(None)); tray.on_messageClicked(bind!(me, | | me.clicked()));
         INST.with(|i| *i.borrow_mut() = me.weak()); me
     }
     fn set(&self, n: QWebEngineNotification, cb: Option<Rc<dyn Fn()>>) {
-        let old = self.last.replace(n); if !old.is_null() && old.0 != n.0 { old.deleteLater(); }
+        let (old, nr) = (self.last.replace(n), self.nr.replace(if n.is_null() { 0 } else { serial(n.0) })); if !old.is_null() && old.0 != n.0 && alive(old.0) && serial(old.0) == nr { old.deleteLater(); }
         let old = self.cb.replace(cb); drop(old); if !self.tray.isVisible() { self.tray.show(); }
     }
     /// Dymek systemu od samej Luny (np. koniec pobierania); kliknięcie wywołuje `on_click`.

@@ -104,14 +104,15 @@ impl Browser {
         p.show_for(Some(&t).filter(|t| !self.is_cur(t)), &title, &info, &b.mapToGlobal(&QPoint::new_i_i(r.left(), r.bottom() + 6)));
     }
     /// Miniatura do podglądu – jedno zdjęcie strony w chwili jej opuszczania (bez pracy w tle).
-    fn snap(&self, t: &Tab) {
-        let Some(w) = t.web_widget().filter(|w| !t.on_home() && w.isVisible()) else { return }; let pm = w.grab(); if pm.isNull() || pm.width() <= 40 { return; }
+    fn snap(&self, t: &Tab, shot: Option<QPixmap>) {
+        let Some(w) = t.web_widget().filter(|w| !t.on_home() && w.isVisible()) else { return };
+        let pm = match shot { Some(s) => { let (d, o) = (s.devicePixelRatio(), w.mapTo(self.ui.bg.w, &QPoint::new_i_i(0, 0))); let k = |x: i64| (x as f64 * d).round() as i64; s.copy_i_i_i_i(k(o.x()), k(o.y()), k(w.width()), k(w.height())) } None => w.grab() }; if pm.isNull() || pm.width() <= 40 { return; }
         let pm = pm.scaledToWidth_i_TransformationMode(260, Qt::TransformationMode::SmoothTransformation); *t.thumb.borrow_mut() = Some(pm.copy_i_i_i_i(0, 0, 260, pm.height().min(160)));
     }
     pub fn on_tab_changed(&self, i: i64) {
         let prev = self.s.prev.borrow().as_ref().and_then(|w| w.up()).filter(|p| self.has(p)); let old = self.s.preview.borrow().clone(); if let Some(p) = old { p.w.hide(); }
-        if let Some(p) = &prev { p.last_active.set(now()); self.snap(p); if self.saving() && self.tab(i).is_some_and(|t| t != *p) { for v in p.views() { safe_js(&v.w, PAUSE_VIDEO_JS); } } }   // na baterii film w opuszczonej karcie się zatrzymuje
-        let cross = match (&prev, self.tab(i)) { (Some(p), Some(t)) => p.on_home() != (t.on_home() && t.pending.borrow().is_empty()), _ => false }; if cross { self.view_change(false); }
+        if let Some(p) = &prev { p.last_active.set(now()); if self.saving() && self.tab(i).is_some_and(|t| t != *p) { for v in p.views() { safe_js(&v.w, PAUSE_VIDEO_JS); } } }   // na baterii film w opuszczonej karcie się zatrzymuje
+        let cross = match (&prev, self.tab(i)) { (Some(p), Some(t)) => p.on_home() != (t.on_home() && t.pending.borrow().is_empty()), _ => false }; let shot = if cross { self.view_change_shot(false) } else { None }; if let Some(p) = &prev { self.snap(p, shot); }
         if let Some(t) = self.tab(i) {
             self.ui.stack.setCurrentIndex(i); if prev.as_ref() != Some(&t) { *self.s.before_last.borrow_mut() = prev.as_ref().map_or_else(W::none, |p| p.weak()); } *self.s.prev.borrow_mut() = Some(t.weak());
             if t.asleep.get() || !t.pending.borrow().is_empty() { t.wake(); self.decorate(&t); } t.last_active.set(now());

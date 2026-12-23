@@ -34,7 +34,7 @@ impl TourArt {
     pub fn show_kind(&self, kind: &str) {
         self.stop(); *self.kind.borrow_mut() = kind.into(); self.k.set(0.0); let me = self.clone();
         let t = Tween::new(&self.w, bind!(me, |v| { me.k.set(1.0 - f64::cbrt(1.0 - v)); me.w.update(); }), 1400, None);   // `Tween` hamuje (OutCubic) – odwrotność daje równy postęp
-        let old = self.tw.replace(Some(t.clone())); if let Some(o) = old { o.w.deleteLater(); } t.start();
+        let old = self.tw.replace(Some(t.clone())); if let Some(o) = old { o.stop(false); } t.start();
     }
     pub fn stop(&self) { let t = self.tw.borrow().clone(); if let Some(t) = t { t.stop(false); } }
     pub fn running(&self) -> bool { self.tw.borrow().as_ref().is_some_and(|t| t.running()) }
@@ -200,7 +200,7 @@ impl LunaTour {
         while self.keys.count() > 0 { let it = self.keys.takeAt(0); let w = it.widget(); if !w.is_null() { w.deleteLater(); } it.delete(); }
         for k in s.at(4).l().strs() { let l = QLabel::new_s(&k); l.setObjectName(b"tkey"); self.keys.addWidget(l); } self.keys.addStretch_i(1);
         let last = i + 1 == n; self.next.setText(if last { "Zaczynamy" } else { "Dalej" }); self.back.setVisible(i > 0); self.skip.setVisible(!last); self.setup.setVisible(last); self.dots.setText(&dots(n, i, "#f3eee6", "#333333", 14, "&nbsp;"));
-        self.art.show_kind(&s.at(0).s()); let old = self.fade.borrow_mut().take(); if let Some(o) = old { o.stop(false); o.w.deleteLater(); }
+        self.art.show_kind(&s.at(0).s()); let old = self.fade.borrow_mut().take(); if let Some(o) = old { o.stop(false); }
         self.eff.setOpacity(0.0); let e = self.eff; let t = Tween::new(&self.w, move |v| e.setOpacity(v), 420, None); *self.fade.borrow_mut() = Some(t.clone()); t.start(); if sound { ui_sound(&format!("pop{}", i % 5), 0.4, 0); }
     }
     pub fn finish(&self) { let st = self.b.store(); st.settings.set("tour_seen", true); st.settings.set("onboarded", true); st.save_soon(); self.w.accept(); }

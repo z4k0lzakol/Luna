@@ -55,15 +55,17 @@ impl Browser {
     pub fn update_sidebars_soon(&self) { self.ui.sb_t.start_i(40); }
     /// Przejście ekran główny ↔ strona. Przed zmianą: obraz obecnego widoku kładzie się na wierzch. Po zmianie: panele boczne
     /// od razu dostają docelowy układ (bez przeskoku o ich szerokość), a obraz miękko znika – silnik ma czas narysować stronę.
-    pub fn view_change(&self, done: bool) {
-        if self.parts.get().is_none() || !self.s.laid.get() || !self.w.isVisible() { return; }
+    pub fn view_change(&self, done: bool) { self.view_change_shot(done); }
+    /// To samo; przy zmianie zwraca świeży obraz całego obszaru (podgląd karty wycina z niego swój fragment, bez drugiego zrzutu).
+    pub fn view_change_shot(&self, done: bool) -> Option<QPixmap> {
+        if self.parts.get().is_none() || !self.s.laid.get() || !self.w.isVisible() { return None; }
         if done {   // jeden raz na całą zmianę: nowa karta z linkiem przechodzi po drodze przez swój ekran główny
-            if self.s.cover.borrow().as_ref().is_none_or(|c| !c.waiting()) { self.update_sidebars(None); return; }   // bez obrazu na wierzchu (animacje wyłączone) – od razu
-            if self.s.settling.replace(true) { return; }
-            return self.later(0, |b| { b.s.settling.set(false); b.update_sidebars(None); let c = b.s.cover.borrow().clone(); if let Some(c) = c { c.go(); } });
+            if self.s.cover.borrow().as_ref().is_none_or(|c| !c.waiting()) { self.update_sidebars(None); return None; }   // bez obrazu na wierzchu (animacje wyłączone) – od razu
+            if self.s.settling.replace(true) { return None; }
+            self.later(0, |b| { b.s.settling.set(false); b.update_sidebars(None); let c = b.s.cover.borrow().clone(); if let Some(c) = c { c.go(); } }); return None;
         }
-        if !feature_on("animations") || self.s.cover.borrow().as_ref().is_some_and(|c| c.waiting()) { return; }
-        let bf = self.ui.bg.w; let pm = bf.grab(); let old = self.s.cover.replace(None); if let Some(c) = old { c.drop_now(); } if !pm.isNull() { *self.s.cover.borrow_mut() = Some(FadeCover::new(&bf, &pm)); }
+        if !feature_on("animations") || self.s.cover.borrow().as_ref().is_some_and(|c| c.waiting()) { return None; }
+        let bf = self.ui.bg.w; let pm = bf.grab(); let old = self.s.cover.replace(None); if let Some(c) = old { c.drop_now(); } if pm.isNull() { return None; } *self.s.cover.borrow_mut() = Some(FadeCover::new(&bf, &pm)); Some(pm)
     }
 
     // --- tryb skupienia: bez paska kart, paneli i powiadomień komunikatorów; cichy dźwięk na koniec ---
@@ -173,7 +175,7 @@ impl Browser {
             else { let (g, pm) = (p.geometry(), p.grab()); p.hide(); let x = g.x(); (g, pm, x, full) };
         let lab = QLabel::new_Widget(bf.w); lab.setPixmap(&pm); lab.setAttribute_WidgetAttribute_b(Qt::WidgetAttribute::WA_TransparentForMouseEvents, true); lab.setGeometry_i_i_i_i(x0, g.y(), g.width(), g.height()); lab.show(); lab.raise_();
         let (y, me) = (g.y(), self); let done: Rc<dyn Fn()> = Rc::new(bind!(me, | | { lab.deleteLater(); if !cover.is_null() { cover.deleteLater(); } me.update_sidebars_soon(); }));
-        let t = Tween::new(&self.w, move |k| lab.move_i_i((x0 as f64 + (x1 - x0) as f64 * k) as i64, y), 300, Some(done)); let old = self.s.slide_tw.borrow_mut()[i].replace(t.clone()); if let Some(o) = old { o.w.deleteLater(); }
+        let t = Tween::new(&self.w, move |k| lab.move_i_i((x0 as f64 + (x1 - x0) as f64 * k) as i64, y), 300, Some(done)); let old = self.s.slide_tw.borrow_mut()[i].replace(t.clone()); if let Some(o) = old { o.stop(false); }
         t.start(); ui_sound(if show { "panel_open" } else { "panel_close" }, 0.6, 0);
     }
     /// To samo nad ekranem głównym: on nie jest stroną WWW, więc może zwężać się w każdej klatce – zegar, wyszukiwarka i kafelki
@@ -189,7 +191,7 @@ impl Browser {
         };
         self.update_sidebars(None);   // panele z widgetami zwijają się lub rozwijają w tym samym czasie
         let t = Tween::new(&self.w, move |k| { let x = (tgt as f64 * if show { k } else { 1.0 - k }).round() as i64; room(x); mv.setGeometry_i_i_i_i(bf.width() - x, 0, tgt, bf.height()); }, 300, Some(done));
-        let old = self.s.slide_tw.borrow_mut()[i].replace(t.clone()); if let Some(o) = old { o.w.deleteLater(); } t.start(); ui_sound(if show { "panel_open" } else { "panel_close" }, 0.6, 0);
+        let old = self.s.slide_tw.borrow_mut()[i].replace(t.clone()); if let Some(o) = old { o.stop(false); } t.start(); ui_sound(if show { "panel_open" } else { "panel_close" }, 0.6, 0);
     }
     /// Link logowania usługi AI (np. claude.ai/magic-link z e-maila) → otwiera się w panelu AI, nie w karcie, żeby to panel był
     /// zalogowany. true – link przejęty.

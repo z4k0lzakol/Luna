@@ -114,9 +114,10 @@ impl Tween {
     }
     pub fn start(&self) {
         if !feature_on("animations") { self.step(1.0); self.w.deleteLater(); self.finish(); return; }   // animacje wyłączone – od razu stan końcowy
-        self.fine.hold(self.ms); self.clock.start(); let me = self.clone(); self.t.start(move || alive(me.w.0) && { me.tick(); true }); self.step(0.0);
+        self.fine.hold(self.ms); self.clock.start(); let (me, nr) = (self.clone(), serial(self.w.0)); self.t.start(move || alive(me.w.0) && serial(me.w.0) == nr && { me.tick(); true }); self.step(0.0);
     }
-    /// `finish` – od razu stan końcowy (i `done`), jeśli animacja jeszcze trwała.
+    /// `finish` – od razu stan końcowy (i `done`), jeśli animacja jeszcze trwała. Zakończona sprząta się sama: NIE wołać na niej
+    /// `w.deleteLater()` – pod jej adresem może już być nowa animacja, która wtedy ginie przed pierwszą klatką.
     pub fn stop(&self, finish: bool) { if self.t.active() { self.end(); if finish { self.step(1.0); self.finish(); } } }
     pub fn running(&self) -> bool { self.t.active() }
     fn end(&self) { self.t.stop(); self.fine.release(); self.w.deleteLater(); }   // jednorazowa: po animacji znika, inaczej każda zostawałaby przy swoim widgecie

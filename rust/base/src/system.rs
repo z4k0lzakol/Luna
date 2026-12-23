@@ -215,10 +215,10 @@ pub const EXE_NAME: &str = "Luna.exe";   // Windows nie rozróżnia wielkości l
 fn env_or(n: &str) -> Option<String> { std::env::var_os(n).map(|x| x.to_string_lossy().into_owned()).filter(|x| !x.is_empty()) }
 pub fn install_dir() -> PathBuf { env_or("LUNA_INSTALL_DIR").map(PathBuf::from).unwrap_or_else(|| env_or("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(|| paths().base_home.clone()).join("Programs").join("Luna")).components().collect() }
 /// Zbudowana Luna na Windows, uruchomiona spoza folderu instalacji (np. z rozpakowanego .zip).
-/// Wersja w Rust jest na razie DODATKOWA: nie może podmienić zainstalowanej Luny (ten sam folder, wpis w rejestrze i skróty)
-/// ani przejąć roli domyślnej przeglądarki. Zmienić na `false`, gdy autor zdecyduje, jak ma być wydawana.
+/// Kompilacja próbna (zwykłe `cargo build`) działa OBOK zainstalowanej Luny: nie podmienia jej (ten sam folder, wpis w rejestrze
+/// i skróty) ani nie przejmuje roli domyślnej przeglądarki. Wydanie buduje packaging/zbuduj_rust.ps1 – ze zmienną LUNA_WYDANIE.
 /// Testy instalacji podają własny folder i klucz (LUNA_INSTALL_DIR + LUNA_INSTALL_REGKEY), więc je przepuszcza.
-pub const SIDE_BY_SIDE: bool = true;
+pub const SIDE_BY_SIDE: bool = option_env!("LUNA_WYDANIE").is_none();
 pub fn install_blocked() -> bool { SIDE_BY_SIDE && !cfg!(test) && !(env_or("LUNA_INSTALL_DIR").is_some() && env_or("LUNA_INSTALL_REGKEY").is_some()) }
 pub fn can_self_install() -> bool {
     if install_blocked() { return false; }
@@ -260,11 +260,12 @@ pub fn self_install(desktop: bool) -> Result<PathBuf, String> { if install_block
 pub(crate) fn install_from(src: &Path, desktop: bool) -> Result<PathBuf, String> {
     use win::*;
     let dst = install_dir(); let mut errs = vec![]; copy_tree(src, &dst, &mut errs); if !errs.is_empty() { return Err(errs.join("; ")); }
+    if !src.join("_internal").exists() { let _ = fs::remove_dir_all(dst.join("_internal")); }   // biblioteki dawnej Luny (w Pythonie) – ok. 300 MB, już niepotrzebne
     let exe = dst.join(EXE_NAME); let (start, desk) = shortcut_dirs(); fs::create_dir_all(&start).map_err(|e| e.to_string())?;
     make_shortcut(&start.join("Luna.lnk"), &exe)?; if desktop { make_shortcut(&desk.join("Luna.lnk"), &exe)?; }
     let (e, size) = (exe.to_string_lossy(), tree_size(&dst) / 1024);
     let k = Key::create(HKEY_CURRENT_USER, &install_key())?;
-    for (n, v) in [("DisplayName", "Luna"), ("DisplayVersion", txt::VERSION), ("Publisher", "Luna"), ("DisplayIcon", &format!("{e},0")), ("InstallLocation", &dst.to_string_lossy()), ("UninstallString", &format!("\"{e}\" --luna-uninstall")),
+    for (n, v) in [("DisplayName", "Luna"), ("DisplayVersion", txt::VERSION), ("Publisher", "Kasper Stęclik"), ("DisplayIcon", &format!("{e},0")), ("InstallLocation", &dst.to_string_lossy()), ("UninstallString", &format!("\"{e}\" --luna-uninstall")),
         ("URLInfoAbout", "https://z4k0lzakol.github.io/Luna/"), ("HelpLink", "https://github.com/z4k0lzakol/Luna/issues")] { k.set_sz(n, v)?; }
     for (n, v) in [("NoModify", 1), ("NoRepair", 1), ("EstimatedSize", size as u32)] { k.set_dword(n, v)?; }
     // rozpakowana Luna była już domyślną przeglądarką: linki mają otwierać zainstalowaną, a nie folder do usunięcia

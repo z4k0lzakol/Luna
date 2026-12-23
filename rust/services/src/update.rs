@@ -1,7 +1,7 @@
 //! Aktualizacje Luny: `Updater` (kopia z repozytorium git), `ReleaseCheck` (nowe wydanie na GitHubie) i `AutoInstaller`
 //! (pobranie, sprawdzenie sumy SHA-256 i podpisu, cicha instalacja).
 //!
-//! WAŻNE: wydania zawierają wersję w Pythonie. Dopóki `SIDE_BY_SIDE` jest włączone, wersja w Rust tylko sprawdza numer
+//! Kompilacja próbna (`SIDE_BY_SIDE`) tylko sprawdza numer
 //! wydania – niczego sama nie pobiera ani nie instaluje (`kind()` = None, `fetch`, `install` i `pull` odmawiają).
 use crate::{net::{self, Part}, proc};
 use luna_base::{exe_path, frozen, json_loads, list_profiles, mac_app_bundle, linux_app_folder, linux_appimage, msix_family, now, other_profiles_open, paths, strip, system, txt, version_tuple};

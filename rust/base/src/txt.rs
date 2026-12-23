@@ -2,7 +2,7 @@
 #![allow(non_snake_case)]
 use luna_core::V;
 macro_rules! dane { ($($(#[$m:meta])* pub fn $n:ident() = $s:expr;)*) => { $($(#[$m])* pub fn $n() -> V { thread_local! { static D: V = V::parse($s).unwrap(); } D.with(|d| d.clone()) })* } }
-pub const VERSION: &str = r#"1.0.20"#;
+pub const VERSION: &str = r#"1.1.0"#;
 pub const RELEASES_API: &str = r#"https://api.github.com/repos/z4k0lzakol/Luna/releases/latest"#;
 pub const RELEASES_URL: &str = r#"https://github.com/z4k0lzakol/Luna/releases/latest"#;
 pub const FIRST_RUN: bool = true;

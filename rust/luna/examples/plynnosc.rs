@@ -32,6 +32,8 @@ fn go() {
     b.new_tab(NewTab { activate: true, ..Default::default() }).go(&u); klatki(1500, |_| {}); let s = b.cur().unwrap();
     wypisz("strona → ekran główny", klik(900, || { b.activate(&dom); })); wypisz("ekran główny → strona", klik(900, || { b.activate(&s); }));
     wypisz("komunikatory przy stronie", klik(700, || b.toggle_webapps())); wypisz("komunikatory przy stronie: koniec", klik(700, || b.toggle_webapps()));
+    for _ in 0..3 { let t = Instant::now(); let hp = luna_home::HomePage::new(&b.store); let t1 = t.elapsed(); b.tabs_changed(); println!("  strona główna karty {:?}, tabs_changed {:?}", t1, t.elapsed() - t1); hp.w.deleteLater(); }
+    let t = Instant::now(); let nt = b.new_tab(NewTab { activate: true, ..Default::default() }); let t1 = t.elapsed(); testy::flush(); let t2 = t.elapsed(); QCoreApplication::processEvents(); println!("nowa karta w częściach: tworzenie {:?}, sprzątanie {:?}, układ i malowanie {:?}", t1, t2 - t1, t.elapsed() - t2); klatki(900, |_| {}); b.close_tab(&nt, false); klatki(600, |_| {});
     wypisz("nowa karta", klik(900, || { b.new_tab(NewTab { activate: true, ..Default::default() }); }));
     wypisz("menu Luny", klik(500, || b.show_burger())); b.ui.burger_m.close(); klatki(300, |_| {});
     let w = b.w; wypisz("zmiana rozmiaru okna", klatki(800, |n| if n % 4 == 0 { w.resize_i_i(1536 - (n as i64 % 200), 816) })); klatki(500, |_| {});

@@ -21,7 +21,7 @@ impl PanelSwitch {
     }
     /// Gałka startuje z poprzedniego panelu i dojeżdża na ten (po przełączeniu paneli).
     pub fn slide_in(&self, from: i64) {
-        let (a, b) = (from as f64, self.idx as f64); let old = self.tw.take(); if let Some(t) = old { t.stop(false); t.w.deleteLater(); }
+        let (a, b) = (from as f64, self.idx as f64); let old = self.tw.take(); if let Some(t) = old { t.stop(false); }
         if a == b { self.pos.set(b); self.w.update(); return; }
         let me = self.clone(); let t = Tween::new(&self.w, bind!(me, |k| { me.pos.set(a + (b - a) * k); me.w.update(); }), 260, None); *self.tw.borrow_mut() = Some(t.clone()); t.start();
     }
