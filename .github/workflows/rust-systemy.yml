@@ -79,6 +79,20 @@ jobs:
           X=""; [ "$RUNNER_OS" = Linux ] && X="xvfb-run -a"
           $X rust/target/debug/luna --luna-smoke-test; echo "kod $?"; cat "$LUNA_SMOKE_REPORT"; grep -q "^OK " "$LUNA_SMOKE_REPORT"
 
+      - name: Zrzuty okna
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          export HOME="$RUNNER_TEMP/Temp-okno" USERNAME=test; mkdir -p "$HOME" "$RUNNER_TEMP/zrzuty"
+          echo '{"kroki":[["guzik","Menu Luny",{"ms":1200}],["guzik","Widgety",{"ms":1200}],["ustawienia","look",{"ms":1200}],["ustawienia","features",{"ms":1200}]]}' > "$RUNNER_TEMP/kroki.json"
+          X=""; [ "$RUNNER_OS" = Linux ] && X="xvfb-run -a -s '-screen 0 1600x1000x24'"
+          eval "$X" rust/target/debug/examples/okno '"$RUNNER_TEMP/kroki.json"' '"$RUNNER_TEMP/zrzuty"' 1 2>&1 | tail -20
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: zrzuty-${{ matrix.name }}
+          path: ${{ runner.temp }}/zrzuty
+          if-no-files-found: ignore
       - name: Gotowy program
         if: ${{ !cancelled() }}
         run: |
