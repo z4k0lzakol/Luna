@@ -76,23 +76,38 @@ jobs:
       - name: Kompilacja
         working-directory: rust
         run: cargo build --workspace --all-targets --keep-going
+      - name: Pęk kluczy dla testów (macOS)
+        # testowy folder domowy nie ma pęku kluczy: bez niego macOS pokazuje okno z pytaniem i sejf haseł czeka bez końca
+        run: |
+          cat > "$RUNNER_TEMP/pek.sh" <<'KONIEC'
+          pek() {
+            [ "$RUNNER_OS" = macOS ] || return 0
+            local k="$HOME/Library/Keychains/login.keychain-db"; mkdir -p "$HOME/Library/Keychains" "$HOME/Library/Preferences"
+            [ -e "$k" ] || security create-keychain -p test "$k"
+            security list-keychains -d user -s "$k"; security default-keychain -d user -s "$k"
+            security set-keychain-settings "$k"; security unlock-keychain -p test "$k"; security default-keychain -d user
+          }
+          KONIEC
       - name: Testy jednostkowe
+        timeout-minutes: 20
         working-directory: rust
         run: |
-          export HOME_PRAWDZIWY="$HOME" CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}" RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}" HOME="$RUNNER_TEMP/dom"; mkdir -p "$HOME"
+          export HOME_PRAWDZIWY="$HOME" CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}" RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}" HOME="$RUNNER_TEMP/dom"; mkdir -p "$HOME"; . "$RUNNER_TEMP/pek.sh"; pek
           TZ=Europe/Warsaw QT_QPA_PLATFORM=offscreen cargo test --workspace --no-fail-fast
       - name: Próbne uruchomienie (wersja testowa)
         if: ${{ !cancelled() }}
+        timeout-minutes: 5
         run: |
-          export HOME="$RUNNER_TEMP/dom2" LUNA_SMOKE_REPORT="$RUNNER_TEMP/raport.txt"; mkdir -p "$HOME"
+          export HOME="$RUNNER_TEMP/dom2" LUNA_SMOKE_REPORT="$RUNNER_TEMP/raport.txt"; mkdir -p "$HOME"; . "$RUNNER_TEMP/pek.sh"; pek
           X=""; [ "$RUNNER_OS" = Linux ] && X="xvfb-run -a"
           $X rust/target/debug/luna --luna-smoke-test; echo "kod $?"; cat "$LUNA_SMOKE_REPORT"; grep -q "^OK " "$LUNA_SMOKE_REPORT"
 
       - name: Zrzuty okna
         if: ${{ !cancelled() }}
         continue-on-error: true
+        timeout-minutes: 8
         run: |
-          export HOME="$RUNNER_TEMP/Temp-okno" USERNAME=test; mkdir -p "$HOME" "$RUNNER_TEMP/zrzuty"
+          export HOME="$RUNNER_TEMP/Temp-okno" USERNAME=test; mkdir -p "$HOME" "$RUNNER_TEMP/zrzuty"; . "$RUNNER_TEMP/pek.sh"; pek
           echo '{"kroki":[["guzik","Menu Luny",{"ms":1200}],["guzik","Widgety",{"ms":1200}],["ustawienia","look",{"ms":1200}],["ustawienia","features",{"ms":1200}]]}' > "$RUNNER_TEMP/kroki.json"
           X=""; [ "$RUNNER_OS" = Linux ] && X="xvfb-run -a -s '-screen 0 1600x1000x24'"
           eval "$X" rust/target/debug/examples/okno '"$RUNNER_TEMP/kroki.json"' '"$RUNNER_TEMP/zrzuty"' 1 2>&1 | tail -20
@@ -143,13 +158,15 @@ jobs:
           hdiutil verify "$DMG"
       - name: Test gotowych plików i aktualizacji z Luny 1.0.20
         if: ${{ !cancelled() }}
+        timeout-minutes: 15
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          . "$RUNNER_TEMP/pek.sh"
           Q="$QT_DIR"; mv "$Q" "$Q.schowane"; trap 'mv "$Q.schowane" "$Q"' EXIT   # wraca, bo folder trafia do pamięci podręcznej
           unset LD_LIBRARY_PATH DYLD_FRAMEWORK_PATH QT_DIR   # gotowa Luna ma działać bez Qt w systemie
           V="${{ steps.ver.outputs.v }}"; X=""; [ "$RUNNER_OS" = Linux ] && X="xvfb-run -a"; mkdir -p "$RUNNER_TEMP/stara"
-          luna() { export HOME="$RUNNER_TEMP/dom-$1" LUNA_SMOKE_REPORT="$RUNNER_TEMP/raport-$1.txt"; shift; mkdir -p "$HOME"; : > "$LUNA_SMOKE_REPORT"; $X "$@" --luna-smoke-test || echo "kod $?"; cat "$LUNA_SMOKE_REPORT"; }
+          luna() { export HOME="$RUNNER_TEMP/dom-$1" LUNA_SMOKE_REPORT="$RUNNER_TEMP/raport-$1.txt"; shift; mkdir -p "$HOME"; pek; : > "$LUNA_SMOKE_REPORT"; $X "$@" --luna-smoke-test || echo "kod $?"; cat "$LUNA_SMOKE_REPORT"; }
           nowa() { luna "$@"; grep -q "^OK $V" "$LUNA_SMOKE_REPORT" || { echo "::error::Nie działa: $2"; exit 1; }; }
           pliki() { ls -A "$RUNNER_TEMP/dom-akt" | grep '^\.luna' | grep -v '\.lock$' | sort; }
           D="$HOME"
@@ -166,7 +183,7 @@ jobs:
           echo "Dane przed: $PRZED"; [ -n "$PRZED" ] || { echo "::error::1.0.20 nie zapisała danych"; exit 1; }
           for n in $PRZED; do [ -e "$RUNNER_TEMP/dom-akt/$n" ] || { echo "::error::Po aktualizacji zniknęło $n"; exit 1; }; done
           # prawdziwa sieć: świeża Luna sama pobiera listy blokady reklam i czcionki (HTTPS przez biblioteki z paczki i systemu)
-          export HOME="$RUNNER_TEMP/dom-siec"; mkdir -p "$HOME"; [ "$RUNNER_OS" = Linux ] && L="$PWD/dist/Luna/Luna" || L="$RUNNER_TEMP/nowa/Luna.app/Contents/MacOS/Luna"
+          export HOME="$RUNNER_TEMP/dom-siec"; mkdir -p "$HOME"; pek; [ "$RUNNER_OS" = Linux ] && L="$PWD/dist/Luna/Luna" || L="$RUNNER_TEMP/nowa/Luna.app/Contents/MacOS/Luna"
           $X "$L" https://example.com > "$RUNNER_TEMP/siec.txt" 2>&1 & PL=$!
           for i in $(seq 1 60); do [ "$(ls "$HOME/.luna_adblock/lists" 2>/dev/null | wc -l)" -ge 3 ] && ls "$HOME/.luna_fonty" 2>/dev/null | grep -q . && break; sleep 1; done
           kill -0 $PL || { echo "::error::Luna zamknęła się w trakcie pracy"; cat "$RUNNER_TEMP/siec.txt"; exit 1; }
