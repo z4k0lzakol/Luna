@@ -75,7 +75,7 @@ impl Browser {
 
     /// `Browser(store, private)`; `store` None i nie prywatne – okno główne.
     pub fn new(store: Option<Store>, private: bool) -> Browser {
-        let w = QMainWindow::new(); subclass(&w, "Browser"); let primary = store.is_none() && !private; let profile = &paths().profile[..];
+        let w = QMainWindow::new(); subclass(&w, "Browser"); if std::env::var_os("QT_WIDGETS_RHI").is_none() { crate::ext::direct3d(&w); } let primary = store.is_none() && !private; let profile = &paths().profile[..];
         w.setWindowTitle(&if private { "Luna – okno prywatne".to_owned() } else if profile.is_empty() { "Luna".into() } else { format!("Luna – {profile}") }); w.setWindowIcon(&app_icon());
         // okno ~82% ekranu (duże monitory nie dostają „okienka”), małe ekrany – prawie cały ekran
         let scr = cur_screen().availableGeometry(); let (sw, sh) = (scr.width() as f64, scr.height() as f64);

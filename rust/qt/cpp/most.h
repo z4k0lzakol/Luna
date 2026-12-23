@@ -17,7 +17,8 @@ typedef void (*CB)(void*, const u64*, size_t);
 typedef u64 (*CR)(void*, const u64*, size_t);
 typedef void (*DR)(void*);
 
-struct AnyInt { long long v; template<class T> operator T() const { return static_cast<T>(v); } };
+template<class T> struct IsFlags : std::false_type {}; template<class T> struct IsFlags<QFlags<T>> : std::true_type {};
+struct AnyInt { long long v; template<class T> operator T() const { if constexpr (IsFlags<T>::value) return T::fromInt(typename T::Int(v)); else return static_cast<T>(v); } };
 struct Str { QByteArray b; operator QString() const { return QString::fromUtf8(b); } operator const char*() const { return b.constData(); } };
 void* reg(QObject* o);                    // zapamiętuje żywy obiekt (sprawdzane w Rust przed każdym wywołaniem)
 QString tojson(const QVariant& v);

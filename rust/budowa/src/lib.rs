@@ -16,7 +16,7 @@ pub fn cpp() -> cc::Build {
     let qt = qt(); let mac = os() == "macos"; let mut b = cc::Build::new();
     b.cpp(true).std("c++17").warnings(false).define("QT_NO_DEBUG", None);
     for f in ["/Zc:__cplusplus", "/permissive-", "/utf-8", "/bigobj", "/EHsc"] { b.flag_if_supported(f); }
-    if mac { b.flag(format!("-F{qt}/lib")); } else { b.include(format!("{qt}/include")); }
+    if mac { b.flag(format!("-F{qt}/lib")); } b.include(format!("{qt}/include"));   // na Macu tylko moduły z samych nagłówków
     for m in MODS {
         // Mac: moduły są „frameworkami”, nagłówki leżą w lib/QtCore.framework/Headers
         let d = if mac { format!("{qt}/lib/Qt{m}.framework/Headers") } else { format!("{qt}/include/Qt{m}") }; b.include(&d);

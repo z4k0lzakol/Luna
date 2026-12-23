@@ -134,6 +134,13 @@ E int l_loading(void* p) { return ((QWebEnginePage*)p)->isLoading(); }
 E void l_emit(void* o, const char* name, int x, int y) {   // sygnał bez argumentów albo z punktem (x = INT_MIN: bez punktu; karta przewinięta poza pasek ma x < 0)
     if (x == INT_MIN) QMetaObject::invokeMethod((QObject*)o, name, Qt::DirectConnection); else QMetaObject::invokeMethod((QObject*)o, name, Qt::DirectConnection, Q_ARG(QPoint, QPoint(x, y)));
 }
+// Okno od razu rysowane przez Direct3D: bez tego Qt przy pierwszej otwartej stronie tworzy całe okno od nowa (mignięcie i przycięcie).
+// Wystarczy ukryte dziecko, które tego wymaga – menu i pozostałe okna zostają zwykłe (QT_WIDGETS_RHI=1 dla wszystkich to ok. 100 MB więcej).
+E void l_direct3d(void* w) {
+#ifdef Q_OS_WIN
+    auto* r = new QRhiWidget((QWidget*)w); r->setApi(QRhiWidget::Api::Direct3D11); r->setFixedSize(1, 1); r->hide();
+#endif
+}
 E void l_context(void* w, int x, int y) { QContextMenuEvent e(QContextMenuEvent::Mouse, {x, y}, ((QWidget*)w)->mapToGlobal(QPoint(x, y))); QCoreApplication::sendEvent((QObject*)w, &e); }
 E void l_mouse(void* w, int type, double x, double y, int b, int mods) {
     auto* q = (QWidget*)w; QPointF p(x, y), g = QPointF(q->mapToGlobal(QPoint(0, 0))) + p; auto t = QEvent::Type(type); auto B = Qt::MouseButton(b);

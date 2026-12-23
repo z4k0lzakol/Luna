@@ -2,8 +2,10 @@
 use luna_base::json_loads;
 use luna_core::qt::*;
 
+/// Okno od początku rysowane przez Direct3D (tylko Windows).
+pub(crate) fn direct3d(w: &QWidget) { unsafe { l_direct3d(w.0) } }
 unsafe extern "C" {
-    fn l_delete(_: P);
+    fn l_delete(_: P); fn l_direct3d(_: P);
     fn l_get_item(_: P, _: *const u8, _: usize, _: *const u8, _: usize, _: *const u8, _: usize) -> i32; fn l_get_text(_: P, _: *const u8, _: usize, _: *const u8, _: usize, _: *const u8, _: usize, _: i32) -> P;
     fn l_file(_: P, _: *const u8, _: usize, _: *const u8, _: usize, _: *const u8, _: usize, _: i32) -> P; fn l_pictures() -> P; fn l_dpr(_: P) -> f64; fn l_close_button(_: P, _: i32) -> P; fn l_round_submenus(_: P); fn l_drop_submenus(_: P); fn l_enter(_: P);
     fn l_get_item_text(_: P, _: *const u8, _: usize, _: *const u8, _: usize, _: *const u8, _: usize) -> P; fn l_extensions(_: P) -> P; fn l_extension(_: P, _: *const u8, _: usize, _: i32); fn l_extension_add(_: P, _: *const u8, _: usize, _: i32);

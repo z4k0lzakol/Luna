@@ -54,8 +54,6 @@ pub fn prepare_process() {
     // rasteryzacja stron na GPU i przesyłanie bez kopiowania – płynniejsze przewijanie i animacje (można nadpisać zmienną)
     // --process-per-site: karty tej samej witryny dzielą jeden proces strony – wyraźnie mniej RAM przy wielu kartach
     if std::env::var_os("QTWEBENGINE_CHROMIUM_FLAGS").is_none() { set_env("QTWEBENGINE_CHROMIUM_FLAGS", "--enable-gpu-rasterization --enable-zero-copy --process-per-site --enable-quic"); }
-    // okno od razu rysowane przez Direct3D: bez tego Qt przy pierwszej otwartej stronie tworzy całe okno od nowa (mignięcie i przycięcie)
-    if cfg!(windows) && std::env::var_os("QT_WIDGETS_RHI").is_none() { set_env("QT_WIDGETS_RHI", "1"); set_env("QT_WIDGETS_RHI_BACKEND", "d3d11"); }
     crate::set_process_app_id();
 }
 /// Przenosi dane z poprzednich nazw programu (Lekka przeglądarka, Lumen) do Luna.
