@@ -57,7 +57,11 @@ impl Browser {
     /// od razu dostają docelowy układ (bez przeskoku o ich szerokość), a obraz miękko znika – silnik ma czas narysować stronę.
     pub fn view_change(&self, done: bool) {
         if self.parts.get().is_none() || !self.s.laid.get() || !self.w.isVisible() { return; }
-        if done { self.update_sidebars(None); if let Some(c) = &*self.s.cover.borrow() { c.go(); } return; }
+        if done {   // jeden raz na całą zmianę: nowa karta z linkiem przechodzi po drodze przez swój ekran główny
+            if self.s.cover.borrow().as_ref().is_none_or(|c| !c.waiting()) { self.update_sidebars(None); return; }   // bez obrazu na wierzchu (animacje wyłączone) – od razu
+            if self.s.settling.replace(true) { return; }
+            return self.later(0, |b| { b.s.settling.set(false); b.update_sidebars(None); let c = b.s.cover.borrow().clone(); if let Some(c) = c { c.go(); } });
+        }
         if !feature_on("animations") || self.s.cover.borrow().as_ref().is_some_and(|c| c.waiting()) { return; }
         let bf = self.ui.bg.w; let pm = bf.grab(); let old = self.s.cover.replace(None); if let Some(c) = old { c.drop_now(); } if !pm.isNull() { *self.s.cover.borrow_mut() = Some(FadeCover::new(&bf, &pm)); }
     }

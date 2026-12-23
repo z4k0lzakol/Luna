@@ -163,20 +163,22 @@ mod t { use super::*;
 
 class! {
     /// Obraz widoku leżący na wierzchu, który po `go()` miękko znika (przejście między widokami bez przeskoku).
-    pub struct FadeCover(QWidget) { pm: QPixmap, a: Cell<f64>, started: Cell<bool> }
+    pub struct FadeCover(QWidget) { pm: QPixmap, a: Cell<f64>, started: Cell<bool>, nr: u64 }
 }
 impl FadeCover {
     pub fn new(parent: &QWidget, pm: &QPixmap) -> FadeCover {
         let w = sub_widget("FadeCover", *parent); w.setAttribute(Qt::WidgetAttribute::WA_TransparentForMouseEvents); w.setGeometry(&parent.rect());
-        let me = FadeCover::make(w, pm.clone(), Cell::new(1.0), Cell::new(false));
+        let me = FadeCover::make(w, pm.clone(), Cell::new(1.0), Cell::new(false), serial(w.0));
         w.set_paintEvent(bind!(me, |_e| { let p = crate::Pt::on(&me.w); p.setOpacity(me.a.get()); p.drawPixmap_i_i_Pixmap(0, 0, &me.pm); })); w.show(); w.raise_(); me
     }
-    /// Zmiana widoku jeszcze trwa.
-    pub fn waiting(&self) -> bool { alive(self.w.0) && !self.started.get() }
-    pub fn drop_now(&self) { if alive(self.w.0) { self.w.hide(); self.w.deleteLater(); } }
+    /// Obraz jeszcze nie zaczął znikać (zmiana widoku trwa).
+    pub fn waiting(&self) -> bool { self.here() && !self.started.get() }
+    /// Ten sam widget, a nie nowy pod jego dawnym adresem (np. widok strony) – inaczej `drop_now` usunąłby cudzy.
+    pub fn here(&self) -> bool { serial(self.w.0) == self.nr }
+    pub fn drop_now(&self) { if self.here() { self.w.hide(); self.w.deleteLater(); } }
     pub fn go(&self) {
-        if !self.waiting() { return; } self.started.set(true); self.w.raise_(); let me = self.weak();
-        single_shot(50, move || { let Some(me) = me.up() else { return }; if !alive(me.w.0) { return; } let m = me.weak(); let m2 = m.clone();   // chwila na pierwszą klatkę strony
+        if !self.waiting() { return; } self.w.raise_(); let me = self.weak();
+        single_shot(50, move || { let Some(me) = me.up() else { return }; if !me.waiting() { return; } me.started.set(true); let m = me.weak(); let m2 = m.clone();   // chwila na pierwszą klatkę strony
             let t = Tween::new(&me.w, move |k| if let Some(c) = m.up() { c.a.set(1.0 - k); c.w.update(); }, 170, Some(Rc::new(move || if let Some(c) = m2.up() { c.drop_now(); }))); set_attr(&me.w, "_fade", t.clone()); t.start(); });
     }
 }

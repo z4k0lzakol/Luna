@@ -4,8 +4,9 @@ use luna_app::{ext::testy, prelude::*};
 use std::io::{Read, Write};
 
 fn pump(ms: u64, mut f: impl FnMut()) { let t = Instant::now(); while t.elapsed() < Duration::from_millis(ms) { testy::flush(); QCoreApplication::processEvents(); f(); std::thread::sleep(Duration::from_millis(1)); } }
-/// Kolejne różne położenia (x, szerokość) środka okna przez `ms`.
-fn sledz(b: &Browser, ms: u64) -> Vec<(i64, i64)> { let s = b.ui.stack; let mut v = vec![]; pump(ms, || { let g = (s.x(), s.width()); if v.last() != Some(&g) { v.push(g); } }); v }
+/// Kolejne różne położenia (x, szerokość) środka okna przez `ms` – tylko widoczne (nie pod nieruchomym obrazem przejścia).
+fn sledz(b: &Browser, ms: u64) -> Vec<(i64, i64)> { let s = b.ui.stack; let mut v = vec![]; pump(ms, || { if zakryte(b) { return; } let g = (s.x(), s.width()); if v.last() != Some(&g) { v.push(g); } }); v }
+fn zakryte(b: &Browser) -> bool { b.s.cover.borrow().as_ref().is_some_and(|c| c.waiting()) }
 fn serwer() -> u16 {
     let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap(); let p = l.local_addr().unwrap().port();
     std::thread::spawn(move || for c in l.incoming().flatten() { std::thread::spawn(move || {
@@ -27,8 +28,8 @@ fn go() {
     b.new_tab(NewTab { activate: true, ..Default::default() }).go(&u); let v = sledz(&b, 1200); println!("nowa strona: {v:?}"); let str_ = b.cur().unwrap(); let szer = b.ui.stack.width();
     b.activate(&dom); let v = sledz(&b, 700); println!("strona → ekran główny: {v:?}"); ok(v.len() == 1, "powrót na ekran główny bez przeskoku"); zapisz(&b.w, "dom");
     let t = Instant::now(); b.activate(&str_); println!("przełączenie: {} ms", t.elapsed().as_millis()); let mut n = 0; let s = b.ui.stack; let mut v = vec![]; let bf = b.ui.bg.w; let t0 = Instant::now();
-    pump(2500, || { let g = (s.x(), s.width()); if v.last() != Some(&g) { v.push(g); } if n < 4 && t0.elapsed().as_millis() as u64 > n * 60 + 10 { zapisz(&bf, &format!("przejscie{n}")); n += 1; } });
-    println!("ekran główny → strona: {v:?}"); ok(v == [(0, szer)] || v.len() == 1, "przejście na kartę bez przeskoku"); ok(b.s.cover.borrow().as_ref().is_none_or(|c| !alive(c.w.0) || !c.w.isVisible()), "obraz przejścia zniknął"); zapisz(&b.w, "strona");
+    pump(2500, || { let g = (s.x(), s.width()); if !zakryte(&b) && v.last() != Some(&g) { v.push(g); } if n < 4 && t0.elapsed().as_millis() as u64 > n * 60 + 10 { zapisz(&bf, &format!("przejscie{n}")); n += 1; } });
+    println!("ekran główny → strona: {v:?}"); ok(v == [(0, szer)] || v.len() == 1, "przejście na kartę bez przeskoku"); ok(b.s.cover.borrow().as_ref().is_none_or(|c| !c.here()), "obraz przejścia zniknął"); zapisz(&b.w, "strona");
     for _ in 0..3 { let t = Instant::now(); let pm = b.ui.bg.w.grab(); let x = t.elapsed().as_millis(); let t = Instant::now(); b.view_change(false); b.view_change(true); println!("grab {x} ms ({}), osłona {} ms", pm.width(), t.elapsed().as_millis()); pump(700, || {}); }
     for _ in 0..6 { b.activate(&dom); pump(25, || {}); b.activate(&str_); pump(25, || {}); } pump(500, || {}); ok(b.is_cur(&str_) && b.ui.stack.width() == szer, "szybkie przełączanie");
     b.activate(&dom); pump(600, || {});
