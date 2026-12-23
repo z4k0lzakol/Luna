@@ -41,6 +41,11 @@ fn zmiana(d: &Dev, r: &mut Los, n: usize) {
 }
 fn przygotuj() -> tempfile::TempDir {
     let t = tempfile::tempdir().unwrap(); for k in ["USERPROFILE", "HOME", "LOCALAPPDATA", "APPDATA"] { unsafe { std::env::set_var(k, t.path()) } } assert_eq!(luna_base::paths().home, t.path());
+    // nowy folder domowy na Macu nie ma pęku kluczy – bez tego system pyta w oknie i test czeka bez końca
+    if let (true, Ok(k)) = (cfg!(target_os = "macos"), std::env::var("LUNA_TEST_KEYCHAIN")) {
+        std::fs::create_dir_all(t.path().join("Library/Preferences")).unwrap();
+        for a in ["list-keychains", "default-keychain"] { assert!(std::process::Command::new("security").args([a, "-d", "user", "-s", &k]).status().unwrap().success()); }
+    }
     set_vault(Some(Vault::open(t.path().join("sejf.bin"), "test".into()))); t
 }
 // jeden test: dane programu (zakładki, sejf, ścieżki) są wspólne dla procesu
