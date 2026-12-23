@@ -351,6 +351,17 @@ pub fn make_default_browser() -> bool {
     QDesktopServices::openUrl(&QUrl::new_s(&if fam.is_empty() { "ms-settings:defaultapps?registeredAppUser=Luna".into() } else { format!("ms-settings:defaultapps?registeredAUMID={fam}!{}", txt::MSIX_APP_ID) }));
     ok
 }
+/// Nazwa systemu tak jak na liście w formularzu zgłoszenia błędu na GitHubie.
+pub fn os_label() -> &'static str {
+    #[cfg(windows)] {
+        #[repr(C)] struct Ver { size: u32, major: u32, minor: u32, build: u32, platform: u32, csd: [u16; 128] }
+        #[link(name = "ntdll")] unsafe extern "system" { fn RtlGetVersion(v: *mut Ver) -> i32; }
+        let mut v = Ver { size: size_of::<Ver>() as u32, major: 0, minor: 0, build: 0, platform: 0, csd: [0; 128] };
+        if unsafe { RtlGetVersion(&mut v) } == 0 && v.build < 22000 { "Windows 10" } else { "Windows 11" }
+    }
+    #[cfg(target_os = "macos")] { "macOS" }
+    #[cfg(not(any(windows, target_os = "macos")))] { "Linux" }
+}
 /// Koniec programu po `QApplication::exec()`; zawsze zamiast zwykłego powrotu z `main`. Zwykły powrót potrafi zawiesić proces na stałe:
 /// Windows zabija wątek sieci Qt, a biblioteka Qt przy zwalnianiu na niego czeka. Wcześniej zapisz dane i usuń profile przeglądarki.
 pub fn exit_process(code: i32) -> ! {

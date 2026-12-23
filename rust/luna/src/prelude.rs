@@ -4,7 +4,7 @@ pub use crate::{browser::*, ext::*, features::tool_items, pages::address_name};
 pub use luna_adblock as ab;
 pub use luna_base::{txt::{HOME_TAB, PRIVATE, TAB_MIME}, *};
 pub use luna_core::{qt::*, *};
-pub use luna_dialogs::{BackupDialog, BookmarksDialog, Br, Change, ClearDataDialog, DialogBrowser, DownloadInfo, Downloads, DownloadsDialog, HistoryDialog, ImportDialog, KeychainDialog, LunaTour, PrivacyReportDialog, SettingsDialog, TaskManager, WelcomeWizard, WhatsNewDialog, blocked_mb, dialog_hooks, profile_icon, settings_page, week_blocked};
+pub use luna_dialogs::{BackupDialog, BookmarksDialog, Br, Change, ClearDataDialog, DialogBrowser, DownloadInfo, Downloads, DownloadsDialog, HistoryDialog, ImportDialog, KeychainDialog, LunaTour, PrivacyReportDialog, ProblemDialog, SettingsDialog, TaskManager, WelcomeWizard, WhatsNewDialog, blocked_mb, dialog_hooks, profile_icon, settings_page, week_blocked};
 pub use luna_home::{ClosedTab, CommandPalette, FindBar, HomeBrowser, PaletteEntry, RegionPicker, SuggestController, SuggestSlot, TabSearch, home_hooks, tab_icon};
 pub use luna_page::*;
 pub use luna_secure::{Bookmarks, Vault, gen_password, phish, set_vault, totp_code, vault};

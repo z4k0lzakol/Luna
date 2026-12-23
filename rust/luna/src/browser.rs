@@ -180,7 +180,7 @@ impl Browser {
             let n = prev.get("tabs").l().len();
             self.later(800, move |me| { let p = prev.clone(); me.notice().ask(&format!("Luna nie zamknęła się poprawnie. Przywrócić karty z poprzedniej sesji ({n})?"), vec![("Przywróć karty".into(), me.act_fn(move |me| me.restore_session(Some(&p))), true), ("Nie".into(), None, false)], "reload"); });
         } else {   // karty wróciły same – krótka informacja, dziennik pod ręką
-            self.later(800, |me| { let mut a: Vec<Action> = vec![("OK".into(), None, true)]; if error_log().exists() { a.push(("Dziennik błędów".into(), Some(Rc::new(open_error_log)), false)); } me.notice().ask("Luna nie zamknęła się poprawnie – karty z poprzedniej sesji zostały przywrócone.", a, "reload"); });
+            self.later(800, |me| { let mut a: Vec<Action> = vec![("OK".into(), None, true)]; if error_log().exists() { a.push(("Dziennik błędów".into(), Some(Rc::new(open_error_log)), false)); } a.push(("Zgłoś problem".into(), me.act_fn(|b| b.report_problem()), false)); me.notice().ask("Luna nie zamknęła się poprawnie – karty z poprzedniej sesji zostały przywrócone.", a, "reload"); });
         }
     }
     /// Synchronizacja, połączone urządzenia, aktualizacje i jednorazowe pytania po starcie.

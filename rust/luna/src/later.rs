@@ -87,5 +87,6 @@ impl Browser {
         if !self.cur().is_some_and(|t| t.on_home()) || self.notice().w.isVisible() { return; } let n = week_blocked(&self.store).0; st.set("privacy_report_at", now()); self.store.save_soon(); if n <= 0 { return; }
         self.notice().ask(&format!("Twój tydzień w Lunie: zablokowano {n} reklam i elementów śledzących (ok. {} mniej danych).", blocked_mb(n)), vec![("Szczegóły".into(), self.act_fn(|b| b.show_privacy_report()), false), ("OK".into(), None, true)], "shield");
     }
+    pub fn report_problem(&self) { ProblemDialog::new(&self.br()).exec(); }
     pub fn show_privacy_report(&self) { PrivacyReportDialog::new(&self.br()).exec(); }
 }

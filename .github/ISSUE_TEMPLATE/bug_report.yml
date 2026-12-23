@@ -37,8 +37,8 @@ body:
     id: version
     attributes:
       label: Wersja Luny
-      description: Menu Luny → Pomoc → O Lunie albo Ustawienia → Aktualizacje.
-      placeholder: np. 3701696 z 14.11.2026
+      description: Ustawienia → Aktualizacje. Luna wpisuje ją sama, gdy zgłaszasz z menu Pomoc → Zgłoś problem.
+      placeholder: np. 1.1.0
   - type: dropdown
     id: os
     attributes:
@@ -46,6 +46,8 @@ body:
       options:
         - Windows 11
         - Windows 10
+        - macOS
+        - Linux
         - inny (napisz w opisie)
     validations:
       required: true

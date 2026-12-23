@@ -131,7 +131,7 @@ impl Browser {
     }
     fn help_menu(&self, m: &QMenu) {
         self.act(m, "help", "Przewodnik po Lunie", "", true, |b| b.show_tour()); self.act(m, "download", "Przenieś dane i ustaw Lunę…", "", true, |b| b.show_welcome()); self.act(m, "star", "Co nowego w Lunie", "", true, |b| b.show_whats_new()); self.act(m, "search", "Wszystkie polecenia…", "Ctrl+K", true, |b| b.palette());
-        self.act(m, "app", "Skróty klawiszowe", "", true, |b| b.open_settings("keys")); self.act(m, "help", "O Lunie", "", true, |b| b.about()); m.addSeparator();
+        self.act(m, "app", "Skróty klawiszowe", "", true, |b| b.open_settings("keys")); self.act(m, "edit", "Zgłoś problem…", "", true, |b| b.report_problem()); self.act(m, "help", "O Lunie", "", true, |b| b.about()); m.addSeparator();
         for (k, t, u) in [("shield", "Polityka prywatności", txt::PRIVACY_URL), ("book", "Regulamin", txt::TERMS_URL), ("app", "Licencje i źródła danych", txt::LICENSES_URL)] { self.act(m, k, t, "", true, move |b| b.open_url_new_tab(u, "")); }
     }
     pub fn show_import(&self) { ImportDialog::new(&self.br()).exec(); }
