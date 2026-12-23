@@ -26,7 +26,7 @@ impl Browser {
         w.found.connect(self.w, bind!(me, |(id, old)| { let Some(x) = watcher().get(id) else { return }; let (o, n) = (short(&old, 60), short(x.value(), 60));
             let what = match (number(&old), number(x.value())) { (Some(a), Some(b)) if b < a => "mniej niż ostatnio", (Some(a), Some(b)) if b > a => "więcej niż ostatnio", _ => "zmieniło się" }; let text = if o == n { format!("{}: treść się zmieniła.", short(&x.name, 60)) } else { format!("{}\n{o} → {n} ({what})", short(&x.name, 60)) };
             SiteNotifications::toast("Zmiana na obserwowanej stronie", &text, Some(Rc::new(bind!(me, | | { me.w.raise_(); me.w.activateWindow(); watcher().seen(id); me.open_url_new_tab(&x.url, &x.container); })))); }));
-        w.missing.connect(self.w, bind!(me, |id| if let Some(x) = watcher().get(id) { me.notice().ask_or_queue(&format!("Luna nie widzi już obserwowanego miejsca: „{}”. Strona się zmieniła albo wymaga zalogowania.", short(&x.name, 50)), vec![("Pokaż".into(), me.act_fn(|b| b.show_watched()), true), ("Później".into(), None, false)], "eye"); }));
+        w.missing.connect(self.w, bind!(me, |id| if let Some(x) = watcher().get(id) { me.notice().ask_or_queue(&format!("Obserwowane miejsce zniknęło ze strony „{}”. Wskaż je ponownie.", short(&x.name, 40)), vec![("Pokaż".into(), me.act_fn(|b| b.show_watched()), true), ("Później".into(), None, false)], "eye"); }));
     }
     fn watch_tick(&self) { if self.feature("watch") && !self.s.closing.get() { watcher().check_due(); } }
 }

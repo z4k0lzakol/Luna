@@ -208,3 +208,11 @@ E void l_test_drag(void* w, const char* j, size_t n, int drop) {
     QList<QUrl> l; if (o.contains("url")) l << QUrl(o["url"].toString()); if (o.contains("file")) l << QUrl::fromLocalFile(o["file"].toString()); if (!l.isEmpty()) m.setUrls(l); QPoint c(30, 80);
     QDragEnterEvent e(c, Qt::CopyAction, &m, Qt::LeftButton, Qt::NoModifier); QCoreApplication::sendEvent((QObject*)w, &e); if (drop) { QDropEvent d(QPointF(c), Qt::CopyAction, &m, Qt::LeftButton, Qt::NoModifier); QCoreApplication::sendEvent((QObject*)w, &d); }
 }
+// Sekundy od ostatniego ruchu myszą albo klawisza w całym systemie; -1 – nie wiadomo.
+E int l_idle_sec() {
+#ifdef Q_OS_WIN
+    LASTINPUTINFO i{sizeof(LASTINPUTINFO), 0}; return GetLastInputInfo(&i) ? int((GetTickCount() - i.dwTime) / 1000) : -1;
+#else
+    return -1;
+#endif
+}

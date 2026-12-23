@@ -188,7 +188,7 @@ impl Browser {
         let (me, st, w) = (self, &self.store.settings, self.w); let p = self.primary; let welcome = !env_on("LUNA_NO_WELCOME");
         if p && sync_opt().is_none() { let s = sync_manager(&self.store); single_shot(5000, move || s.start()); }
         if p && link_opt().is_none() && !smoke() { let l = link_manager(&self.store); single_shot(3000, move || { l.start(); }); }   // tylko gdy połączenie urządzeń jest włączone
-        if p { self.start_watching(); }
+        if p { self.start_watching(); self.start_year(); }
         let up = updater(); up.result.connect(w, bind!(me, |s| me.on_update_result(&s)));
         if p && can_self_install() && !st.get("install_never").truthy() && !smoke() { self.later(2500, |me| me.offer_install()); }
         if p && cfg!(windows) && st.get("tour_seen").truthy() && !st.get("default_asked").truthy() && welcome { self.later(25000, |me| me.offer_default_browser()); }   // raz: propozycja domyślnej przeglądarki
@@ -229,7 +229,7 @@ impl Browser {
         let ids = self.s.dl_ids.take(); if let Some(d) = downloads() { for (k, id) in ids { match k { 0 => d.changed.disconnect(id), 1 => d.started.disconnect(id), _ => d.finished.disconnect(id) } } }
         taskbar_progress(&self.w, None); let st = &self.store.settings;
         if self.primary {
-            watcher().stop(); st.set("session", self.session_data()); self.save_geometry(); st.set("running", false);   // poprawne zamknięcie (brak pytania o przywrócenie kart)
+            watcher().stop(); year_log().save(); st.set("session", self.session_data()); self.save_geometry(); st.set("running", false);   // poprawne zamknięcie (brak pytania o przywrócenie kart)
             if let Some(s) = sync_opt() && s.sync.enabled() { s.sync.write(); }
         }
         self.store.save_settings(); luna_secure::drafts().flush(); self.focus_others();

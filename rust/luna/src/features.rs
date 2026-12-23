@@ -29,7 +29,7 @@ impl Browser {
         u.ws_btn.setVisible(false);   // jak w filmie: przestrzenie robocze są w menu Luny i w menu karty
         self.apply_dark(); self.adopt_orphans(); self.dock_tabpanel(f("vertical_tabs")); self.apply_focus_ui(); self.apply_pins(); if let Some(s) = crate::shield() { s.reload(false); }
         let bf = f("instant_back"); if bf != txt::BFCACHE().get("on").truthy() || !self.s.bf_init.replace(true) { self.s.bf_init.set(true); set_bfcache(bf); }
-        set_drafts(f("text_rescue")); self.apply_shelf(); let sp = f("spellcheck");
+        set_drafts(f("text_rescue")); self.apply_shelf(); year_log().set_on(f("year")); let sp = f("spellcheck");
         if sp != txt::SPELL().get("on").truthy() || !self.s.spell_init.get() {
             self.s.spell_init.set(true); set_spellcheck(sp); if sp && spell_langs().len() < txt::DICTS().d().len() { self.later(6000, |me| ensure_dictionaries(&me.store, None)); }   // pierwsze uruchomienie: pobierz słowniki w tle, po starcie
         }

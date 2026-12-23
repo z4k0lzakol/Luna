@@ -90,8 +90,12 @@ fn picture(px: f64, angle: i64, tint: usize, glow: bool) -> Option<QPixmap> {
 }
 
 /// Sam Księżyc o średnicy `d` i środku (cx, cy); `scale` – piksele ekranu na jednostkę rysowania. Używany przez blokadę i „Rok w Lunie”.
-pub fn draw_disc(p: &Pt, (cx, cy): (f64, f64), d: f64, angle: f64, scale: f64, glow: bool) {
-    let Some(pm) = picture(d * scale, angle.round() as i64 % 360, 0, glow) else { return }; let s = d / DISC;
+pub fn draw_disc(p: &QPainter, c: (f64, f64), d: f64, angle: f64, scale: f64, glow: bool) { draw_disc_px(p, c, d, angle, d * scale, glow) }
+/// Obraz tarczy o średnicy `px` gotowy, zanim będzie potrzebny (następny slajd rusza bez zacięcia).
+pub fn warm_disc(px: f64, angle: f64) { let _ = picture(px, angle.round() as i64 % 360, 0, false); }
+/// Jak `draw_disc`, ale z obrazu o stałej wielkości `px`: przy płynnej zmianie średnicy Księżyc nie jest liczony od nowa w każdej klatce.
+pub fn draw_disc_px(p: &QPainter, (cx, cy): (f64, f64), d: f64, angle: f64, px: f64, glow: bool) {
+    let Some(pm) = picture(px, angle.round() as i64 % 360, 0, glow) else { return }; let s = d / DISC;
     p.setRenderHint(QPainterE::RenderHint::SmoothPixmapTransform); p.drawPixmap_RectF_Pixmap_RectF(&rf(cx - s / 2.0, cy - s / 2.0, s, s), &pm, &QRectF::new_Rect(&pm.rect()));
 }
 

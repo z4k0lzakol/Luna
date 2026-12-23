@@ -60,6 +60,12 @@ impl Browser {
         let r = MenuTiles::new(m); let menu = |t: &'static str, s: QMenu| Tile { tip: t, menu: Some(s), ..Tile::default() };
         self.tile(&r, "history", "Historia", |_| {}, menu("Historia, ostatnio zamknięte karty (Ctrl+H, Ctrl+Shift+T)", hm)); self.tile(&r, "bookmark", "Zakładki", |_| {}, menu("Zakładki i listy (Ctrl+Shift+B)", bm)); self.tile(&r, "book", "Do czytania", |_| {}, menu("Do przeczytania (Ctrl+Shift+O)", rl));
         self.tile(&r, "edit", "Zakreślenia", |b| b.show_highlights(), tip("Zakreślenia i notatki")); self.tile(&r, "key", "Hasła", |_| {}, menu("Hasła i autouzupełnianie", pw)); self.tile(&r, "star", "Na ekran", |b| b.pin_current(), on_web("Dodaj stronę do ekranu głównego (Ctrl+D)")); menu_row_action(m, &r.w);
+        let (shelf, watch, text, year, lock) = (f("shelf") && !self.private, f("watch") && !self.private, f("text_rescue") && !self.private, f("year") && !self.private, luna_lock().on());
+        if shelf || watch || text || year || lock {
+            let r = MenuTiles::new(m); let news = watcher().news(); if shelf { self.tile(&r, "shelf", "Półka", |b| b.toggle_shelf(), Tile { checked: self.shelf().map(|s| s.open.get()), ..tip("Półka na linki, teksty, obrazy i pliki (Ctrl+Shift+H)") }); }
+            if watch { let t = if news > 0 { format!("Śledzone ({news})") } else { "Śledzone".into() }; self.tile(&r, "eye", &t, |b| b.show_watched(), tip("Obserwowane fragmenty stron – ceny, terminy, wyniki")); } if text { self.tile(&r, "text", "Teksty", |b| b.show_drafts(), tip("Teksty z formularzy, które Luna zachowała")); }
+            if year { self.tile(&r, "year", "Twój rok", |b| b.show_year(), tip("Rok w Lunie – podsumowanie roku i miesięcy")); } if lock { self.tile(&r, "lock", "Zablokuj", |b| { b.lock_now(); }, tip("Zablokuj Lunę")); } menu_row_action(m, &r.w);
+        }
         self.act(m, "signal", "Połączone urządzenia…", "", true, |b| b.open_settings("devices"));
         // 3. ta strona
         menu_section(m, "Ta strona"); let z = MenuRow::new("zoom", "Powiększ"); let chip = |k: &'static str, t: &'static str, f: Act| Chip { kind: k, tip: t, f: self.act_fn(f), ..Chip::default() }; z.button(chip("min", "Pomniejsz (Ctrl+-)", |b| b.zoom(-1)));

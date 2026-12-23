@@ -204,13 +204,17 @@ impl Store {
     // --- ustawienia (odpowiednik localStorage: plik JSON w katalogu domowym) ---
     /// Usuwa wpisy historii spełniające warunek (także z sekcji „Ostatnie”).
     pub fn remove_history(&self, pred: impl Fn(&V) -> bool) {
+        {   // domena bez żadnego wpisu w historii znika też z „Roku w Lunie”
+            let (mut gone, mut kept) = (std::collections::BTreeSet::new(), std::collections::BTreeSet::new()); for h in self.history().iter() { let host = crate::host_of(&h.get("url").s()); if pred(&h) { gone.insert(host); } else { kept.insert(host); } }
+            gone.retain(|h| !kept.contains(h)); if !gone.is_empty() { year_log().forget(&gone); }
+        }
         for h in self.history().iter().filter(|h| pred(h)) { if let Some(u) = h.get("url").str() { let _ = fs::remove_file(thumb_path(u)); } }
         self.set_history(self.history().iter().filter(|h| !pred(h)).collect()); self.set_recent(self.recent().iter().filter(|r| !pred(r)).collect());
         self.hist_dirty.set(true); write_json(&recent_path(), self.recent()); self.save_soon(); self.changed.emit(());
     }
     pub fn clear_history(&self) {
         for f in fs::read_dir(thumbs_dir()).into_iter().flatten().flatten() { if has_ext(&f.path(), &["jpg"]) { let _ = fs::remove_file(f.path()); } }
-        self.set_history(List::new()); self.set_recent(List::new()); self.hist_dirty.set(true);
+        self.set_history(List::new()); self.set_recent(List::new()); self.hist_dirty.set(true); year_log().clear_sites();
         write_json(&recent_path(), List::new()); self.save_settings(); self.changed.emit(());
     }
     /// Zapis samych notatek synchronizacji (czasy, stan) – bez uruchamiania kolejnej synchronizacji.
@@ -324,7 +328,7 @@ impl Store {
     }
 
     pub fn add_recent(&self, name: &str, url: &str) {
-        self.bump_day(1, false);
+        self.bump_day(1, false); year_log().page(url);
         let without = |l: List| l.iter().filter(|r| r.get("url") != url).collect::<List>();
         let r = without(self.recent()); r.insert(0, entry(name, url)); r.truncate(8); self.set_recent(r.clone()); write_json(&recent_path(), r);
         let h = without(self.history());   // pełna historia (podpowiedzi, Ctrl+H; max 1000)

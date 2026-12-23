@@ -76,6 +76,8 @@ fn arm(f: &LockFace, title: Rc<dyn Fn(Way) -> (String, String)>, ok: Rc<dyn Fn(W
     show(l.ways().first().copied().unwrap_or(Way::Code));
 }
 
+/// Widżet z klawiaturą w oknie `w`.
+pub(crate) fn focus_in(w: &QWidget) -> QWidget { QWidget(unsafe { d_focus(w.0) }) }
 class! {
     /// Ekran blokady na całe okno Luny.
     pub struct LockScreen(QWidget) { over: QWidget, pub face: LockFace, back: Cell<QWidget> }
