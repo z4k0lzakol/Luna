@@ -96,6 +96,7 @@ fn put<F: ?Sized>(h: &RefCell<Option<Rc<F>>>, f: Rc<F>) { let old = h.replace(So
 
 /// Wypełnia `Hooks` wszystkich pakietów – raz, przed `Store::new()`.
 pub fn install() {
+    hand_everywhere();
     luna_services::install(); luna_widgets::init(); ReadLater::install(); set_vault(Some(Vault::new())); ab::add_request_hook(google_signin_headers);
     luna_base::hooks(|h| {
         put(&h.full_style, Rc::new(full_style)); put(&h.downloads, Rc::new(|_| { DownloadManager::install(); }));

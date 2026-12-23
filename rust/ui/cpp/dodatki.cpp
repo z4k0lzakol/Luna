@@ -2,6 +2,30 @@
 #include "most.h"
 #include <private/qobject_p.h>
 #include <private/qmetaobjectbuilder_p.h>
+// Okno ze stroną WWW rysuje karta graficzna i każde odmalowanie czekało na odświeżenie ekranu (do 16 ms) – panele i widgety się
+// przycinały. Bez czekania; obraz i tak składa system (bez rozrywania). Wołać przed utworzeniem programu.
+E void u_no_vsync() { auto f = QSurfaceFormat::defaultFormat(); f.setSwapInterval(0); QSurfaceFormat::setDefaultFormat(f); }
+// Rączka nad wszystkim, co się klika: przyciski, przełączniki, listy rozwijane – chyba że mają już własny kursor – oraz nad
+// wierszami i kafelkami list (tylko nad samym wpisem).
+struct HandFilter : QObject {
+    using QObject::QObject;
+    static void set(QWidget* w, bool on) { if (on == (w->testAttribute(Qt::WA_SetCursor) && w->cursor().shape() == Qt::PointingHandCursor)) return; if (on) w->setCursor(Qt::PointingHandCursor); else w->unsetCursor(); }
+    bool eventFilter(QObject* o, QEvent* e) override {
+        auto t = e->type(); if (t != QEvent::Polish && t != QEvent::MouseMove && t != QEvent::EnabledChange) return false;
+        if (!o->isWidgetType()) return false; auto* w = static_cast<QWidget*>(o);
+        if (t == QEvent::MouseMove) {
+            auto* v = qobject_cast<QAbstractItemView*>(w->parentWidget()); if (!v || v->viewport() != w || static_cast<QMouseEvent*>(e)->buttons()) return false;
+            auto i = v->indexAt(static_cast<QMouseEvent*>(e)->position().toPoint()); set(w, i.isValid() && (i.flags() & Qt::ItemIsEnabled) && v->isEnabled()); return false;
+        }
+        if (auto* v = qobject_cast<QAbstractItemView*>(w)) { if (t == QEvent::Polish) v->viewport()->setMouseTracking(true); return false; }
+        auto* c = qobject_cast<QComboBox*>(w); if (!qobject_cast<QAbstractButton*>(w) && !(c && !c->isEditable())) return false;
+        if (t == QEvent::Polish) { auto* tb = qobject_cast<QToolButton*>(w); bool x = tb && tb->defaultAction() && tb->defaultAction()->objectName() == QLatin1String("_q_qlineeditclearaction");   // krzyżyk czyszczenia w polu
+            if ((x || !w->testAttribute(Qt::WA_SetCursor)) && w->isEnabled()) w->setCursor(Qt::PointingHandCursor); }
+        else if (w->testAttribute(Qt::WA_WState_Polished)) set(w, w->isEnabled());
+        return false;
+    }
+};
+E void u_hands() { static QPointer<HandFilter> f; if (!f) { f = new HandFilter(qApp); qApp->installEventFilter(f); } }
 // Nazwa kontrolki dla czytnika ekranu (podpis stoi obok, w osobnej etykiecie); przycisk z własnym tekstem zostaje.
 E void u_name(void* w, const char* s, size_t n) { auto* q = (QWidget*)w; auto* b = qobject_cast<QAbstractButton*>(q); if (q->accessibleName().isEmpty() && !(b && !b->text().isEmpty())) q->setAccessibleName(QString::fromUtf8(s, n)); }
 E void* u_vbar(void* a) { return reg(((QAbstractScrollArea*)a)->verticalScrollBar()); }

@@ -8,7 +8,8 @@ pub fn elide_lines(fm: &QFontMetrics, full: &str, width: i64) -> String { full.s
 pub fn elide_label() -> QLabel {
     let w = QLabel::new();
     w.set_paintEvent(move |e| {
-        if w.wordWrap() || w.textFormat() == Qt::TextFormat::RichText || w.textInteractionFlags() != Qt::TextInteractionFlag::NoTextInteraction { w.base_paintEvent(e); return; }
+        if w.wordWrap() || w.textFormat() == Qt::TextFormat::RichText || w.textInteractionFlags() & 3 != 0 {   // 3 = zaznaczanie tekstu; domyślna flaga odnośników nie przeszkadza
+            w.base_paintEvent(e); return; }
         let p = Pt::widget(&w); let r = w.contentsRect(); p.setPen(&w.palette().color(QPaletteE::ColorRole::WindowText));
         p.drawText_Rect_i_s(&r, w.alignment(), &w.fontMetrics().elidedText(&w.text(), Qt::TextElideMode::ElideRight, r.width()));
     });

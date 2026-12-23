@@ -45,20 +45,20 @@ impl ClockWidget {
 impl Widget for ClockWidget { fn start(&self) { self.tick(); self.timer.start_i(1000); } fn stop(&self) { self.timer.stop(); } any!(); }
 
 // ---------------------------------------------------------------- pogoda
-pub struct WeatherWidget { f: W<WidgetFrame>, pub city: QLabel, icon: QLabel, temp: QLabel, pub desc: QLabel, det: [QLabel; 4], fc: Vec<[QLabel; 3]>, timer: QTimer, sub: Cell<u64> }
+pub struct WeatherWidget { f: W<WidgetFrame>, pub city: QLabel, icon: QLabel, temp: QLabel, pub desc: QLabel, det: [QLabel; 4], fc: Vec<[QLabel; 3]>, days: QLabel, timer: QTimer, sub: Cell<u64> }
 impl WeatherWidget {
     pub fn new(f: &WidgetFrame) -> Rc<Self> {
         let l = f.lay; let city = lbl("Pogoda", "h3"); l.addWidget(city); hand(&city); city.setToolTip("Zmień lokalizację pogody");
         let row = hbox(10); let icon = QLabel::new(); icon.setFixedSize_i_i(60, 60); let c = vbox(0); let temp = lbl("…", "temp"); let desc = lbl_wrap("", "muted2");
         c.addWidget(temp); c.addWidget(desc); row.addWidget(icon); row.addLayout_Layout_i(c, 1); l.addLayout(row);
-        let det = ["Odczuwalna", "Wiatr", "Wilgotność", "Min / max"].map(|t| stat_row(&l, t)); l.addSpacing(4); l.addWidget(basic::section("Kolejne dni"));
+        let det = ["Odczuwalna", "Wiatr", "Wilgotność", "Min / max"].map(|t| stat_row(&l, t)); l.addSpacing(4); let days = basic::section("Kolejne dni"); l.addWidget(days);
         let fc = (0..5).map(|_| {
             let h = hbox(8); let d = lbl("", "muted2"); d.setFixedWidth(48); let ic = QLabel::new(); ic.setFixedSize_i_i(24, 24); let r = lbl("", "h3");
             h.addWidget(d); h.addWidget(ic); h.addStretch(); h.addWidget(r); l.addLayout(h); [d, ic, r]
         }).collect();
-        l.addWidget(lbl("Dane pogodowe: Open-Meteo.com (CC BY 4.0)", "muted"));   // wymagane podanie źródła
+        l.addWidget(lbl_wrap("Dane pogodowe: Open-Meteo.com (CC BY 4.0)", "muted"));   // wymagane podanie źródła
         let t = timer(&f.w, false); let s = f.store.clone(); t.on_timeout(move || s.fetch_weather());
-        let me = Rc::new(WeatherWidget { f: f.weak(), city, icon, temp, desc, det, fc, timer: t, sub: Cell::new(0) });
+        let me = Rc::new(WeatherWidget { f: f.weak(), city, icon, temp, desc, det, fc, days, timer: t, sub: Cell::new(0) });
         f.menu.addAction_s_cb("Lokalizacja: automatycznie lub ręcznie…", wk!(me, | | me.change_city())); f.menu.addAction_s_cb("Wykryj lokalizację automatycznie", wk!(me, | | me.auto_city()));
         f.menu.addAction_s_cb("Odśwież pogodę", wk!(me, | | me.refresh_now())); city.set_mousePressEvent(wk!(me, |_e| me.change_city())); me.render(); me
     }
@@ -66,7 +66,7 @@ impl WeatherWidget {
     pub fn auto_city(&self) { self.desc.setText("Szukam…"); if let Some(f) = self.f.up() { f.store.auto_city(); } }
     /// Pokazuje pogodę z magazynu danych. None – niepełne dane (zostaje to, co już ustawiono).
     pub fn render(&self) -> Option<()> {
-        let w = self.f.up()?.store.weather(); for l in self.fc.iter().flatten() { l.clear(); } for v in &self.det { v.setText("–"); }
+        let w = self.f.up()?.store.weather(); let full = !w.is_empty() && !w.has("error"); self.icon.setVisible(full); self.days.setVisible(full); for l in self.fc.iter().flatten() { l.clear(); l.setVisible(full); } for v in &self.det { v.setText("–"); }
         if w.is_empty() { self.temp.setText("…"); self.desc.setText("Ładowanie pogody…"); return None; }
         if w.has("error") { self.temp.setText("–"); self.desc.setText(&w.get("error").s()); self.icon.clear(); return None; }
         let (text, mut kind) = wmo(&w.get("code")).unwrap_or(("Pogoda".into(), "cloud".into())); if kind == "sun" && !get_or(&w, "day", 1).truthy() { kind = "moon".into(); }

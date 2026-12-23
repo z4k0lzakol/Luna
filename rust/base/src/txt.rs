@@ -51,6 +51,11 @@ QComboBox { background:#1b1b1b; border:1px solid #2d2d2d; border-radius:10px;
 QComboBox::drop-down { border:0; width:22px; }
 QComboBox::down-arrow { image:url("%CHEV%"); width:10px; height:10px; }
 QComboBox QAbstractItemView { background:#191919; border:1px solid #2a2a2a; selection-background-color:#2a2a2a; outline:0; color:#ececec; }
+QDateTimeEdit { background:#1b1b1b; border:1px solid #2d2d2d; border-radius:10px; padding:5px 10px; min-height:18px; color:#ececec; selection-background-color:#555555; }
+QDateTimeEdit:focus { border:1px solid #4a4a4a; }
+QDateTimeEdit::drop-down { border:0; width:22px; }
+QDateTimeEdit::down-arrow { image:url("%CHEV%"); width:10px; height:10px; }
+QDateTimeEdit::up-button, QDateTimeEdit::down-button { border:0; width:0; }
 QSlider::groove:horizontal { height:4px; background:#2a2a2a; border-radius:2px; }
 QSlider::sub-page:horizontal { background:#ececec; border-radius:2px; }
 QSlider::handle:horizontal { background:#ececec; width:12px; height:12px; margin:-4px 0; border-radius:6px; }
@@ -134,7 +139,7 @@ QPushButton#aiact:hover { background:#1c1c1c; color:#ffffff; border-color:#3a3a3
 QFrame#aictx { background:#161616; border:1px solid #262626; border-radius:10px; }
 QFrame#aictx QLabel { color:#a8a8a8; font-size:12px; }
 QScrollArea#chatlist { background:transparent; border:0; }
-QToolButton#aipick { background:transparent; color:#9a9a9a; border-radius:16px; padding:5px 11px 5px 6px;
+QToolButton#aipick { background:transparent; color:#9a9a9a; border-radius:14px; padding:5px 11px 5px 6px;
                      font-size:12px; font-weight:600; }
 QToolButton#aipick:hover { background:#1f1f1f; color:#ffffff; }
 QToolButton#aipick:checked { background:#ececec; color:#111111; }

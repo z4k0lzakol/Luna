@@ -44,6 +44,7 @@ fn go() {
     b.toggle_webapps(); pump(600, || {}); b.toggle_assistant(); pump(600, || {}); ok(b.ai().w.isVisible() && !b.apps().w.isVisible(), "jeden panel naraz"); b.toggle_assistant(); pump(600, || {});
     let g = dom.home.grid; let vp = g.viewport(); testy::mouse(&vp, 5, 45.0, 40.0, 0, 0); ok(vp.testAttribute(38), "rączka nad kafelkiem");
     testy::mouse(&vp, 5, 1.0, vp.height() as f64 - 1.0, 0, 0); ok(!vp.testAttribute(38), "zwykły kursor obok kafelków");
+    for k in txt::WIDGETS().d().keys() { b.store.set_wcfg(&k, true, &dict! {"on" => true}); } pump(2500, || {}); let h = b.host(); let n = h.left.frames().len() + h.right.frames().len(); let x = testy::no_hand(&b.w); ok(n > 10 && x.is_empty(), &format!("rączka na wszystkich przyciskach okna i {n} widgetów {x}")); zapisz(&b.w, "widgety"); zapisz(&h.left.inner, "lewy"); zapisz(&h.right.inner, "prawy");
     b.show_burger(); pump(500, || {}); zapisz(&b.ui.burger_m, "menu"); b.ui.burger_m.close(); pump(400, || {});
     b.activate(&str_); b.web().unwrap().w.setUrl(&QUrl::new_s(&format!("{u}plik"))); pump(5000, || {}); let dm = downloads().unwrap(); let it = dm.items(); ok(it.len() == 1 && dm.speed(&it[0]) > 1e5, "prędkość pobierania"); println!("{}", download_text(it[0].receivedBytes(), it[0].totalBytes(), dm.speed(&it[0])));
     b.show_burger(); pump(900, || {}); zapisz(&b.ui.burger_m, "menu_pobieranie"); b.ui.burger_m.close(); pump(300, || {}); let d = DownloadsDialog::new(&b.br()); d.w.show(); pump(900, || {}); zapisz(&d.w, "pobrane"); d.w.close();

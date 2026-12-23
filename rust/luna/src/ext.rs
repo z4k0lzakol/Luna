@@ -42,6 +42,7 @@ pub fn extension_add(p: &QWebEngineProfile, path: &str, folder: bool) { unsafe {
     unsafe extern "C" { fn l_setup(_: i32); fn l_menu(_: P) -> P; fn l_popup() -> P; fn l_modal() -> P; fn l_children(_: P) -> i32; fn l_widgets() -> i32; fn l_flush(); fn l_steady(_: P); fn l_tree(_: P) -> P; fn l_title(_: P) -> P; fn l_loading(_: P) -> i32; fn l_emit(_: P, _: *const std::ffi::c_char, _: i32, _: i32); fn l_shortcuts(_: P) -> P; fn l_shortcut(_: P, _: *const u8, _: usize) -> i32; fn l_press(_: P, _: *const u8, _: usize) -> i32; fn l_choose(_: P, _: *const u8, _: usize) -> i32; fn l_select(_: P, _: *const u8, _: usize) -> i32; fn l_type(_: P, _: *const u8, _: usize) -> i32; fn l_context(_: P, _: i32, _: i32); fn l_mouse(_: P, _: i32, _: f64, _: f64, _: i32, _: i32); fn l_key(_: P, _: i32, _: i32, _: *const u8, _: usize); }
     pub fn setup(port: i32) { unsafe { l_setup(port) } }
     pub fn menu(m: &QMenu) -> String { take_str(unsafe { l_menu(m.0) }) }
+    pub fn no_hand(w: &QWidget) -> String { unsafe extern "C" { fn l_no_hand(_: P) -> P; } take_str(unsafe { l_no_hand(w.0) }) }
     pub fn popup() -> QWidget { QWidget(unsafe { l_popup() }) }
     pub fn modal() -> QWidget { QWidget(unsafe { l_modal() }) }
     pub fn children(o: &QObject) -> i32 { unsafe { l_children(o.0) } }

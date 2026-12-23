@@ -11,6 +11,7 @@ const MONTHS: [&str; 12] = ["stycznia", "lutego", "marca", "kwietnia", "maja", "
 /// Adres kafelka „Dodaj” na końcu siatki.
 const ADD: &str = "__add__";
 
+thread_local! { static PANE: RefCell<Option<((i64, i64, i64, bool), QPixmap)>> = const { RefCell::new(None) }; }   // gotowe tło ramki – wspólne dla wszystkich kart
 thread_local! { static FAKE: Cell<Option<f64>> = const { Cell::new(None) }; }
 /// Zamraża zegar ekranu głównego (testy obrazów); None – prawdziwy czas.
 #[doc(hidden)] pub fn test_freeze(t: Option<f64>) { FAKE.with(|f| f.set(t)) }
@@ -23,6 +24,8 @@ class! {
         seg_btns: Vec<(&'static str, QToolButton)>, list_mode: RefCell<String>, br: RefCell<Option<Rc<dyn HomeBrowser>>>, sugg: RefCell<Option<SuggestController>>, dirty: Cell<bool>,
         /// Odkłada odświeżenie po zmianie danych (120 ms).
         pub rt: QTimer,
+        /// Dokładne tło ramki po zakończeniu zmiany rozmiaru.
+        pt: QTimer,
     }
 }
 fn clear_box() -> QWidget { let w = QWidget::new(); w.setObjectName(b"clear"); w }
@@ -86,8 +89,8 @@ impl HomePage {
         grid.viewport().setAutoFillBackground(false); recent.viewport().setAutoFillBackground(false);
 
         let me = HomePage::make(w, Signal::new(), store.clone(), headbox, clock, date, single(&w), search, count, grid, recent, seg_btns,
-            RefCell::new(store.settings.get("home_list").s_or("recent")), RefCell::default(), RefCell::default(), Cell::new(false), single(&w));
-        me.ct.on_timeout(bind!(me, | | me.tick_clock())); me.tick_clock();
+            RefCell::new(store.settings.get("home_list").s_or("recent")), RefCell::default(), RefCell::default(), Cell::new(false), single(&w), single(&w));
+        me.pt.on_timeout(move || w.update()); me.ct.on_timeout(bind!(me, | | me.tick_clock())); me.tick_clock();
         search.on_returnPressed(bind!(me, | | me.do_search())); add.on_clicked(bind!(me, |_| me.add_dialog()));
         grid.on_itemClicked(bind!(me, |it| me.tile_clicked(&it))); grid.on_customContextMenuRequested(bind!(me, |p| me.menu(&p)));
         grid.model().on_rowsMoved(bind!(me, |_, _, _, _, _| me.reordered()));
@@ -118,8 +121,20 @@ impl HomePage {
 
     fn paint(&self) {
         let mode = bg_mode(); if mode != "night" && mode != "stars" { return; }
-        let p = Pt::aa(&self.w);   // ramka jak w filmie: poświata i obwódka
-        let r = QRectF::new_Rect(&self.w.rect()).adjusted(0.5, 0.5, -0.5, -0.5);
+        let (w, h, d) = (self.w.width(), self.w.height(), self.w.dpr()); if w < 2 || h < 2 { return; } let key = (w, h, (d * 100.0).round() as i64, mode == "stars"); let p = Pt::on(&*self.w);
+        let old = PANE.with(|c| c.borrow().clone());
+        if let Some((k, pm)) = &old {
+            if *k == key { p.drawPixmap_i_i_Pixmap(0, 0, pm); return; }
+            if (k.2, k.3) == (key.2, key.3) && (self.pt.isActive() || (k.0 - w).abs() + (k.1 - h).abs() < 60) && self.w.isVisible() {   // trwa zmiana rozmiaru: rozciągnięty poprzedni obraz, dokładny po 60 ms ciszy
+                self.pt.start_i(60); p.drawPixmap_RectF_Pixmap_RectF(&QRectF::new_Rect(&self.w.rect()), pm, &QRectF::new_Rect(&pm.rect())); return;
+            }
+        }
+        let pm = QPixmap::new_i_i((w as f64 * d).ceil() as i64, (h as f64 * d).ceil() as i64); pm.setDevicePixelRatio(d); pm.fill_Color(&rgba(0, 0, 0, 0)); Self::draw_pane(&pm, w, h, &mode);
+        p.drawPixmap_i_i_Pixmap(0, 0, &pm); PANE.with(|c| *c.borrow_mut() = Some((key, pm)));
+    }
+    /// Ramka jak w filmie: poświata i obwódka.
+    fn draw_pane(pm: &QPixmap, w: i64, h: i64, mode: &str) {
+        let p = Pt::aa(pm); let r = QRectF::new_Rect(&QRect::new_i_i_i_i(0, 0, w, h)).adjusted(0.5, 0.5, -0.5, -0.5);
         let g = QRadialGradient::new_PointF_f(&pf(r.center().x(), r.top() + r.height() * 0.3), (r.width() * 0.55).max(500.0));
         let a = if mode == "stars" { 120 } else { 255 };   // przy gwiazdach ramka półprzezroczysta – gwiazdy prześwitują
         g.setColorAt(0.0, &rgba(26, 26, 26, a)); g.setColorAt(1.0, &rgba(18, 18, 18, a));

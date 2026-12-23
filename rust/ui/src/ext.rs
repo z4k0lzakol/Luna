@@ -41,6 +41,11 @@ pub fn sub_widget(class: &str, parent: impl Ptr<QWidget>) -> QWidget { let w = Q
 pub fn subclass(o: &QObject, class: &str) { if let (true, Ok(c)) = (alive(o.0), std::ffi::CString::new(class)) { unsafe { u_subclass(o.0, c.as_ptr()) } } }
 /// Kursor o kształcie `Qt::CursorShape`.
 pub fn cursor(shape: i64) -> QCursor { QCursor(unsafe { u_cursor(shape as i32) }) }
+unsafe extern "C" { fn u_no_vsync(); fn u_hands(); }
+/// Malowanie okna nie czeka na odświeżenie ekranu (płynniejsze panele). Wołać przed `app_new`.
+pub fn no_vsync() { unsafe { u_no_vsync() } }
+/// Rączka nad wszystkimi przyciskami, listami i wpisami w programie. Wołać raz, po `app_new`.
+pub fn hand_everywhere() { unsafe { u_hands() } }
 /// Kursor „rączka” nad widgetem.
 pub fn hand(w: &QWidget) { w.setCursor(&cursor(Qt::CursorShape::PointingHandCursor)); }
 /// `QIcon.paint(p, rect)`

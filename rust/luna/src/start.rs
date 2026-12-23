@@ -8,7 +8,7 @@ pub fn keep_view(v: QWebEngineView) { VIEWS.with(|l| { let mut l = l.borrow_mut(
 
 /// Cały program: zwraca kod wyjścia. Kończy go zawsze `exit_process` w `main`.
 fn run() -> i32 {
-    prepare_process(); wait_for_previous(); install_error_guard(); ab::register_schemes(); let app = app_new(&argv()); if let Some(c) = run_install_args() { return c; }
+    prepare_process(); wait_for_previous(); install_error_guard(); ab::register_schemes(); no_vsync(); let app = app_new(&argv()); if let Some(c) = run_install_args() { return c; }
     let (urls, cmd) = (startup_urls(&argv()), startup_cmd(&argv())); let _lock = match acquire_profile(&urls, cmd) { Acquired::Locked(l) => l, Acquired::Forwarded => return 0, Acquired::Busy => { show_profile_busy(); return 0; } };
     install_crash_log(); migrate_old_data(); load_local_fonts(); QCoreApplication::setApplicationName("Luna"); QGuiApplication::setWindowIcon(&app_icon()); crate::hooks::install(); app.setStyleSheet(&full_style());
     let w = open_main(); let list: luna_base::Windows = Rc::new(|| windows().into_iter().map(|b| Rc::new(b) as Rc<dyn LunaWindow>).collect()); let _srv = listen_for_instances(&app, list.clone());

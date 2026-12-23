@@ -18,6 +18,10 @@ E void* l_file(void* parent, const char* t, size_t tn, const char* d, size_t dn,
     auto* p = (QWidget*)parent; return new QString(save ? QFileDialog::getSaveFileName(p, u(t, tn), u(d, dn), u(f, fn)) : QFileDialog::getOpenFileName(p, u(t, tn), u(d, dn), u(f, fn)));
 }
 E void* l_pictures() { return new QString(QStandardPaths::writableLocation(QStandardPaths::PicturesLocation)); }
+E void* l_no_hand(void* w) {   // włączone przyciski i listy rozwijane bez rączki (test)
+    QStringList v; for (auto* c : ((QWidget*)w)->findChildren<QWidget*>()) { auto* b = qobject_cast<QAbstractButton*>(c); auto* k = qobject_cast<QComboBox*>(c); if (!c->isEnabled() || c->inherits("QLineEditIconButton") || !(b || (k && !k->isEditable())) || c->cursor().shape() == Qt::PointingHandCursor || !c->testAttribute(Qt::WA_WState_Polished)) continue; v << QString("%1#%2 „%3” %4 w %5").arg(c->metaObject()->className(), c->objectName(), b ? b->text() : QString(), c->toolTip(), c->parentWidget()->metaObject()->className()); }
+    v.sort(); return new QString(v.join('\n'));
+}
 E double l_dpr(void* w) { return ((QWidget*)w)->devicePixelRatioF(); }
 E void* l_close_button(void* bar, int i) { auto* w = ((QTabBar*)bar)->tabButton(i, QTabBar::RightSide); return w ? reg(w->findChild<QToolButton*>()) : nullptr; }
 E void l_round_submenus(void* m) {   // podmenu też jako ciemne karty z zaokrąglonymi rogami

@@ -147,11 +147,13 @@ impl Browser {
     }
     pub fn toggle_assistant(&self) {
         if !self.feature("assistant") { return; } let (p, o) = (self.ai(), self.apps()); let show = !p.w.isVisible(); if show && o.w.isVisible() { return self.switch_side_panel("assistant", 1); }   // jeden panel boczny naraz
-        self.slide(0, show); self.ui.ai.setIcon(&glyph(if show { "assistantfill" } else { "assistant" })); if show { p.ensure(); } self.update_sidebars_soon();
+        self.slide(0, show); self.ui.ai.setIcon(&glyph(if show { "assistantfill" } else { "assistant" })); if show { self.fill_panel(&p); } self.update_sidebars_soon();
     }
+    /// Strona w panelu ładuje się dopiero po jego wysunięciu – start silnika nie zatrzymuje ruchu.
+    fn fill_panel(&self, p: &Assistant) { if !feature_on("animations") { return p.ensure(); } let p = p.weak(); self.later(330, move |_| if let Some(p) = p.up() && alive(p.w.0) && p.w.isVisible() { p.ensure(); }); }
     pub fn toggle_webapps(&self) {
         if !self.feature("webapps") { return; } let (p, o) = (self.apps(), self.ai()); let show = !p.w.isVisible(); if show && o.w.isVisible() { return self.switch_side_panel("webapps", 0); }
-        self.slide(1, show); self.ui.apps.setIcon(&glyph(if show { "chatfill" } else { "chat" })); if show { p.ensure(); } self.update_sidebars_soon();
+        self.slide(1, show); self.ui.apps.setIcon(&glyph(if show { "chatfill" } else { "chat" })); if show { self.fill_panel(&p); } self.update_sidebars_soon();
     }
     pub fn side_w(&self) -> i64 { ((self.w.width() as f64 * 0.27) as i64).clamp(320, 440) }   // jak w filmie: ~27% szerokości okna
     /// Przełącznik „Asystent AI | Komunikatory”: drugi panel pojawia się w tym samym miejscu (bez zwijania).

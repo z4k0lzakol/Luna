@@ -9,6 +9,7 @@ use std::{cell::{Cell, RefCell}, sync::{atomic::{AtomicBool, AtomicI64, Ordering
 pub fn app_label(aumid: &str) -> String {
     let a = aumid.rsplit('!').next().unwrap_or(""); let a = a.rsplit('\\').next().unwrap_or("");
     let a = match a.char_indices().rev().nth(3) { Some((i, _)) if a[i..].eq_ignore_ascii_case(".exe") => &a[..i], _ => a };
+    let a = match a.rsplit_once('.') { Some((n, x)) if !n.is_empty() && x.len() >= 20 && x.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit()) => n, _ => a };   // „Brave.MK45UGGFX…” – identyfikator instalacji
     let n = txt::APP_NAMES().get(&a.to_lowercase()).s(); if !n.is_empty() { n } else if aumid.to_lowercase().contains("spotify") { "Spotify".into() } else { upper_first(a) }
 }
 /// Odtwarzany utwór. `pos` i `dur` w sekundach, `at` – kiedy odtwarzacz podał pozycję (do płynnego paska postępu).

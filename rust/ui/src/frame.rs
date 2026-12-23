@@ -61,7 +61,7 @@ impl WidgetFrame {
         let w = QFrame::new(); w.setObjectName(b"wf"); w.setSizePolicy_Policy_Policy(QSizePolicyE::Policy::Ignored, QSizePolicyE::Policy::Minimum);   // szerokość narzuca panel, nie zawartość
         let v = QVBoxLayout::new_Widget(&w); v.setContentsMargins(0, 0, 0, 0); v.setSpacing(0);
         let head = QWidget::new(); head.setObjectName(b"clear"); let h = QHBoxLayout::new_Widget(head); h.setContentsMargins(16, 9, 8, 4); h.setSpacing(2);
-        let title = QLabel::new_s(&txt::WIDGETS().get(wid).at(0).s().to_uppercase()); title.setObjectName(b"cap");
+        let title = crate::elide_label(); title.setText(&txt::WIDGETS().get(wid).at(0).s().to_uppercase()); title.setObjectName(b"cap");
         let badge = QLabel::new(); badge.setObjectName(b"badge"); badge.hide();
         h.addWidget(title); h.addSpacing(6); h.addWidget(badge); h.addStretch();
         let menu = QMenu::new_Widget(&w); let menu_btn = QToolButton::new(); gicon(&menu_btn, "dots", 18); menu_btn.setObjectName(b"more");
@@ -75,7 +75,7 @@ impl WidgetFrame {
         w.on_destroyed(bind!(me, |_o| { let x = me.imp.borrow_mut().take(); drop(x); }));   // widget trzyma ramkę, ramka widget – rozłączamy
         fold_btn.on_clicked(bind!(me, |_c| me.toggle()));
         // nagłówek: kliknięcie zwija, przeciągnięcie przenosi widget (kolejność albo drugi panel)
-        head.set_mousePressEvent(bind!(me, |e| { let p = (e.button() == LeftButton).then(|| e.position().toPoint()); *me.press.borrow_mut() = p; }));
+        hand(&head); head.set_mousePressEvent(bind!(me, |e| { let p = (e.button() == LeftButton).then(|| e.position().toPoint()); *me.press.borrow_mut() = p; }));
         head.set_mouseMoveEvent(bind!(me, |e| me.head_move(e)));
         head.set_mouseReleaseEvent(bind!(me, |e| { let p = me.press.borrow_mut().take(); if p.is_some() && e.button() == LeftButton { me.toggle(); } }));
         // zwijanie widgetu: łagodny start i koniec (InOutCubic) zamiast stałej prędkości – płynniejsze dla oka

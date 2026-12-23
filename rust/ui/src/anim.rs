@@ -28,6 +28,29 @@ impl Fine {
 /// Odstęp klatek w ms dla odświeżania ekranu (4…16).
 pub fn frame_ms() -> i64 { let s = QGuiApplication::primaryScreen(); let hz = if s.is_null() { 60.0 } else { s.refreshRate() }; ((1000.0 / hz.max(30.0)) as i64).clamp(4, 16) }
 
+type Step = Rc<dyn Fn() -> bool>;
+thread_local! { static STEPS: RefCell<Vec<(u64, Step)>> = const { RefCell::new(vec![]) }; static BEAT: Cell<QTimer> = const { Cell::new(QTimer(std::ptr::null_mut())) }; static NEXT: Cell<u64> = const { Cell::new(1) }; }
+/// Udział w jednym wspólnym zegarze wszystkich animacji: robią krok razem, więc okno maluje się raz na klatkę, a nie raz na każdą z nich.
+#[derive(Default)]
+struct Beat(Cell<u64>);
+impl Beat {
+    /// `f` – jeden krok; `false` = animowany obiekt już nie istnieje.
+    fn start(&self, f: impl Fn() -> bool + 'static) {
+        self.stop(); let id = NEXT.with(|n| n.replace(n.get() + 1)); self.0.set(id); STEPS.with(|s| s.borrow_mut().push((id, Rc::new(f))));
+        let mut t = BEAT.with(|b| b.get());
+        if !alive(t.0) { t = QTimer::new_Object(QCoreApplication::instance()); t.setSingleShot(true); t.setTimerType(Qt::TimerType::PreciseTimer); t.on_timeout(beat); BEAT.with(|b| b.set(t)); }
+        if !t.isActive() { t.start_i(frame_ms()); }
+    }
+    fn stop(&self) { let id = self.0.replace(0); if id != 0 { drop_step(id); } }
+    fn active(&self) -> bool { self.0.get() != 0 }
+}
+fn drop_step(id: u64) { let old = STEPS.with(|s| { let mut s = s.borrow_mut(); s.iter().position(|x| x.0 == id).map(|i| s.remove(i)) }); drop(old); }
+fn beat() {
+    let v = STEPS.with(|s| s.borrow().clone()); if v.is_empty() { return; }
+    BEAT.with(|b| b.get()).start_i(frame_ms());   // od razu następna klatka: krok może otworzyć okno, które czeka na użytkownika
+    for (id, f) in v { if STEPS.with(|s| s.borrow().iter().any(|x| x.0 == id)) && !f() { drop_step(id); } }
+}
+
 /// Wartość początkowa/końcowa: liczba całkowita (wynik zaokrąglany) albo ułamek.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Num { I(i64), F(f64) }
@@ -40,16 +63,15 @@ class! {
     /// na monitorach 120/144 Hz panele i przewijanie wyglądały na „poszarpane”. Tu zegar (PreciseTimer) chodzi w rytmie
     /// odświeżania ekranu, a postęp liczony jest z upływu czasu – spóźniona klatka nie spowalnia ruchu, tylko go dogania.
     pub struct FluidAnimation(QObject) {
-        target: QObject, prop: String, dur: Cell<i64>, curve: RefCell<QEasingCurve>, a: Cell<Num>, b: Cell<Num>, clock: QElapsedTimer, timer: QTimer, fine: Rc<Fine>,
+        target: QObject, prop: String, dur: Cell<i64>, curve: RefCell<QEasingCurve>, a: Cell<Num>, b: Cell<Num>, clock: QElapsedTimer, beat: Beat, fine: Rc<Fine>,
         pub finished: Signal<()>, pub value_changed: Signal<f64>,
     }
 }
 impl FluidAnimation {
     /// `parent` musi istnieć (zwykle widget, który animuje).
     pub fn new(target: &QObject, prop: &str, parent: &QObject) -> FluidAnimation {
-        let o = QObject::new_Object(parent); let timer = QTimer::new_Object(&o); timer.setTimerType(Qt::TimerType::PreciseTimer);
-        let me = FluidAnimation::make(o, *target, prop.to_owned(), Cell::new(250), RefCell::new(QEasingCurve::new_Type(QEasingCurveE::Type::Linear)), Cell::new(Num::I(0)), Cell::new(Num::I(0)), QElapsedTimer::new(), timer, Rc::default(), Signal::new(), Signal::new());
-        timer.on_timeout(bind!(me, | | me.tick())); me
+        let o = QObject::new_Object(parent);
+        let me = FluidAnimation::make(o, *target, prop.to_owned(), Cell::new(250), RefCell::new(QEasingCurve::new_Type(QEasingCurveE::Type::Linear)), Cell::new(Num::I(0)), Cell::new(Num::I(0)), QElapsedTimer::new(), Beat::default(), Rc::default(), Signal::new(), Signal::new()); me
     }
     pub fn set_duration(&self, ms: i64) { self.dur.set(ms.max(1)); }
     pub fn duration(&self) -> i64 { self.dur.get() }
@@ -60,12 +82,12 @@ impl FluidAnimation {
     pub fn set_end(&self, v: impl Into<Num>) { self.b.set(v.into()); }
     pub fn start_value(&self) -> Num { self.a.get() }
     pub fn end_value(&self) -> Num { self.b.get() }
-    pub fn running(&self) -> bool { self.timer.isActive() }
+    pub fn running(&self) -> bool { self.beat.active() }
     pub fn start(&self) {
         if !feature_on("animations") { self.apply(1.0); self.finished.emit(()); return; }   // animacje wyłączone – od razu wartość końcowa
-        self.fine.hold(self.dur.get()); self.clock.start(); self.timer.start_i(frame_ms()); self.apply(0.0);
+        self.fine.hold(self.dur.get()); self.clock.start(); let me = self.weak(); self.beat.start(move || me.up().filter(|m| alive(m.w.0)).map(|m| m.tick()).is_some()); self.apply(0.0);
     }
-    pub fn stop(&self) { if self.timer.isActive() { self.timer.stop(); self.fine.release(); } }
+    pub fn stop(&self) { if self.beat.active() { self.beat.stop(); self.fine.release(); } }
     fn apply(&self, t: f64) {
         if !alive(self.target.0) { self.stop(); return; }   // obiekt docelowy już usunięty
         let k = self.curve.borrow().valueForProgress(t); let (a, b) = (self.a.get(), self.b.get());
@@ -75,35 +97,34 @@ impl FluidAnimation {
     }
     fn tick(&self) {
         let t = (self.clock.elapsed() as f64 / self.dur.get() as f64).min(1.0); self.apply(t);
-        if t >= 1.0 && self.timer.isActive() { self.stop(); self.finished.emit(()); }
+        if t >= 1.0 && self.beat.active() { self.stop(); self.finished.emit(()); }
     }
 }
 
 class! {
     /// Animacja dowolnej funkcji f(k), k = 0…1, w rytmie ekranu (jak FluidAnimation) – np. rozmiary stron podziału
     /// albo szerokość panelu. Postęp z upływu czasu, krzywa OutCubic: szybki start, miękkie wyhamowanie.
-    pub struct Tween(QObject) { f: Rc<dyn Fn(f64)>, ms: i64, done: Option<Rc<dyn Fn()>>, clock: QElapsedTimer, t: QTimer, curve: QEasingCurve, fine: Rc<Fine> }
+    pub struct Tween(QObject) { f: Rc<dyn Fn(f64)>, ms: i64, done: Option<Rc<dyn Fn()>>, clock: QElapsedTimer, t: Beat, curve: QEasingCurve, fine: Rc<Fine> }
 }
 impl Tween {
     /// `parent` musi istnieć; `f` i `done` nie są wołane po jego usunięciu.
     pub fn new(parent: &QObject, f: impl Fn(f64) + 'static, ms: i64, done: Option<Rc<dyn Fn()>>) -> Tween {
-        let o = QObject::new_Object(parent); let t = QTimer::new_Object(&o); t.setTimerType(Qt::TimerType::PreciseTimer);
-        let me = Tween::make(o, Rc::new(f), ms.max(1), done, QElapsedTimer::new(), t, QEasingCurve::new_Type(QEasingCurveE::Type::OutCubic), Rc::default());
-        t.on_timeout(bind!(me, | | me.tick())); me
+        let o = QObject::new_Object(parent);
+        let me = Tween::make(o, Rc::new(f), ms.max(1), done, QElapsedTimer::new(), Beat::default(), QEasingCurve::new_Type(QEasingCurveE::Type::OutCubic), Rc::default()); me
     }
     pub fn start(&self) {
         if !feature_on("animations") { self.step(1.0); self.w.deleteLater(); self.finish(); return; }   // animacje wyłączone – od razu stan końcowy
-        self.fine.hold(self.ms); self.clock.start(); self.t.start_i(frame_ms()); self.step(0.0);
+        self.fine.hold(self.ms); self.clock.start(); let me = self.clone(); self.t.start(move || alive(me.w.0) && { me.tick(); true }); self.step(0.0);
     }
     /// `finish` – od razu stan końcowy (i `done`), jeśli animacja jeszcze trwała.
-    pub fn stop(&self, finish: bool) { if self.t.isActive() { self.end(); if finish { self.step(1.0); self.finish(); } } }
-    pub fn running(&self) -> bool { self.t.isActive() }
+    pub fn stop(&self, finish: bool) { if self.t.active() { self.end(); if finish { self.step(1.0); self.finish(); } } }
+    pub fn running(&self) -> bool { self.t.active() }
     fn end(&self) { self.t.stop(); self.fine.release(); self.w.deleteLater(); }   // jednorazowa: po animacji znika, inaczej każda zostawałaby przy swoim widgecie
     fn finish(&self) { if let Some(d) = &self.done { d(); } }
     fn step(&self, t: f64) { (self.f)(self.curve.valueForProgress(t)); }
     fn tick(&self) {
         let t = (self.clock.elapsed() as f64 / self.ms as f64).min(1.0); self.step(t);
-        if t >= 1.0 && self.t.isActive() { self.end(); self.finish(); }
+        if t >= 1.0 && self.t.active() { self.end(); self.finish(); }
     }
 }
 
