@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Luna – lekka, ciemna przeglądarka dla Windows i Androida</title>
-<meta name="description" content="Luna to lekka, ciemna przeglądarka dla Windows i Androida z kafelkami, widgetami, podziałem ekranu, wbudowaną blokadą reklam i asystentem AI.">
-<meta property="og:title" content="Luna – lekka, ciemna przeglądarka dla Windows i Androida">
+<title>Luna – lekka, ciemna przeglądarka dla Windows, Linuksa, macOS i Androida</title>
+<meta name="description" content="Luna to lekka, ciemna przeglądarka dla Windows, Linuksa, macOS i Androida z kafelkami, widgetami, podziałem ekranu, wbudowaną blokadą reklam i asystentem AI.">
+<meta property="og:title" content="Luna – lekka, ciemna przeglądarka dla Windows, Linuksa, macOS i Androida">
 <meta property="og:description" content="Kafelki, widgety, podział ekranu, blokada reklam i AI obok strony – w jednym oknie.">
 <meta property="og:image" content="img/home.jpg">
 <link rel="icon" href="favicon.ico" sizes="any">
@@ -167,7 +167,7 @@
 
 <header class="hero">
   <div class="wrap">
-    <span class="pill">Windows · Android · po polsku · bez kont i serwerów</span>
+    <span class="pill">Windows · Linux · macOS · Android · po polsku · bez kont i serwerów</span>
     <h1>Przeglądarka, która mieści<br>cały Twój dzień w jednym oknie</h1>
     <p class="motto">Przejrzysta jak gwieździste niebo.</p>
     <p style="margin:0 0 14px;font-size:14px;color:#8c8c8c">Projekt jednoosobowy · Kasper Stęclik</p>
@@ -176,7 +176,7 @@
     <div class="cta">
       <a class="btn primary" href="https://apps.microsoft.com/detail/9N8CKGTBW088">Pobierz Lunę dla Windows</a>
       <a class="btn" href="#film">Zobacz film</a>
-      <a class="btn" href="#uruchom">Android i inne sposoby</a>
+      <a class="btn" href="#uruchom">Linux, macOS i Android</a>
     </div>
     <div class="shot"><img src="img/home.jpg" alt="Ekran główny Luny: zegar, wyszukiwarka i kafelki na tle nocnego nieba, a po bokach widgety serii, zadań, zegara, pogody i rynków" width="1440" height="900"></div>
   </div>
@@ -325,16 +325,20 @@
 <section id="uruchom">
   <div class="wrap">
     <h2>Pobierz i zainstaluj</h2>
-    <p class="sub">Gotowe pliki dla Windows i Androida. Wszystkie są na stronie
-      <a href="https://github.com/z4k0lzakol/Luna/releases/latest">najnowszego wydania</a>.</p>
+    <p class="sub">Pliki dla Windows i Androida są na stronie
+      <a href="https://github.com/z4k0lzakol/Luna/releases/latest">najnowszego wydania</a>, a dla Linuksa i macOS – w <a href="https://github.com/z4k0lzakol/Luna/releases/tag/v1.0.20">wydaniu 1.0.20</a>.</p>
     <div class="grid pob">
       <div class="card"><div class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="8" height="7" rx="1"/><rect x="13" y="4" width="8" height="7" rx="1"/><rect x="3" y="13" width="8" height="7" rx="1"/><rect x="13" y="13" width="8" height="7" rx="1"/></svg></div>
         <h3>Windows 10 / 11</h3><p><b>Ze Sklepu Microsoft (zalecane)</b> – <a href="https://apps.microsoft.com/detail/9N8CKGTBW088">Luna Web Browser</a>. Podpisana przez Microsoft: bez ostrzeżeń, działa też z Inteligentną kontrolą aplikacji, a aktualizuje ją Sklep. To samo jednym poleceniem:</p><div class="cmd">winget install 9N8CKGTBW088 --source msstore<button class="copy">Kopiuj</button></div><p><b>Bez Sklepu</b> – <a href="https://github.com/z4k0lzakol/Luna/releases/latest/download/Luna-Windows-Setup.exe"><code>Luna-Windows-Setup.exe</code></a> (bez uprawnień administratora; aktualizuje się sama) albo <code>Luna-Windows.zip</code> do rozpakowania. Te pliki nie mają podpisu cyfrowego, więc Windows może ostrzec. Polecenie w PowerShellu pobierze instalator, sprawdzi sumę SHA-256 i zainstaluje Lunę:</p><div class="cmd">irm https://raw.githubusercontent.com/z4k0lzakol/Luna/main/packaging/install-windows.ps1 | iex<button class="copy">Kopiuj</button></div></div>
       <div class="card"><div class="ico"><svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10 18.5h4"/></svg></div>
         <h3>Android (wersja testowa)</h3><p>Na telefonie pobierz <a href="https://github.com/z4k0lzakol/Luna/releases/latest/download/Luna-Android.apk"><code>Luna-Android.apk</code></a> i otwórz – Android zapyta o zgodę na instalację spoza Sklepu Play. Wersja na iPhone'a pojawi się później (wymaga podpisu Apple).</p></div>
+      <div class="card"><div class="ico"><svg viewBox="0 0 24 24"><path d="M15 4c-1.2.1-2.5.9-3 2 1.3 0 2.6-.8 3-2zM12 8c-1.5 0-2.3-.8-3.7-.8C6.4 7.2 5 8.8 5 11.5 5 15.3 7.6 20 9.6 20c1 0 1.4-.6 2.5-.6s1.4.6 2.5.6c1.4 0 3-2.3 3.6-4.2-1.6-.7-2.4-2.1-2.4-3.6 0-1.4.8-2.6 1.9-3.3-.8-1-1.9-1.6-3.1-1.6-1.4 0-2 .7-2.1.7z"/></svg></div>
+        <h3>macOS</h3><p>Wersja 1.0.20, bez dalszych aktualizacji. Apple M1 i nowsze. Najprościej jednym poleceniem w Terminalu – Luna trafi do Aplikacji i uruchomi się bez ostrzeżenia:</p><div class="cmd">curl -fsSL https://raw.githubusercontent.com/z4k0lzakol/Luna/main/packaging/install-mac.sh | bash</div><p>Albo pobierz <a href="https://github.com/z4k0lzakol/Luna/releases/download/v1.0.20/Luna-macOS-arm64.dmg"><code>Luna-macOS-arm64.dmg</code></a> i przeciągnij Lunę do Aplikacji – za pierwszym razem macOS ją zablokuje, wtedy wejdź w <b>Ustawienia systemowe → Prywatność i ochrona → Otwórz mimo to</b>.</p></div>
+      <div class="card"><div class="ico"><svg viewBox="0 0 24 24"><path d="M12 3c-2.5 0-4 2.2-4 5 0 1.6.5 2.6.5 3.6S6 15 6 17.5 8.5 21 12 21s6-1 6-3.5-2.5-4.9-2.5-5.9S16 9.6 16 8c0-2.8-1.5-5-4-5z"/></svg></div>
+        <h3>Linux</h3><p>Wersja 1.0.20, bez dalszych aktualizacji. Pobierz <a href="https://github.com/z4k0lzakol/Luna/releases/download/v1.0.20/Luna-Linux-x86_64.AppImage"><code>Luna-Linux-x86_64.AppImage</code></a>, nadaj prawo uruchamiania (<code>chmod +x</code>) i uruchom dwuklikiem.</p></div>
     </div>
     <p class="note"><b>Inteligentna kontrola aplikacji (Windows 11):</b> jeśli jest u Ciebie włączona, Windows na razie zablokuje Lunę z wydania – nie pozwala uruchamiać nowych programów bez podpisu cyfrowego. Zainstaluj wtedy <a href="https://apps.microsoft.com/detail/9N8CKGTBW088"><b>Luna Web Browser ze Sklepu Microsoft</b></a> – wersję podpisaną przez Microsoft i aktualizowaną przez Sklep; tej Windows nie blokuje. Bez podpisu przy pierwszym uruchomieniu Windows może pokazać „System Windows ochronił ten komputer”
-      (kliknij <b>Więcej informacji → Uruchom mimo to</b>). Pierwsze uruchomienie otworzy przewodnik,
+      (kliknij <b>Więcej informacji → Uruchom mimo to</b>), a macOS – „Rzecz »Luna« nie została otwarta” (obejście – w karcie macOS wyżej). Pierwsze uruchomienie otworzy przewodnik,
       który pokaże, co gdzie jest, i przeniesie Twoje zakładki, historię i hasła. Nowe wersje Luna pobiera i instaluje sama
       (na Windows – po sprawdzeniu sumy kontrolnej, przy zamknięciu; wyłączysz to w Ustawienia → Aktualizacje).</p>
     <details style="margin-top:18px"><summary>Uruchomienie z kodu źródłowego (dla twórców)</summary>
@@ -353,7 +357,7 @@ powershell -ExecutionPolicy Bypass -File packaging\zbuduj_rust.ps1<button class=
     <p class="sub">Najważniejsze zmiany w kolejnych wersjach Luny. Pełny opis każdej wersji – w <a href="https://github.com/z4k0lzakol/Luna/releases">wydaniach na GitHubie</a>.</p>
     <div class="news">
       <div class="upd new"><div class="when"><b>Luna 1.1.0</b>23 grudnia 2026</div><div><h3>Luna na Windows napisana od nowa</h3><p>Ten sam wygląd i te same funkcje, ale szybszy start i płynniejsze działanie. Karty, hasła i ustawienia zostają po aktualizacji.</p><ul>
-<li>pęk kluczy: Luna pyta, czy zapisać hasło, kartę płatniczą, adres albo formularz, a potem pomaga je wypełnić (kodu CVC nie zapisuje),</li><li>ustawienia i pozostałe okna w równym układzie, z wyszukiwarką ustawień i łagodnymi animacjami, które możesz wyłączyć,</li><li>postęp, prędkość i pozostały czas pobierania w menu Luny,</li><li>więcej prywatności: tekst wpisywany w karcie prywatnej nie jest wysyłany po podpowiedzi, a skopiowane hasło znika ze schowka po 5 minutach,</li><li>wersja 1.1.0 na komputer jest tylko dla Windows; ostatnia na Linuksa i macOS to 1.0.20.</li></ul></div></div>
+<li>pęk kluczy: Luna pyta, czy zapisać hasło, kartę płatniczą, adres albo formularz, a potem pomaga je wypełnić (kodu CVC nie zapisuje),</li><li>ustawienia i pozostałe okna w równym układzie, z wyszukiwarką ustawień i łagodnymi animacjami, które możesz wyłączyć,</li><li>postęp, prędkość i pozostały czas pobierania w menu Luny,</li><li>więcej prywatności: tekst wpisywany w karcie prywatnej nie jest wysyłany po podpowiedzi, a skopiowane hasło znika ze schowka po 5 minutach,</li><li>na Linuksie i macOS zostaje wersja 1.0.20.</li></ul></div></div>
       <div class="upd"><div class="when"><b>Luna 1.0.20</b>16 grudnia 2026</div><div><h3>Logowanie na stronach i Luna w Sklepie Microsoft</h3><p>Na telefonie logowanie i formularze na stronach działają jak w Chrome, a na Windows Lunę można zainstalować ze Sklepu.</p><ul>
 <li>przycisk „Zaloguj się” na portalach (np. w dzienniku Librus) prowadzi tam, gdzie powinien, zamiast wracać na tę samą stronę,</li><li><a href="https://apps.microsoft.com/detail/9N8CKGTBW088">Luna Web Browser w Sklepie Microsoft</a> – podpisana przez Microsoft, działa też przy włączonej Inteligentnej kontroli aplikacji.</li></ul></div></div>
       <div class="upd"><div class="when"><b>Luna 1.0.19</b>14 grudnia 2026</div><div><h3>Aktualizacje na telefonie instalują się same</h3><p>Luna na Androidzie pobiera i instaluje nowe wersje bez Twojego udziału, a dwie strony naraz działają tak, jak powinny.</p><ul>
@@ -428,8 +432,8 @@ powershell -ExecutionPolicy Bypass -File packaging\zbuduj_rust.ps1<button class=
       <p>Tylko na Twoim komputerze – w folderze użytkownika, w plikach zaczynających się od <code>.luna</code>. Hasła są szyfrowane przez
         system (Windows DPAPI). Szczegóły w <a href="privacy.html">polityce prywatności</a>.</p></details>
     <details><summary>Czy Luna działa na Macu albo Linuksie?</summary>
-      <p>Na razie nie. Od wersji 1.1.0 Luna na komputer jest napisana od nowa i działa tylko na Windows. Ostatnia wersja na Linuksa i macOS to
-        <a href="https://github.com/z4k0lzakol/Luna/releases/tag/v1.0.20">1.0.20</a> – nie dostaje już aktualizacji, także poprawek bezpieczeństwa.</p></details>
+      <p>Tak, w wersji <a href="https://github.com/z4k0lzakol/Luna/releases/tag/v1.0.20">1.0.20</a>: AppImage dla Linuksa i .dmg dla macOS (Apple M1 i nowsze). Nowsza Luna, od 1.1.0,
+        działa na razie tylko na Windows, więc wersja 1.0.20 nie dostaje już aktualizacji, także poprawek bezpieczeństwa.</p></details>
     <details><summary>A na telefonie?</summary>
       <p>Tak, na Androida – w wersji testowej: pobierz <a href="https://github.com/z4k0lzakol/Luna/releases/latest/download/Luna-Android.apk"><code>Luna-Android.apk</code></a>
         na telefonie. Ten sam wygląd, karty i przestrzenie, menu, asystent AI, komunikatory, widgety i blokada reklam. Wersja na iPhone'a

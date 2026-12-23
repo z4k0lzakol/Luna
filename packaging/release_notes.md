@@ -16,7 +16,7 @@
 - W karcie prywatnej wpisywany tekst nie jest wysyłany po podpowiedzi.
 - Logo Luny na stronach bez własnej ikony.
 
-**Linux i macOS:** nowa Luna działa na razie tylko na Windows. Ostatnia wersja na Linuksa i macOS to [1.0.20](https://github.com/z4k0lzakol/Luna/releases/tag/v1.0.20) – nie dostaje już aktualizacji, także poprawek bezpieczeństwa.
+**Linux i macOS:** nowa Luna działa na razie tylko na Windows. Na tych systemach zostaje [wersja 1.0.20](https://github.com/z4k0lzakol/Luna/releases/tag/v1.0.20) – działa dalej i można ją pobrać, ale nie dostaje już aktualizacji, także poprawek bezpieczeństwa.
 
 Opisy wcześniejszych wersji są w [starszych wydaniach](https://github.com/z4k0lzakol/Luna/releases).
 
@@ -28,6 +28,8 @@ Opisy wcześniejszych wersji są w [starszych wydaniach](https://github.com/z4k0
 | Windows – instalator | `Luna-Windows-Setup.exe` | Uruchom i kliknij „Zainstaluj”. |
 | Windows – archiwum | `Luna-Windows.zip` | Rozpakuj (prawy przycisk → Wyodrębnij wszystkie) i uruchom `Luna.exe`. |
 | **Android** 7 i nowsze (wersja testowa) | `Luna-Android.apk` | Pobierz na telefonie i otwórz. Android zapyta o zgodę na instalację aplikacji spoza Sklepu Play. |
+| **Linux** (x86_64) – wersja 1.0.20 | [`Luna-Linux-x86_64.AppImage`](https://github.com/z4k0lzakol/Luna/releases/download/v1.0.20/Luna-Linux-x86_64.AppImage) | Nadaj prawo uruchamiania (`chmod +x`) i uruchom dwuklikiem. |
+| **macOS** (Apple M1 i nowsze) – wersja 1.0.20 | [`Luna-macOS-arm64.dmg`](https://github.com/z4k0lzakol/Luna/releases/download/v1.0.20/Luna-macOS-arm64.dmg) | Przeciągnij Lunę do Aplikacji. Za pierwszym razem: Ustawienia systemowe → Prywatność i ochrona → Otwórz mimo to. |
 
 **Ostrzeżenia Windows.** Pliki z GitHuba nie mają podpisu cyfrowego, więc Windows może pokazać „System Windows ochronił ten komputer” (kliknij „Więcej informacji” → „Uruchom mimo to”), a Inteligentna kontrola aplikacji w Windows 11 może je zablokować. Zainstaluj wtedy wersję ze Sklepu Microsoft.
 

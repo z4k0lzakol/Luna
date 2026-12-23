@@ -9,7 +9,7 @@
 <p align="center"><i>A browser as clear as a starry sky.</i></p>
 
 <p align="center">
-  <b>A light, dark browser for Windows and Android</b> – with tiles, widgets, split screen,<br>
+  <b>A light, dark browser for Windows, Linux, macOS and Android</b> – with tiles, widgets, split screen,<br>
   built-in ad blocking and an AI assistant right next to the page. It installs new versions by itself.
 </p>
 
@@ -19,11 +19,12 @@
   <a href="https://github.com/z4k0lzakol/Luna/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/z4k0lzakol/Luna?label=release&color=f3efe6&labelColor=1b1b1b"></a>
   <a href="https://github.com/z4k0lzakol/Luna/actions/workflows/release.yml"><img alt="Build" src="https://img.shields.io/github/actions/workflow/status/z4k0lzakol/Luna/release.yml?label=build&labelColor=1b1b1b"></a>
   <a href="LICENSE"><img alt="License GPL v3" src="https://img.shields.io/badge/license-GPL%20v3-f3efe6?labelColor=1b1b1b"></a>
-  <img alt="Platforms" src="https://img.shields.io/badge/platforms-Windows%20%C2%B7%20Android-f3efe6?labelColor=1b1b1b">
+  <img alt="Platforms" src="https://img.shields.io/badge/platforms-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android-f3efe6?labelColor=1b1b1b">
 </p>
 
 <p align="center">
   <a href="https://github.com/z4k0lzakol/Luna/releases/latest/download/Luna-Windows-Setup.exe"><b>Download for Windows</b></a> ·
+  <a href="https://github.com/z4k0lzakol/Luna/releases/tag/v1.0.20">Linux and macOS</a> ·
   <a href="https://github.com/z4k0lzakol/Luna/releases/latest/download/Luna-Android.apk">Android</a> ·
   <a href="https://z4k0lzakol.github.io/Luna/en/#film">Film</a> ·
   <a href="#how-to-install">How to install</a> ·
@@ -166,6 +167,8 @@ The connection is encrypted (TLS with pinned certificates), off by default, and 
 | System | File | Installation |
 |---|---|---|
 | **Windows 10 / 11** | `Luna-Windows.zip` | Unzip it (right-click → **Extract All**) and run `Luna.exe`. Luna will offer to install itself: a Start menu and desktop shortcut, and uninstalling from Windows Settings. There's also a classic installer, `Luna-Windows-Setup.exe`. |
+| **Linux** (x86_64), 1.0.20 | [`Luna-Linux-x86_64.AppImage`](https://github.com/z4k0lzakol/Luna/releases/download/v1.0.20/Luna-Linux-x86_64.AppImage) | Make it executable (`chmod +x`) and double-click to run. A `.tar.gz` archive is also available. |
+| **macOS** (Apple M1 and newer), 1.0.20 | [`Luna-macOS-arm64.dmg`](https://github.com/z4k0lzakol/Luna/releases/download/v1.0.20/Luna-macOS-arm64.dmg) | Easiest with one command in Terminal (below). Or open the .dmg, drag Luna into Applications and the first time allow it in **System Settings → Privacy & Security → Open Anyway**. |
 | **Android** 7 and newer (preview) | `Luna-Android.apk` | Download it on your phone and open it – Android will ask you to allow installing apps from outside the Play Store. |
 
 **Windows without warnings.** Install **[Luna Web Browser from the Microsoft Store](https://apps.microsoft.com/detail/9N8CKGTBW088)** – signed by Microsoft and updated by the Store. The same from the command line:
@@ -184,9 +187,17 @@ irm https://raw.githubusercontent.com/z4k0lzakol/Luna/main/packaging/install-win
 
 With the files from GitHub, Windows may show “Windows protected your PC” on first launch (click **More info → Run anyway**).
 
+**macOS without the warning.** Luna isn't signed by Apple yet, so macOS blocks a .dmg downloaded in a browser with ““Luna” Not Opened”. The easiest way is one command in Terminal – it downloads version 1.0.20, copies it into Applications and opens it without the warning:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/z4k0lzakol/Luna/main/packaging/install-mac.sh | bash
+```
+
+If you prefer the .dmg: after the first attempt to open it, go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to Luna (or in Terminal: `xattr -dr com.apple.quarantine /Applications/Luna.app`). You only need to do it once. The .dmg also includes these instructions.
+
 On first launch a **tour** opens: it brings over your bookmarks, history and passwords from Chrome, Edge, Brave, Opera or Vivaldi and helps you set up the look, widgets and AI. Luna downloads and installs new versions by itself; on Android it downloads them and opens the install prompt.
 
-**Linux and macOS.** Since version 1.1.0, Luna for desktop has been rewritten in Rust and for now runs only on Windows. The last version for Linux and macOS is [1.0.20](https://github.com/z4k0lzakol/Luna/releases/tag/v1.0.20) – it no longer gets updates.
+**Linux and macOS.** Since version 1.1.0, Luna for desktop has been rewritten in Rust and for now runs only on Windows. On Linux and macOS, version [1.0.20](https://github.com/z4k0lzakol/Luna/releases/tag/v1.0.20) stays available – it keeps working but no longer gets updates, including security fixes.
 
 <details>
 <summary><b>Running from source (for developers)</b></summary>
