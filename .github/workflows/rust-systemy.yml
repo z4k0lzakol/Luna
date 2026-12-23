@@ -156,6 +156,12 @@ jobs:
           fi
           echo "Dane przed: $PRZED"; [ -n "$PRZED" ] || { echo "::error::1.0.20 nie zapisała danych"; exit 1; }
           for n in $PRZED; do [ -e "$RUNNER_TEMP/dom-akt/$n" ] || { echo "::error::Po aktualizacji zniknęło $n"; exit 1; }; done
+          # prawdziwa sieć: świeża Luna sama pobiera listy blokady reklam i czcionki (HTTPS przez biblioteki z paczki i systemu)
+          export HOME="$RUNNER_TEMP/dom-siec"; mkdir -p "$HOME"; [ "$RUNNER_OS" = Linux ] && L="$PWD/dist/Luna/Luna" || L="$RUNNER_TEMP/nowa/Luna.app/Contents/MacOS/Luna"
+          $X "$L" https://example.com > "$RUNNER_TEMP/siec.txt" 2>&1 & PL=$!
+          for i in $(seq 1 60); do [ "$(ls "$HOME/.luna_adblock/lists" 2>/dev/null | wc -l)" -ge 3 ] && ls "$HOME/.luna_fonty" 2>/dev/null | grep -q . && break; sleep 1; done
+          kill -0 $PL || { echo "::error::Luna zamknęła się w trakcie pracy"; cat "$RUNNER_TEMP/siec.txt"; exit 1; }
+          pkill -f "$L" || true; ls "$HOME/.luna_adblock/lists" "$HOME/.luna_fonty" || { grep -v "js:" "$RUNNER_TEMP/siec.txt" | tail -20; echo "::error::Pobieranie przez HTTPS nie działa"; exit 1; }
           export HOME="$D"; echo "Gotowe pliki i aktualizacja z 1.0.20 działają."
       - uses: actions/upload-artifact@v4
         with:
