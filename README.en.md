@@ -88,12 +88,15 @@
 - Profiles – a separate Luna for work and for home, each with its own tabs, passwords and logins.
 - Recently closed tabs come back with their history (Ctrl+Shift+T), and the home screen brings them back in one click.
 - A clear error page (no internet, wrong address, certificate problem) with “Try again” and “Back”; after a tab crash one click brings the page back, and after a Luna crash – your tabs and an error log (kept on your computer).
+- Download progress, speed and time left in Luna's menu.
+- Searchable settings and gentle window animations that you can turn off.
 - On Windows: a taskbar jump list (New tab, New private window), download progress on the icon and a notification when a download finishes.
 
 **Privacy and security**
 - Ad and tracker blocking (uBlock Origin lists, EasyList, Polish filters), including YouTube ads and pop-ups. When YouTube makes you wait for a video to start after an ad is blocked, Luna immediately reloads it in ad-free mode (it starts in about 5 s instead of 11 s), and videos opened from the address bar or a bookmark play on their own.
 - Skipping sponsored segments on YouTube (SponsorBlock).
-- A keychain encrypted on your computer: passwords, 2FA codes, payment cards (without the CVC code), addresses and forms.
+- A keychain encrypted on your computer: passwords, 2FA codes, payment cards (without the CVC code), addresses and forms. Luna asks before saving anything and then helps you fill it in; you can view and delete saved entries in one window.
+- A copied password disappears from the clipboard after 5 minutes, and text typed in a private tab isn't sent out for suggestions.
 - Warnings about fake login pages (lookalikes of banks and other services).
 - Hide any element on a page with a right-click.
 
@@ -114,11 +117,11 @@
 <table>
 <tr>
 <td width="40%"><img src="docs/img/menu.png" alt="Luna's menu with command tiles"></td>
-<td width="60%" valign="top"><img src="docs/img/palette.png" alt="The Ctrl+K command palette"></td>
+<td width="60%" valign="top"><img src="docs/img/palette.png" alt="The Ctrl+K command palette"><br><br><img src="docs/img/ustawienia.png" alt="Luna's settings: passwords, cards, addresses and the keychain"></td>
 </tr>
 <tr>
 <td>Luna's tiled menu – common actions, your stuff and page tools.</td>
-<td>The Ctrl+K palette – commands, tabs and history in a single box.</td>
+<td>The Ctrl+K palette – commands, tabs and history in a single box. Below it, searchable settings with the keychain.</td>
 </tr>
 </table>
 
@@ -197,7 +200,7 @@ If you prefer the .dmg: after the first attempt to open it, go to **System Setti
 
 On first launch a **tour** opens: it brings over your bookmarks, history and passwords from Chrome, Edge, Brave, Opera or Vivaldi and helps you set up the look, widgets and AI. Luna downloads and installs new versions by itself; on Android it downloads them and opens the install prompt.
 
-**Linux and macOS.** From version 1.1.1 the new Luna, written in Rust, also runs on Linux, where it replaces version 1.0.20 and keeps your data. It is checked there by automated tests, so if something doesn't work, choose **Pomoc → Zgłoś problem** (Help → Report a problem) in Luna. On macOS, version [1.0.20](https://github.com/z4k0lzakol/Luna/releases/tag/v1.0.20) stays for now – it keeps working but gets no updates, including security fixes.
+**Linux and macOS.** From version 1.1.1 the new Luna, written in Rust, also runs on Linux, where it replaces version 1.0.20 and keeps your data. It is checked there by automated tests, so if something doesn't work, choose **Pomoc i skróty → Zgłoś problem** (Help and shortcuts → Report a problem) in Luna. On macOS, version [1.0.20](https://github.com/z4k0lzakol/Luna/releases/tag/v1.0.20) stays for now – it keeps working but gets no updates, including security fixes.
 
 <details>
 <summary><b>Running from source (for developers)</b></summary>
@@ -220,7 +223,7 @@ Everything lives in your user folder (e.g. `C:\Users\<you>`), in files and folde
 
 - `.luna_ustawienia.json` – settings, widgets, tab session,
 - `.luna.json`, `.luna_historia.json`, `.luna_zakladki.json` – tiles, history, bookmarks,
-- `.luna_hasla.bin` – passwords encrypted by Windows,
+- `.luna_hasla.bin` – passwords, cards, addresses and forms encrypted by Windows (on Linux and macOS they are kept in the system keychain),
 - `.luna_profile` – the browser profile (website logins, cookies),
 - `.luna_profile_uzytkownikow\<name>` – additional profiles.
 
@@ -231,7 +234,7 @@ You can back up everything into a single encrypted file from the menu: More tool
 
 Plans for upcoming versions:
 
-- [x] **Luna rewritten in Rust** – faster startup and smoother on Windows.
+- [x] **Luna rewritten in Rust** – faster startup and smoother on Windows and Linux.
 - [x] **Installer** for Windows.
 - [x] **Releases on GitHub** – every version with instructions and downloadable files; Luna detects new releases by itself.
 - [x] **[Luna in the Microsoft Store](https://apps.microsoft.com/detail/9N8CKGTBW088)** as “Luna Web Browser” – a version signed by Microsoft that Smart App Control doesn't block; GitHub sends the updates by itself. Available since December 2026.
@@ -249,10 +252,10 @@ Installation goes like this: **download → install → the tour brings over you
 
 | Part | Technology |
 |---|---|
-| Luna for desktop | Rust and Qt WebEngine (Chromium engine) – Windows (`rust/`) |
+| Luna for desktop | Rust and Qt WebEngine (Chromium engine) – Windows and Linux (`rust/`); macOS stays on version 1.0.20 for now |
 | Ad blocking | its own engine compatible with the uBlock Origin / Adblock Plus list syntax (`rust/adblock/`): network rules, cosmetic rules and page scripts |
 | Luna for phones | Flutter (Dart), pages rendered by the system engine: Android WebView, WebKit on iPhone (`mobile/`) |
-| Releases | GitHub Actions: tagging a version `v…` builds Windows and Android packages; every build passes a launch test, and the Windows installer an install/uninstall test |
+| Releases | GitHub Actions: tagging a version `v…` builds Windows, Linux and Android packages; desktop Luna passes a launch test and an upgrade test from an older version, and the Windows installer also an install/uninstall test |
 | Project website | GitHub Pages (`docs/`) |
 
 **Tests.** `cargo test` in the `rust/` folder checks the individual parts, and `rust/luna/tests/zlozone.py` runs Luna on a temporary profile and checks crashes, damaged files, many tabs and sync; the phone app is checked with `flutter analyze` and `flutter test`. How to contribute: [contributing guide](CONTRIBUTING.md) (in Polish).
@@ -279,7 +282,7 @@ Terms of use: [terms](https://z4k0lzakol.github.io/Luna/regulamin.html) (in Poli
 
 ## About the project
 
-Luna is developed by a single maintainer – [z4k0lzakol](https://github.com/z4k0lzakol), who is responsible for the code, reviews and releases. Quality is guarded by automated tests that run a real Luna, tests of the ad-blocking engine, and launch and install tests of every release on GitHub. The software is provided without warranty (GNU GPL v3), so keep a backup of anything important. Report bugs and ideas through [GitHub issues](https://github.com/z4k0lzakol/Luna/issues/new/choose).
+Luna is developed by a single maintainer – [Kasper Stęclik](https://github.com/z4k0lzakol), who is responsible for the code, reviews and releases. Quality is guarded by automated tests that run a real Luna, tests of the ad-blocking engine, and launch and install tests of every release on GitHub. The software is provided without warranty (GNU GPL v3), so keep a backup of anything important. You can report a bug straight from Luna on your computer (**Pomoc i skróty → Zgłoś problem**, Help and shortcuts → Report a problem): it prepares a description and the end of the error log, and you check and send it. Bugs and ideas are also welcome in [GitHub issues](https://github.com/z4k0lzakol/Luna/issues/new/choose).
 
 ## Contributing
 

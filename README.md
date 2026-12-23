@@ -88,12 +88,15 @@
 - Profile – osobna Luna do pracy i do domu, każdy z własnymi kartami, hasłami i logowaniami.
 - Ostatnio zamknięte karty wracają z historią (Ctrl+Shift+T), a ekran główny pokazuje je jednym kliknięciem.
 - Czytelna strona błędu (brak internetu, zły adres, problem z certyfikatem) z „Spróbuj ponownie” i „Wróć”; po awarii karty jedno kliknięcie przywraca stronę, a po awarii Luny – karty i dziennik błędów (zostaje na komputerze).
+- Postęp, prędkość i pozostały czas pobierania w menu Luny.
+- Ustawienia z wyszukiwarką i łagodne animacje okien, które możesz wyłączyć.
 - Na Windows: lista skoków na pasku zadań (Nowa karta, Nowe okno prywatne), postęp pobierania na ikonie i powiadomienie o pobranym pliku.
 
 **Prywatność i bezpieczeństwo**
 - Blokada reklam i śledzenia (listy uBlock Origin, EasyList, polskie filtry), także reklam na YouTube i wyskakujących okien. Gdy YouTube po zablokowaniu reklamy każe czekać na start filmu, Luna od razu wczytuje go ponownie w trybie bez reklam (start po ok. 5 s zamiast 11 s), a filmy otwarte z paska adresu czy zakładki uruchamiają się same.
 - Pomijanie sponsorowanych wstawek na YouTube (SponsorBlock).
-- Pęk kluczy szyfrowany na Twoim komputerze: hasła, kody 2FA, karty płatnicze (bez kodu CVC), adresy i formularze.
+- Pęk kluczy szyfrowany na Twoim komputerze: hasła, kody 2FA, karty płatnicze (bez kodu CVC), adresy i formularze. Luna pyta, czy zapisać dane, a potem pomaga je wypełnić; zapisane wpisy obejrzysz i usuniesz w jednym oknie.
+- Skopiowane hasło znika ze schowka po 5 minutach, a tekst wpisywany w karcie prywatnej nie jest wysyłany po podpowiedzi.
 - Ostrzeżenie przed fałszywymi stronami logowania (podróbki banków i serwisów).
 - Ukrywanie dowolnego elementu strony prawym przyciskiem myszy.
 
@@ -114,11 +117,11 @@
 <table>
 <tr>
 <td width="40%"><img src="docs/img/menu.png" alt="Menu Luny z kafelkami poleceń"></td>
-<td width="60%" valign="top"><img src="docs/img/palette.png" alt="Paleta poleceń Ctrl+K"></td>
+<td width="60%" valign="top"><img src="docs/img/palette.png" alt="Paleta poleceń Ctrl+K"><br><br><img src="docs/img/ustawienia.png" alt="Ustawienia Luny: hasła, karty, adresy i pęk kluczy"></td>
 </tr>
 <tr>
 <td>Menu Luny w kafelkach – najczęstsze akcje, Twoje rzeczy i narzędzia strony.</td>
-<td>Paleta Ctrl+K – polecenia, karty i historia w jednym polu.</td>
+<td>Paleta Ctrl+K – polecenia, karty i historia w jednym polu. Niżej ustawienia z wyszukiwarką i pękiem kluczy.</td>
 </tr>
 </table>
 
@@ -197,7 +200,7 @@ Jeśli wolisz .dmg: po pierwszej próbie otwarcia wejdź w **Ustawienia systemow
 
 Przy pierwszym uruchomieniu otworzy się **przewodnik**: przeniesie zakładki, historię i hasła z Chrome, Edge, Brave, Opery albo Vivaldi i pomoże ustawić wygląd, widgety i AI. Nowe wersje Luna pobiera i instaluje sama; na Androidzie pobiera je i otwiera okno instalacji.
 
-**Linux i macOS.** Od wersji 1.1.1 nowa Luna, napisana w języku Rust, działa też na Linuksie i zastępuje tam wersję 1.0.20 z zachowaniem danych. Sprawdzają ją tam testy automatyczne, więc jeśli coś nie działa, wybierz w Lunie **Pomoc → Zgłoś problem**. Na macOS zostaje na razie wersja [1.0.20](https://github.com/z4k0lzakol/Luna/releases/tag/v1.0.20) – działa dalej, ale nie dostaje aktualizacji, także poprawek bezpieczeństwa.
+**Linux i macOS.** Od wersji 1.1.1 nowa Luna, napisana w języku Rust, działa też na Linuksie i zastępuje tam wersję 1.0.20 z zachowaniem danych. Sprawdzają ją tam testy automatyczne, więc jeśli coś nie działa, wybierz w Lunie **Pomoc i skróty → Zgłoś problem**. Na macOS zostaje na razie wersja [1.0.20](https://github.com/z4k0lzakol/Luna/releases/tag/v1.0.20) – działa dalej, ale nie dostaje aktualizacji, także poprawek bezpieczeństwa.
 
 <details>
 <summary><b>Uruchomienie z kodu źródłowego (dla twórców)</b></summary>
@@ -220,7 +223,7 @@ Wszystko jest w Twoim folderze użytkownika (np. `C:\Users\<Ty>`), w plikach i f
 
 - `.luna_ustawienia.json` – ustawienia, widgety, sesja kart,
 - `.luna.json`, `.luna_historia.json`, `.luna_zakladki.json` – kafelki, historia, zakładki,
-- `.luna_hasla.bin` – hasła zaszyfrowane przez Windows,
+- `.luna_hasla.bin` – hasła, karty, adresy i formularze zaszyfrowane przez Windows (na Linuksie i macOS przechowuje je pęk kluczy systemu),
 - `.luna_profile` – profil przeglądarki (logowania do stron, ciasteczka),
 - `.luna_profile_uzytkownikow\<nazwa>` – dodatkowe profile.
 
@@ -231,7 +234,7 @@ Kopię wszystkiego w jednym zaszyfrowanym pliku zrobisz w menu: Więcej narzędz
 
 Plany na kolejne wersje:
 
-- [x] **Luna napisana od nowa w Rust** – szybszy start i płynniejsze działanie na Windows.
+- [x] **Luna napisana od nowa w Rust** – szybszy start i płynniejsze działanie na Windows i Linuksie.
 - [x] **Instalator** dla Windows.
 - [x] **Wydania na GitHubie** – każda wersja z instrukcją i plikami do pobrania; Luna sama wykrywa nowe wydania.
 - [x] **[Luna w Sklepie Microsoft](https://apps.microsoft.com/detail/9N8CKGTBW088)** jako „Luna Web Browser” – wersja podpisana przez Microsoft, której nie blokuje Inteligentna kontrola aplikacji; aktualizacje wysyła sam GitHub. Dostępna od grudnia 2026.
@@ -249,10 +252,10 @@ Instalacja wygląda tak: **pobierz → zainstaluj → przewodnik przenosi Twoje 
 
 | Część | Technologia |
 |---|---|
-| Luna na komputer | Rust i Qt WebEngine (silnik Chromium) – Windows (`rust/`) |
+| Luna na komputer | Rust i Qt WebEngine (silnik Chromium) – Windows i Linux (`rust/`); na macOS na razie wersja 1.0.20 |
 | Blokada reklam | własny silnik zgodny ze składnią list uBlock Origin / Adblock Plus (`rust/adblock/`), reguły sieciowe, kosmetyczne i skrypty stron |
 | Luna na telefon | Flutter (Dart), strony w systemowym silniku: Android WebView, na iPhonie WebKit (`mobile/`) |
-| Wydania | GitHub Actions: po oznaczeniu wersji tagiem `v…` powstają pliki dla Windows i Androida; każdy build przechodzi test uruchomienia, a instalator Windows – test instalacji i odinstalowania |
+| Wydania | GitHub Actions: po oznaczeniu wersji tagiem `v…` powstają pliki dla Windows, Linuksa i Androida; Luna na komputer przechodzi test uruchomienia i aktualizacji ze starszej wersji, a instalator Windows – także test instalacji i odinstalowania |
 | Strona projektu | GitHub Pages (`docs/`) |
 
 **Testy.** `cargo test` w folderze `rust/` sprawdza poszczególne części, a `rust/luna/tests/zlozone.py` uruchamia Lunę na tymczasowym profilu i sprawdza awarie, uszkodzone pliki, wiele kart i synchronizację; aplikację na telefon sprawdzają `flutter analyze` i `flutter test`. Zasady zgłaszania zmian: [jak pomóc](CONTRIBUTING.md).
@@ -279,7 +282,7 @@ Zasady korzystania: [regulamin](https://z4k0lzakol.github.io/Luna/regulamin.html
 
 ## O projekcie
 
-Lunę rozwija jeden autor – [z4k0lzakol](https://github.com/z4k0lzakol), który odpowiada za kod, przegląd zmian i wydania. Jakości pilnują automatyczne testy uruchamiające prawdziwą Lunę, testy silnika blokady oraz testy uruchomienia i instalacji każdego wydania na GitHubie. Program jest udostępniany bez gwarancji (GNU GPL v3), dlatego ważne dane warto mieć także w kopii zapasowej. Błędy i pomysły zgłaszaj przez [zgłoszenia na GitHubie](https://github.com/z4k0lzakol/Luna/issues/new/choose).
+Lunę rozwija jeden autor – [Kasper Stęclik](https://github.com/z4k0lzakol), który odpowiada za kod, przegląd zmian i wydania. Jakości pilnują automatyczne testy uruchamiające prawdziwą Lunę, testy silnika blokady oraz testy uruchomienia i instalacji każdego wydania na GitHubie. Program jest udostępniany bez gwarancji (GNU GPL v3), dlatego ważne dane warto mieć także w kopii zapasowej. Błędy zgłosisz prosto z Luny na komputerze (**Pomoc i skróty → Zgłoś problem**): przygotuje opis i koniec dziennika błędów, a Ty sprawdzisz go i wyślesz. Błędy i pomysły przyjmują też [zgłoszenia na GitHubie](https://github.com/z4k0lzakol/Luna/issues/new/choose).
 
 ## Współpraca
 

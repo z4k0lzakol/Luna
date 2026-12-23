@@ -87,7 +87,7 @@
   figure img { border-radius:14px; border:1px solid var(--line2); }
   figcaption { color:var(--muted); font-size:14px; margin-top:10px; }
   figcaption b { color:var(--hi); font-weight:600; }
-  .trio { display:grid; gap:18px; grid-template-columns:0.8fr 1.2fr; align-items:start; margin-top:18px; }
+  .trio { display:grid; gap:18px; grid-template-columns:1fr 1fr; align-items:start; margin-top:18px; }
   .stack { display:grid; gap:18px; }
 
   /* use cases */
@@ -230,7 +230,7 @@
       <div class="card"><div class="ico"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg></div>
         <h3>Ctrl+K – everything in one place</h3><p>Commands, tabs, history and settings in a single box. In the address bar: <code>yt concert</code>, <code>sp lofi</code>.</p></div>
       <div class="card"><div class="ico"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M9 4v5h6"/></svg></div>
-        <h3>Passwords and security</h3><p>Passwords encrypted on your computer, 2FA codes, and warnings about fake login pages.</p></div>
+        <h3>Passwords and security</h3><p>A keychain encrypted on your computer: passwords, 2FA codes, cards without the CVC code, addresses and forms. Plus warnings about fake login pages.</p></div>
       <div class="card"><div class="ico"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h13"/></svg></div>
         <h3>Reading and learning</h3><p>Reader mode, translation from any language, highlights and notes, and an offline “Read later” list.</p></div>
       <div class="card"><div class="ico"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16 14.2c2.6.3 5 2.4 5 5.8"/></svg></div>
@@ -261,6 +261,8 @@
       <div class="stack">
         <figure><img src="../img/palette.png" alt="The command palette" loading="lazy">
           <figcaption><b>The Ctrl+K command palette</b> – commands, tabs and history: type a few letters and you're there.</figcaption></figure>
+        <figure><img src="../img/ustawienia.png" alt="Luna's settings: passwords, cards, addresses and the keychain" loading="lazy">
+          <figcaption><b>Settings</b> with search – passwords, cards and addresses in one keychain.</figcaption></figure>
       </div>
     </div>
   </div>
@@ -327,7 +329,7 @@
 <section id="uruchom">
   <div class="wrap">
     <h2>Download and install</h2>
-    <p class="sub">The files for Windows and Android are on the
+    <p class="sub">The files for Windows, Linux and Android are on the
       <a href="https://github.com/z4k0lzakol/Luna/releases/latest">latest release</a> page, and those for macOS in <a href="https://github.com/z4k0lzakol/Luna/releases/tag/v1.0.20">release 1.0.20</a>.</p>
     <div class="grid pob">
       <div class="card"><div class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="8" height="7" rx="1"/><rect x="13" y="4" width="8" height="7" rx="1"/><rect x="3" y="13" width="8" height="7" rx="1"/><rect x="13" y="13" width="8" height="7" rx="1"/></svg></div>
@@ -359,7 +361,7 @@ powershell -ExecutionPolicy Bypass -File packaging\zbuduj_rust.ps1<button class=
     <p class="sub">The most important changes in each version of Luna. The full description of every version is in the <a href="https://github.com/z4k0lzakol/Luna/releases">releases on GitHub</a> (in Polish).</p>
     <div class="news">
       <div class="upd new"><div class="when"><b>Luna 1.1.1</b>23 December 2026</div><div><h3>The new Luna on Linux too</h3><p>The version written in Rust now runs on Windows and Linux. Tabs, passwords and settings from version 1.0.20 stay in place.</p><ul>
-<li>a newer web engine with Chromium security fixes,</li><li>“Report a problem” in the Help menu: Luna prepares the report, and you check it and send it on GitHub,</li><li>lower memory use on computers with 8 GB of memory or less,</li><li>on macOS, version 1.0.20 stays for now.</li></ul></div></div>
+<li>a newer web engine with Chromium security fixes,</li><li>“Report a problem” in the Help and shortcuts menu: Luna prepares the report, and you check it and send it on GitHub,</li><li>lower memory use on computers with 8 GB of memory or less,</li><li>on macOS, version 1.0.20 stays for now.</li></ul></div></div>
       <div class="upd"><div class="when"><b>Luna 1.1.0</b>23 December 2026</div><div><h3>Luna for Windows, rewritten</h3><p>The same look and the same features, with a faster start and smoother performance. Your tabs, passwords and settings stay after the update.</p><ul>
 <li>keychain: Luna asks whether to save a password, payment card, address or form, and then helps you fill it in (it never saves the CVC),</li><li>settings and other windows have a tidy layout, a settings search and gentle animations you can turn off,</li><li>download progress, speed and time left in Luna's menu,</li><li>more privacy: text typed in a private tab isn't sent out for suggestions, and a copied password leaves the clipboard after 5 minutes.</li></ul></div></div>
       <div class="upd"><div class="when"><b>Luna 1.0.20</b>16 December 2026</div><div><h3>Website sign-ins and Luna in the Microsoft Store</h3><p>On the phone, sign-ins and forms on websites work like in Chrome, and on Windows you can install Luna from the Store.</p><ul>
@@ -388,7 +390,7 @@ powershell -ExecutionPolicy Bypass -File packaging\zbuduj_rust.ps1<button class=
     <p class="sub">Here's the plan for the next few versions.</p>
     <div class="road">
       <div class="phase now"><span class="tag">Now</span><h3>Luna 1.1</h3><ul>
-        <li>the Windows version rewritten in Rust,</li><li>split screen, profiles, AI, messengers,</li>
+        <li>the Windows and Linux version rewritten in Rust,</li><li>split screen, profiles, AI, messengers,</li>
         <li>ad blocking, passwords, 2FA,</li><li>a new look, sounds and auto-update,</li>
         <li>Luna for Android (preview),</li><li>connected devices: QR pairing, pages and files between phone and computer.</li></ul></div>
       <div class="phase"><span class="tag">Soon</span><h3>Signing and comfort</h3><ul>
@@ -416,8 +418,8 @@ powershell -ExecutionPolicy Bypass -File packaging\zbuduj_rust.ps1<button class=
     <details><summary>Who makes Luna?</summary>
       <p>A single maintainer – Kasper Stęclik (<a href="https://github.com/z4k0lzakol">z4k0lzakol</a> on GitHub), who is responsible for the code, reviews and releases.
         Quality is guarded by automated tests that run a real Luna, and by launch and install tests of every release on GitHub.
-        The software is provided without warranty, so keep a backup of anything important. Report bugs on
-        <a href="https://github.com/z4k0lzakol/Luna/issues">GitHub</a>.</p></details>
+        The software is provided without warranty, so keep a backup of anything important. Report bugs from Luna's menu
+        on your computer (Pomoc i skróty → Zgłoś problem, Help and shortcuts → Report a problem) or on <a href="https://github.com/z4k0lzakol/Luna/issues">GitHub</a>.</p></details>
     <details><summary>Is Luna free?</summary>
       <p>Yes. Luna is free software under the GNU GPL v3: no fees, no ads, no data collection. You can also modify
         and share it under the terms of the license. Details in the <a href="terms.html">terms of use</a>.</p></details>
@@ -437,7 +439,7 @@ powershell -ExecutionPolicy Bypass -File packaging\zbuduj_rust.ps1<button class=
         Firefox or Safari you can load bookmarks from an HTML file (Bookmarks → Import file).</p></details>
     <details><summary>Where is my data stored?</summary>
       <p>Only on your computer – in your user folder, in files whose names start with <code>.luna</code>. Passwords are encrypted by
-        the system (Windows DPAPI). Details in the <a href="privacy.html">privacy policy</a>.</p></details>
+        the system (Windows DPAPI; the system keychain on Linux and macOS). Details in the <a href="privacy.html">privacy policy</a>.</p></details>
     <details><summary>Does Luna work on a Mac or Linux?</summary>
       <p>On Linux, yes: from version 1.1.1 it is the same new Luna as on Windows (an AppImage), and version 1.0.20 updates to it and keeps your data.
         On macOS (Apple M1 and newer), version <a href="https://github.com/z4k0lzakol/Luna/releases/tag/v1.0.20">1.0.20</a> works for now, but it gets no updates, including security fixes.</p></details>

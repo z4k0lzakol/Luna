@@ -85,7 +85,7 @@
   figure img { border-radius:14px; border:1px solid var(--line2); }
   figcaption { color:var(--muted); font-size:14px; margin-top:10px; }
   figcaption b { color:var(--hi); font-weight:600; }
-  .trio { display:grid; gap:18px; grid-template-columns:0.8fr 1.2fr; align-items:start; margin-top:18px; }
+  .trio { display:grid; gap:18px; grid-template-columns:1fr 1fr; align-items:start; margin-top:18px; }
   .stack { display:grid; gap:18px; }
 
   /* zastosowania */
@@ -228,7 +228,7 @@
       <div class="card"><div class="ico"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg></div>
         <h3>Ctrl+K – wszystko w jednym</h3><p>Polecenia, karty, historia i ustawienia w jednym polu. W pasku adresu: <code>yt koncert</code>, <code>sp lofi</code>.</p></div>
       <div class="card"><div class="ico"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M9 4v5h6"/></svg></div>
-        <h3>Hasła i bezpieczeństwo</h3><p>Hasła szyfrowane na komputerze, kody 2FA, ostrzeżenia przed fałszywymi stronami logowania.</p></div>
+        <h3>Hasła i bezpieczeństwo</h3><p>Pęk kluczy szyfrowany na komputerze: hasła, kody 2FA, karty bez kodu CVC, adresy i formularze. Do tego ostrzeżenia przed fałszywymi stronami logowania.</p></div>
       <div class="card"><div class="ico"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h13"/></svg></div>
         <h3>Czytanie i nauka</h3><p>Tryb czytania, tłumaczenie z każdego języka, zakreślenia i notatki, „Do przeczytania” offline.</p></div>
       <div class="card"><div class="ico"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16 14.2c2.6.3 5 2.4 5 5.8"/></svg></div>
@@ -259,6 +259,8 @@
       <div class="stack">
         <figure><img src="img/palette.png" alt="Paleta poleceń" loading="lazy">
           <figcaption><b>Paleta Ctrl+K</b> – polecenia, karty i historia: wpisz kilka liter i gotowe.</figcaption></figure>
+        <figure><img src="img/ustawienia.png" alt="Ustawienia Luny: hasła, karty, adresy i pęk kluczy" loading="lazy">
+          <figcaption><b>Ustawienia</b> z wyszukiwarką – hasła, karty i adresy w jednym pęku kluczy.</figcaption></figure>
       </div>
     </div>
   </div>
@@ -325,7 +327,7 @@
 <section id="uruchom">
   <div class="wrap">
     <h2>Pobierz i zainstaluj</h2>
-    <p class="sub">Pliki dla Windows i Androida są na stronie
+    <p class="sub">Pliki dla Windows, Linuksa i Androida są na stronie
       <a href="https://github.com/z4k0lzakol/Luna/releases/latest">najnowszego wydania</a>, a dla macOS – w <a href="https://github.com/z4k0lzakol/Luna/releases/tag/v1.0.20">wydaniu 1.0.20</a>.</p>
     <div class="grid pob">
       <div class="card"><div class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="8" height="7" rx="1"/><rect x="13" y="4" width="8" height="7" rx="1"/><rect x="3" y="13" width="8" height="7" rx="1"/><rect x="13" y="13" width="8" height="7" rx="1"/></svg></div>
@@ -357,7 +359,7 @@ powershell -ExecutionPolicy Bypass -File packaging\zbuduj_rust.ps1<button class=
     <p class="sub">Najważniejsze zmiany w kolejnych wersjach Luny. Pełny opis każdej wersji – w <a href="https://github.com/z4k0lzakol/Luna/releases">wydaniach na GitHubie</a>.</p>
     <div class="news">
       <div class="upd new"><div class="when"><b>Luna 1.1.1</b>23 grudnia 2026</div><div><h3>Nowa Luna także na Linuksie</h3><p>Wersja napisana w języku Rust działa teraz na Windows i Linuksie. Karty, hasła i ustawienia z wersji 1.0.20 zostają.</p><ul>
-<li>nowszy silnik stron z poprawkami bezpieczeństwa Chromium,</li><li>„Zgłoś problem” w menu Pomoc: Luna przygotuje zgłoszenie, a Ty sprawdzisz je i wyślesz na GitHubie,</li><li>mniejsze zużycie pamięci na komputerach z 8 GB pamięci lub mniej,</li><li>na macOS zostaje na razie wersja 1.0.20.</li></ul></div></div>
+<li>nowszy silnik stron z poprawkami bezpieczeństwa Chromium,</li><li>„Zgłoś problem” w menu Pomoc i skróty: Luna przygotuje zgłoszenie, a Ty sprawdzisz je i wyślesz na GitHubie,</li><li>mniejsze zużycie pamięci na komputerach z 8 GB pamięci lub mniej,</li><li>na macOS zostaje na razie wersja 1.0.20.</li></ul></div></div>
       <div class="upd"><div class="when"><b>Luna 1.1.0</b>23 grudnia 2026</div><div><h3>Luna na Windows napisana od nowa</h3><p>Ten sam wygląd i te same funkcje, ale szybszy start i płynniejsze działanie. Karty, hasła i ustawienia zostają po aktualizacji.</p><ul>
 <li>pęk kluczy: Luna pyta, czy zapisać hasło, kartę płatniczą, adres albo formularz, a potem pomaga je wypełnić (kodu CVC nie zapisuje),</li><li>ustawienia i pozostałe okna w równym układzie, z wyszukiwarką ustawień i łagodnymi animacjami, które możesz wyłączyć,</li><li>postęp, prędkość i pozostały czas pobierania w menu Luny,</li><li>więcej prywatności: tekst wpisywany w karcie prywatnej nie jest wysyłany po podpowiedzi, a skopiowane hasło znika ze schowka po 5 minutach.</li></ul></div></div>
       <div class="upd"><div class="when"><b>Luna 1.0.20</b>16 grudnia 2026</div><div><h3>Logowanie na stronach i Luna w Sklepie Microsoft</h3><p>Na telefonie logowanie i formularze na stronach działają jak w Chrome, a na Windows Lunę można zainstalować ze Sklepu.</p><ul>
@@ -386,7 +388,7 @@ powershell -ExecutionPolicy Bypass -File packaging\zbuduj_rust.ps1<button class=
     <p class="sub">Tak wygląda plan na najbliższe wersje.</p>
     <div class="road">
       <div class="phase now"><span class="tag">Teraz</span><h3>Luna 1.1</h3><ul>
-        <li>wersja na Windows napisana od nowa w Rust,</li><li>podział ekranu, profile, AI, komunikatory,</li>
+        <li>wersja na Windows i Linuksa napisana od nowa w Rust,</li><li>podział ekranu, profile, AI, komunikatory,</li>
         <li>blokada reklam, hasła, 2FA,</li><li>nowy wygląd, dźwięki i automatyczne aktualizacje,</li>
         <li>Luna na Androida (wersja testowa),</li><li>połączone urządzenia: parowanie kodem QR, strony i pliki między telefonem a komputerem.</li></ul></div>
       <div class="phase"><span class="tag">Wkrótce</span><h3>Podpis i wygoda</h3><ul>
@@ -411,8 +413,8 @@ powershell -ExecutionPolicy Bypass -File packaging\zbuduj_rust.ps1<button class=
     <details><summary>Kto tworzy Lunę?</summary>
       <p>Jeden autor – Kasper Stęclik (na GitHubie <a href="https://github.com/z4k0lzakol">z4k0lzakol</a>), który odpowiada za kod, przegląd zmian i wydania.
         Jakości pilnują automatyczne testy uruchamiające prawdziwą Lunę oraz testy uruchomienia i instalacji każdego wydania na GitHubie.
-        Program jest udostępniany bez gwarancji, więc ważne dane warto mieć także w kopii zapasowej. Błędy zgłaszaj na
-        <a href="https://github.com/z4k0lzakol/Luna/issues">GitHubie</a>.</p></details>
+        Program jest udostępniany bez gwarancji, więc ważne dane warto mieć także w kopii zapasowej. Błędy zgłosisz z menu Luny
+        na komputerze (Pomoc i skróty → Zgłoś problem) albo na <a href="https://github.com/z4k0lzakol/Luna/issues">GitHubie</a>.</p></details>
     <details><summary>Czy Luna jest darmowa?</summary>
       <p>Tak. Luna jest wolnym oprogramowaniem na licencji GNU GPL v3: bez opłat, reklam i zbierania danych. Możesz ją też zmieniać
         i udostępniać dalej na warunkach licencji. Szczegóły w <a href="regulamin.html">regulaminie</a>.</p></details>
@@ -432,7 +434,7 @@ powershell -ExecutionPolicy Bypass -File packaging\zbuduj_rust.ps1<button class=
         Firefoksa albo Safari zakładki wczytasz z pliku HTML (Zakładki → Importuj plik).</p></details>
     <details><summary>Gdzie są moje dane?</summary>
       <p>Tylko na Twoim komputerze – w folderze użytkownika, w plikach zaczynających się od <code>.luna</code>. Hasła są szyfrowane przez
-        system (Windows DPAPI). Szczegóły w <a href="privacy.html">polityce prywatności</a>.</p></details>
+        system (Windows DPAPI, na Linuksie i macOS pęk kluczy systemu). Szczegóły w <a href="privacy.html">polityce prywatności</a>.</p></details>
     <details><summary>Czy Luna działa na Macu albo Linuksie?</summary>
       <p>Na Linuksie tak: od wersji 1.1.1 to ta sama, nowa Luna co na Windows (AppImage), a wersja 1.0.20 zaktualizuje się do niej z zachowaniem danych.
         Na macOS (Apple M1 i nowsze) działa na razie wersja <a href="https://github.com/z4k0lzakol/Luna/releases/tag/v1.0.20">1.0.20</a>, która nie dostaje aktualizacji, także poprawek bezpieczeństwa.</p></details>
