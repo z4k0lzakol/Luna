@@ -24,7 +24,7 @@
 
 <p align="center">
   <a href="https://github.com/z4k0lzakol/Luna/releases/latest/download/Luna-Windows-Setup.exe"><b>Pobierz dla Windows</b></a> ·
-  <a href="https://github.com/z4k0lzakol/Luna/releases/tag/v1.0.20">Linux i macOS</a> ·
+  <a href="#jak-zainstalować">Linux i macOS</a> ·
   <a href="https://github.com/z4k0lzakol/Luna/releases/latest/download/Luna-Android.apk">Android</a> ·
   <a href="https://z4k0lzakol.github.io/Luna/#film">Film</a> ·
   <a href="#jak-zainstalować">Jak zainstalować</a> ·
@@ -167,8 +167,8 @@ Połączenie jest szyfrowane (TLS z przypiętymi certyfikatami), domyślnie wył
 | System | Plik | Instalacja |
 |---|---|---|
 | **Windows 10 / 11** | `Luna-Windows.zip` | Rozpakuj (prawy przycisk → **Wyodrębnij wszystkie**) i uruchom `Luna.exe`. Luna sama zaproponuje instalację: skrót w menu Start i na pulpicie, odinstalowanie w ustawieniach Windows. Jest też klasyczny instalator `Luna-Windows-Setup.exe`. |
-| **Linux** (x86_64), 1.0.20 | [`Luna-Linux-x86_64.AppImage`](https://github.com/z4k0lzakol/Luna/releases/download/v1.0.20/Luna-Linux-x86_64.AppImage) | Nadaj prawo uruchamiania (`chmod +x`) i uruchom dwuklikiem. Jest też archiwum `.tar.gz`. |
-| **macOS** (Apple M1 i nowsze), 1.0.20 | [`Luna-macOS-arm64.dmg`](https://github.com/z4k0lzakol/Luna/releases/download/v1.0.20/Luna-macOS-arm64.dmg) | Najprościej jednym poleceniem w Terminalu (niżej). Albo otwórz .dmg, przeciągnij Lunę do Aplikacji i za pierwszym razem zezwól w **Ustawieniach systemowych → Prywatność i ochrona → Otwórz mimo to**. |
+| **Linux** (x86_64) | [`Luna-Linux-x86_64.AppImage`](https://github.com/z4k0lzakol/Luna/releases/latest/download/Luna-Linux-x86_64.AppImage) | Nadaj prawo uruchamiania (`chmod +x`) i uruchom dwuklikiem. Jest też archiwum `.tar.gz`. |
+| **macOS** 13 i nowsze (Apple M1 i nowsze) | [`Luna-macOS-arm64.dmg`](https://github.com/z4k0lzakol/Luna/releases/latest/download/Luna-macOS-arm64.dmg) | Najprościej jednym poleceniem w Terminalu (niżej). Albo otwórz .dmg, przeciągnij Lunę do Aplikacji i za pierwszym razem zezwól w **Ustawieniach systemowych → Prywatność i ochrona → Otwórz mimo to**. |
 | **Android** 7 i nowsze (wersja testowa) | `Luna-Android.apk` | Pobierz na telefonie i otwórz – Android zapyta o zgodę na instalację spoza Sklepu Play. Nowe wersje Luna pobierze sama (Ustawienia → Sprawdź aktualizacje). |
 
 **Windows bez ostrzeżeń.** Zainstaluj **[Luna Web Browser ze Sklepu Microsoft](https://apps.microsoft.com/detail/9N8CKGTBW088)** – wersję podpisaną przez Microsoft, aktualizowaną przez Sklep. To samo z wiersza poleceń:
@@ -187,7 +187,7 @@ irm https://raw.githubusercontent.com/z4k0lzakol/Luna/main/packaging/install-win
 
 Przy plikach z GitHuba Windows może przy pierwszym uruchomieniu pokazać „System Windows ochronił ten komputer” (kliknij **Więcej informacji → Uruchom mimo to**).
 
-**macOS bez ostrzeżenia.** Luna nie ma jeszcze podpisu Apple, więc .dmg pobrany przeglądarką macOS blokuje komunikatem „Rzecz »Luna« nie została otwarta”. Najprościej zainstalować ją jednym poleceniem w Terminalu – pobierze wersję 1.0.20, skopiuje do Aplikacji i uruchomi bez ostrzeżenia:
+**macOS bez ostrzeżenia.** Luna nie ma jeszcze podpisu Apple, więc .dmg pobrany przeglądarką macOS blokuje komunikatem „Rzecz »Luna« nie została otwarta”. Najprościej zainstalować ją jednym poleceniem w Terminalu – pobierze najnowszą wersję, skopiuje do Aplikacji i uruchomi bez ostrzeżenia:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/z4k0lzakol/Luna/main/packaging/install-mac.sh | bash
@@ -197,7 +197,7 @@ Jeśli wolisz .dmg: po pierwszej próbie otwarcia wejdź w **Ustawienia systemow
 
 Przy pierwszym uruchomieniu otworzy się **przewodnik**: przeniesie zakładki, historię i hasła z Chrome, Edge, Brave, Opery albo Vivaldi i pomoże ustawić wygląd, widgety i AI. Nowe wersje Luna pobiera i instaluje sama; na Androidzie pobiera je i otwiera okno instalacji.
 
-**Linux i macOS.** Od wersji 1.1.0 Luna na komputer jest napisana od nowa w języku Rust i na razie działa tylko na Windows. Na Linuksie i macOS zostaje wersja [1.0.20](https://github.com/z4k0lzakol/Luna/releases/tag/v1.0.20) – działa dalej, ale nie dostaje już aktualizacji, także poprawek bezpieczeństwa.
+**Linux i macOS.** Od wersji 1.1.1 nowa Luna, napisana w języku Rust, działa też na Linuksie i macOS. Zastępuje wersję 1.0.20 z zachowaniem danych. Na Linuksie i Macu sprawdzają ją testy automatyczne, więc jeśli coś nie działa, wybierz w Lunie **Pomoc → Zgłoś problem**.
 
 <details>
 <summary><b>Uruchomienie z kodu źródłowego (dla twórców)</b></summary>
@@ -210,7 +210,7 @@ cd Luna
 powershell -ExecutionPolicy Bypass -File packaging\zbuduj_rust.ps1
 ```
 
-Gotowa Luna będzie w `dist\Luna`. Kod jest w folderze [`rust/`](rust/). Wydania GitHub buduje sam po oznaczeniu wersji tagiem `v…` (`.github/workflows/release.yml`). Dawna wersja w Pythonie (`luna.py`) została w repozytorium, ale nie jest rozwijana.
+Gotowa Luna będzie w `dist\Luna`. Na Linuksie i macOS służą do tego `packaging/zbuduj_linux.sh` i `packaging/zbuduj_mac.sh`, a Qt pobierze `packaging/pobierz_qt.py`. Kod jest w folderze [`rust/`](rust/). Wydania GitHub buduje sam po oznaczeniu wersji tagiem `v…` (`.github/workflows/release.yml`). Dawna wersja w Pythonie (`luna.py`) została w repozytorium, ale nie jest rozwijana.
 </details>
 
 <details>
