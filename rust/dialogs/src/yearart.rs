@@ -139,7 +139,7 @@ fn body(g: &Ink, s: &Show, kind: Slide) {
             g.wrap(&format!("W tym czasie Księżyc przeleciał po swojej orbicie około {far}.{}", if n >= 1 { format!(" To jak {n} {} dookoła Ziemi.", odm(n, "podróż", "podróże", "podróży")) } else { String::new() }), 1440.0, 42.0, "#b9b7b0", 560.0);
         }
         Slide::Pages => {
-            g.kicker("Otwarte strony", 850.0, 150.0); g.count(r.pages, 900.0, 250.0, 220.0); if let Some((d, n)) = r.best { let wd = WDAY[(d + 3).rem_euclid(7) as usize]; g.mid(&format!("Najwięcej {wd}, {}", day_name(d)), 1240.0, 46.0, 500, false, CREAM, 420.0); g.mid(&format!("{} {} pod Księżycem w fazie: {}", thousands(n), odm(n, "strona", "strony", "stron"), phase_name(phase(d)).to_lowercase()), 1320.0, 36.0, 400, false, GREY, 500.0); }
+            g.kicker("Otwarte strony", 850.0, 150.0); g.count(r.pages, 900.0, 250.0, 220.0); if let Some((d, n)) = r.best { let wd = WDAY[(d + 3).rem_euclid(7) as usize]; g.mid(&format!("Najwięcej {wd}, {}", day_name(d)), 1240.0, 46.0, 500, false, CREAM, 420.0); g.mid(&format!("{} {} pod Księżycem w fazie: {}", thousands(n), odm(n, "strona", "strony", "stron"), phase_name(phase(d)).to_lowercase().replace("księżyc", "Księżyc")), 1320.0, 36.0, 400, false, GREY, 500.0); }
             let c: Vec<(i64, &str)> = [(r.searches, odm(r.searches, "wyszukiwanie", "wyszukiwania", "wyszukiwań")), (r.downloads, odm(r.downloads, "pobrany plik", "pobrane pliki", "pobranych plików")), (r.tabs, odm(r.tabs, "karta naraz", "karty naraz", "kart naraz"))].into_iter().filter(|x| x.0 > 0).collect(); let w = 296.0; let x0 = 540.0 - (c.len() as f64 * (w + 24.0) - 24.0) / 2.0;
             for (i, (n, t)) in c.iter().enumerate() { let e = g.e(640.0 + 110.0 * i as f64, 600.0); if e <= 0.0 { continue; } let x = x0 + i as f64 * (w + 24.0); let y = 1470.0; g.alpha(e * 0.9); g.round(x, y + 30.0 * (1.0 - e), w, 190.0, 30.0, "#17171a"); g.text(&thousands(*n), x, y + 26.0, w, 80.0, 64.0, 400, false, "#f4f1e6", 0x84, 640.0 + 110.0 * i as f64); g.text(t, x, y + 114.0, w, 44.0, 28.0, 400, false, "#9a9aa0", 0x84, 640.0 + 110.0 * i as f64); }
         }
@@ -152,7 +152,7 @@ fn body(g: &Ink, s: &Show, kind: Slide) {
         }
         Slide::Ads => {
             for i in 0..26 { let a = i as f64 * 2.399; let q = ((g.t - 100.0 - 34.0 * i as f64) / 900.0).clamp(0.0, 1.0); if q <= 0.0 || q >= 1.0 { continue; } let d = mix(760.0, 290.0, q * q); let (x, y) = (540.0 + a.cos() * d, 600.0 + a.sin() * d); g.alpha((q * 4.0).min(1.0) * (1.0 - q).min(0.5) * 1.6); g.round(x - 38.0, y - 24.0, 76.0, 48.0, 9.0, "#5a4a44"); }
-            g.kicker("W cieniu tarczy", 960.0, 150.0); g.count(r.blocked, 1010.0, 230.0, 220.0); g.mid(odm(r.blocked, "zablokowana reklama i element śledzący", "zablokowane reklamy i elementy śledzące", "zablokowanych reklam i elementów śledzących"), 1330.0, 44.0, 400, false, CREAM, 380.0); g.wrap(&format!("Dzięki temu strony wczytały się bez około {} zbędnych danych.", blocked_mb(r.blocked)), 1450.0, 40.0, "#b9b7b0", 560.0);
+            g.kicker("W cieniu tarczy", 960.0, 150.0); g.count(r.blocked, 1010.0, 230.0, 220.0); g.mid(odm(r.blocked, "zablokowana reklama i element śledzący", "zablokowane reklamy i elementy śledzące", "zablokowanych reklam i elementów śledzących"), 1330.0, 44.0, 400, false, CREAM, 380.0); g.wrap(&format!("Dzięki temu strony wczytały się bez około {} zbędnych danych.", weight(&blocked_mb(r.blocked))), 1450.0, 40.0, "#b9b7b0", 560.0);
         }
         Slide::Sites => {
             g.text("Najczęściej", 96.0, 320.0, 900.0, 150.0, 110.0, 500, true, "#f7f3e8", 0x81, 150.0); g.text("odwiedzane", 96.0, 450.0, 900.0, 150.0, 110.0, 500, true, "#f7f3e8", 0x81, 230.0); let max = r.hosts.first().map_or(1, |h| h.1).max(1) as f64;
@@ -171,6 +171,8 @@ fn body(g: &Ink, s: &Show, kind: Slide) {
         Slide::Poster => { let e = g.e(120.0, 900.0); if e <= 0.0 { return; } g.alpha(e); let k = 0.92; let (w, h) = (W * k, 1350.0 * k); p.save(); p.translate(&pf(540.0 - w / 2.0, 220.0 + (1.0 - e) * 70.0)); let c = QPainterPath::new(); c.addRoundedRect(&rf(0.0, 0.0, w, h), 34.0, 34.0); p.setClipPath_PainterPath_ClipOperation(&c, 2); p.scale(k, k); poster(&Ink { p, scale: g.scale * k, t: f64::MAX / 4.0, a: g.a * e }, s); p.restore(); g.alpha(e); p.setPen_Pen(&pen(&rgba(255, 255, 255, 40), 2.0)); p.setBrush(&brush("transparent")); p.drawRoundedRect(&rf(540.0 - w / 2.0, 220.0 + (1.0 - e) * 70.0, w, h), 34.0, 34.0); }
     }
 }
+/// „2788 MB” → „2,8 GB”; mniejsze bez zmian.
+fn weight(mb: &str) -> String { match mb.split_once(' ').and_then(|(n, u)| (u == "MB").then(|| n.parse::<f64>().ok())?) { Some(n) if n >= 1000.0 => format!("{:.1} GB", n / 1000.0).replace('.', ","), _ => mb.to_owned() } }
 /// Każdy dzień roku jako Księżyc w swojej fazie: jasny – dzień z Luną, ciemny – pozostałe.
 #[allow(clippy::too_many_arguments)] fn moons_year(g: &Ink, s: &Show, x0: f64, y0: f64, dx: f64, dy: f64, d: f64, e: f64) {
     for m in 0..12 { let y = y0 + m as f64 * dy; g.alpha(e); font(g.p, d * 0.95, 400, false); g.p.pen_("#77777d"); g.p.drawText_RectF_i_s(&rf(x0 - 84.0, y - 20.0, 60.0, 40.0), 0x81, SHORT[m]); let a = days_from_civil(s.p.year, m as i64 + 1, 1); let z = if m == 11 { days_from_civil(s.p.year + 1, 1, 1) } else { days_from_civil(s.p.year, m as i64 + 2, 1) };
@@ -201,5 +203,5 @@ pub fn poster_image(s: &Show) -> QPixmap { let pm = QPixmap::new_i_i(W as i64, 1
 mod tests {
     use super::*;
     #[test] fn pelnie_2026() { let a = days_from_civil(2026, 10, 1); let l: Vec<String> = full_moons(a, days_from_civil(2027, 1, 1)).into_iter().map(day_name).collect(); assert_eq!(l, ["26 października", "24 listopada", "24 grudnia"]); assert_eq!(full_moons(days_from_civil(2026, 1, 1), days_from_civil(2027, 1, 1)).len(), 13); }
-    #[test] fn slajdy() { let p = Period { year: 2026, month: 0 }; let s = Show::of(p, Recap { days: vec![(p.first(), 3)], pages: 3, ..Recap::default() }, p.first(), vec![]); assert_eq!(s.slides.last(), Some(&Slide::Poster)); assert!(!s.slides.contains(&Slide::Ads) && !Slide::Sites.shareable()); assert_eq!(big("styczeń"), "Styczeń"); }
+    #[test] fn slajdy() { let p = Period { year: 2026, month: 0 }; let s = Show::of(p, Recap { days: vec![(p.first(), 3)], pages: 3, ..Recap::default() }, p.first(), vec![]); assert_eq!(s.slides.last(), Some(&Slide::Poster)); assert!(!s.slides.contains(&Slide::Ads) && !Slide::Sites.shareable()); assert_eq!(big("styczeń"), "Styczeń"); assert_eq!((weight("2788 MB"), weight("410 MB")), ("2,8 GB".into(), "410 MB".into())); }
 }
