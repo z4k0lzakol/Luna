@@ -2,7 +2,7 @@
 use base64::{Engine, engine::{DecodePaddingMode, GeneralPurpose, GeneralPurposeConfig, general_purpose::{STANDARD, URL_SAFE_NO_PAD}}};
 use luna_core::V;
 use serde_json::Value as Json;
-use std::{borrow::Cow, fs, io, path::Path, time::Duration};
+use std::{borrow::Cow, fs, io, path::Path};
 
 pub fn now_i() -> i64 { luna_base::now() as i64 }
 /// Bezpieczne losowe bajty z systemu. Bez nich nie wolno tworzyć kluczy, więc brak losowości kończy działanie.
@@ -48,13 +48,8 @@ pub fn hostname() -> String {
 
 /// Tekst do pliku: końce linii systemu, jak `write_text` w Pythonie.
 pub fn file_text(s: &str) -> Cow<'_, str> { if cfg!(windows) { s.replace('\n', "\r\n").into() } else { s.into() } }
-/// Podmiana pliku; na Windows ponawiana, gdy plik jest chwilowo zablokowany (antywirus, synchronizacja w chmurze).
-pub fn replace(from: &Path, to: &Path) -> io::Result<()> {
-    for n in 0.. { match fs::rename(from, to) { Err(e) if cfg!(windows) && n < 5 && matches!(e.kind(), io::ErrorKind::PermissionDenied | io::ErrorKind::ResourceBusy) => std::thread::sleep(Duration::from_millis(40)), r => return r } }
-    Ok(())
-}
 /// Zapis obok i podmiana – przerwany zapis nie zostawi połowy pliku.
-pub fn write_replace(path: &Path, tmp: &Path, data: &[u8]) -> io::Result<()> { fs::write(tmp, data)?; replace(tmp, path) }
+pub fn write_replace(path: &Path, tmp: &Path, data: &[u8]) -> io::Result<()> { luna_base::write_file(path, data, tmp) }
 
 /// JSON z sieci: zwykle serde (szybkie), a gdy odmówi – tak wyrozumiale jak Python (NaN, samotne połówki znaków z telefonu).
 pub fn parse_json(b: &[u8]) -> Option<Json> { serde_json::from_slice(b).ok().or_else(|| luna_base::json_loads(std::str::from_utf8(b).ok()?).map(|v| v.json())) }

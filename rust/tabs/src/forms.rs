@@ -55,7 +55,7 @@ pub fn on_form(b: &dyn TabBrowser, notice: &NoticeBar, view: &WebView, d: &Dict)
     // wpis i lista szukane dopiero teraz: gdy pytanie czekało, sejf mógł się zmienić (pęk kluczy, synchronizacja, przywrócenie kopii)
     let save = bind!(n, | | {
         let ts = now_i(); match existing(&k, &new) { Some(x) => { x.update(&new); x.set("ts", ts); } None => { let x = new.copy(); x.set("ts", ts); list_of(&k).push(x); } }
-        v.save(); n.info(done, 6000, icon);
+        v.save(); let e = v.error.borrow().clone(); n.info(if e.is_empty() { done } else { &e }, 6000, icon);
     });
     let never = move || { v2.data().sublist("never_fill").push(&id[..]); v2.save(); };
     let acts: Vec<Action> = vec![("Zapisz".into(), Some(Rc::new(save)), true), ("Nie teraz".into(), None, false), ("Nigdy dla tej strony".into(), Some(Rc::new(never)), false)];

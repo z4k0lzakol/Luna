@@ -468,8 +468,11 @@ var map=[['email',/e-?mail/],['tel',/(^|\W)tel|phone|telefon|kom[oó]rk|mobile/]
 ['city',/city|locality|address-level2|miasto|miejscowo|town/],['country',/country|kraj|pa[nń]stw/],['first',/given|first|fname|imi[eę](?!.*nazw)/],
 ['last',/family|last|lname|surname|nazwisk/],['line2',/address-line2|addr(ess)?.?2|lokal|mieszkani|apartment/],
 ['company',/organi[sz]ation|company|firma/],['street',/street|address-line1|addr(ess)?.?1|ulica|adres|address/]];
-var n=0,kinds={};root.querySelectorAll('input,select,textarea').forEach(function(i){var t=(i.type||'').toLowerCase();if(t==='hidden'||t==='password'||t==='checkbox'||t==='radio'||t==='submit'||i.disabled||i.readOnly)return;
-var r=i.getBoundingClientRect();if(!r.width||!r.height)return;var lab='';if(i.id){var l=document.querySelector('label[for="'+CSS.escape(i.id)+'"]');if(l)lab=l.textContent}if(!lab&&i.closest('label'))lab=i.closest('label').textContent;
+var n=0,kinds={};function seen(i,r){ // pole niewidoczne dla człowieka (przezroczyste, poza stroną, w zwiniętym pudełku) nie dostaje danych – strona nie wyłudzi telefonu ani e-maila
+if(r.width<5||r.height<5||r.right+scrollX<=0||r.bottom+scrollY<=0||(i.checkVisibility&&!i.checkVisibility({opacityProperty:true,visibilityProperty:true})))return false;
+for(var p=i.parentElement;p&&p!==document.body;p=p.parentElement){var q=p.getBoundingClientRect();if((q.width<5||q.height<5)&&getComputedStyle(p).overflow!=='visible')return false}return true}
+root.querySelectorAll('input,select,textarea').forEach(function(i){var t=(i.type||'').toLowerCase();if(t==='hidden'||t==='password'||t==='checkbox'||t==='radio'||t==='submit'||i.disabled||i.readOnly)return;
+var r=i.getBoundingClientRect();if(!r.width||!r.height||(i.tagName!=='SELECT'&&!seen(i,r)))return;var lab='';if(i.id){var l=document.querySelector('label[for="'+CSS.escape(i.id)+'"]');if(l)lab=l.textContent}if(!lab&&i.closest('label'))lab=i.closest('label').textContent;
 var ac=(i.getAttribute('autocomplete')||'').toLowerCase().replace(/^(shipping|billing|section-\S+)\s+/g,'');var key=(ac+' '+(i.name||'')+' '+(i.id||'')+' '+(i.placeholder||'')+' '+(i.getAttribute('aria-label')||'')+' '+lab).toLowerCase();
 var k=null;if(ac==='name')k='full';for(var j=0;!k&&j<map.length;j++){if(map[j][1].test(ac))k=map[j][0]}for(var j=0;!k&&j<map.length;j++){if(map[j][1].test(key))k=map[j][0]}
 if(!k)return;kinds[k]=1;if(!fill||A[k]==null||A[k]==='')return;var v=String(A[k]);

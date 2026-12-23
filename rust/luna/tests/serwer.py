@@ -15,4 +15,4 @@ class H(http.server.BaseHTTPRequestHandler):
         ic = f"<link rel=icon type='image/svg+xml' href='/i.svg?c={q['i']}'>" if "i" in q else "<link rel=icon href='data:,'>"
         self.out(f"<!doctype html><html lang=pl><meta charset=utf-8><title>{q.get('t', '')}</title>{ic}{css}{b}".encode())
 class S(socketserver.ThreadingMixIn, http.server.HTTPServer): daemon_threads = True; handle_error = lambda *a: None
-S(("127.0.0.1", int(sys.argv[1])), H).serve_forever()
+if __name__ == "__main__": S(("127.0.0.1", int(sys.argv[1])), H).serve_forever()

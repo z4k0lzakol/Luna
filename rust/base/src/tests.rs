@@ -82,3 +82,27 @@ fn strs(v: &V) -> Vec<String> { v.l().strs() }
     unsafe { let _ = RegOverridePredefKey(HKEY_CURRENT_USER, None); let _ = RegCloseKey(k); }
     let _ = std::fs::remove_dir_all(home());
 }
+/// Lista usuniętych kontenerów z podstawionymi ścieżkami: znika tylko folder w środku katalogu kontenerów.
+#[test] fn usuniete_kontenery() {
+    let d = home().join("kont"); let k = d.join("kontenery"); let mk = |p: PathBuf| { std::fs::create_dir_all(&p).unwrap(); std::fs::write(p.join("dane"), "x").unwrap(); };
+    for x in ["praca-1", "nadal", "Duze", "ostatni"] { mk(k.join(x)); } mk(d.join("wazne")); mk(k.join("praca-1").join("glebiej"));
+    let abs = d.join("wazne").to_string_lossy().into_owned();
+    let st = dict! {"containers" => list![dict! {"id" => "nadal", "name" => "N", "color" => "#fff"}], "containers_gone" => list!["..", ".", "", "../wazne", "..\\wazne", "ostatni/../../wazne", abs, "Duze", "ostatni\n", "ostatni ", "ą", "C:", "*", V::Null, 5, list![".."], dict! {"id" => ".."}, "nadal", "nie-ma", "praca-1"]};
+    crate::store::remove_gone_containers(&st, &k);
+    for x in [d.join("wazne/dane"), k.join("nadal/dane"), k.join("Duze/dane"), k.join("ostatni/dane")] { assert!(x.exists(), "{x:?}"); }
+    assert!(!k.join("praca-1").exists() && !st.has("containers_gone")); for z in [V::Null, "x".into(), 7.into(), dict! {"a" => 1}.into()] { st.set("containers_gone", z); crate::store::remove_gone_containers(&st, &k); } assert!(k.join("nadal").exists());
+}
+#[test] fn zepsute_ustawienia_i_wpisy() {
+    let d = json_loads(r#"{"bg": 5, "features": [], "session": 1, "sleep_after": "x", "widgets": {"a": 1, "b": {}}, "days": {"d": 2, "e": "x"}, "containers": [null, {"id": 1}, {"id": "a", "name": "b", "color": "c"}], "layouts": [1, {}],
+        "later_tabs": [{"url": 1}, {"url": "u"}], "todo": [{"t": "a", "d": 1}, {"t": 1}], "workspaces": [1, "Praca"], "webapps": [["a", "b"], ["a"], 1], "inne": 0}"#).unwrap().d(); good_settings(&d);
+    assert_eq!(json_dumps(&d.into(), None), r#"{"widgets": {"b": {}}, "days": {"d": 2}, "containers": [{"id": "a", "name": "b", "color": "c"}], "layouts": [{}], "later_tabs": [{"url": "u"}], "todo": [{"t": "a", "d": true}], "workspaces": ["Praca"], "webapps": [["a", "b"]], "inne": 0}"#);
+    let l = json_loads(r#"[null, 5, {"name": "x"}, {"url": ""}, {"url": "a", "title": "t"}, {"url": "b", "name": 3}, {"url": "c", "name": "n", "id": "1"}]"#).unwrap().l(); let l = good_rows(&l, &["name", "id"]);
+    assert_eq!(l.iter().map(|x| x.get("name").s()).collect::<Vec<_>>(), ["t", "b", "n"]); assert!(l.at(0).get("id").s().len() == 12 && l.at(0).get("id") != l.at(1).get("id") && l.at(2).get("id") == "1");
+}
+#[cfg(windows)] #[test] fn zapis_przy_blokadzie() {
+    use std::os::windows::fs::OpenOptionsExt; let d = home().join("blok"); std::fs::create_dir_all(&d).unwrap(); let (f, tmp) = (d.join("a.json"), d.join("a.tmp")); std::fs::write(&f, "stare").unwrap();
+    let zablokuj = |p: &Path, ms| { let h = std::fs::OpenOptions::new().read(true).share_mode(0).open(p).unwrap(); std::thread::spawn(move || { std::thread::sleep(Duration::from_millis(ms)); drop(h); }) };
+    let t = zablokuj(&f, 120); write_file(&f, b"nowe", &tmp).unwrap(); t.join().unwrap(); assert_eq!(std::fs::read(&f).unwrap(), b"nowe"); assert!(!tmp.exists());
+    let t = zablokuj(&f, 900); assert!(write_file(&f, b"x", &tmp).is_err()); t.join().unwrap(); assert_eq!(std::fs::read(&f).unwrap(), b"nowe");
+    assert!(write_file(&f, b"x", &d.join("nie ma/a.tmp")).is_err()); assert_eq!(std::fs::read(&f).unwrap(), b"nowe");
+}

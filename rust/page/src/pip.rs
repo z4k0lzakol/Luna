@@ -49,7 +49,7 @@ pub fn find_video(view: &WebView, cb: impl Fn(V) + 'static) { safe_js_cb(&view.w
 /// Film wraca do karty: od momentu `t` (−1 – bez przewijania) i gra dalej (środek `Browser.pip_closed`).
 pub fn resume_video(view: &WebView, t: f64) {
     // wznowienie przychodzi z okienka, nie z kliknięcia na tej stronie – na chwilę zdejmujemy wymóg gestu
-    let v = view.w; v.page().settings().setAttribute(GESTURE, false); single_shot(3000, move || if living(v.0) { v.page().settings().setAttribute(GESTURE, true); yt_autoplay(&v.page(), &v.url()); });
+    let v = view.w; let nr = serial(v.0); v.page().settings().setAttribute(GESTURE, false); single_shot(3000, move || if living(v.0) && serial(v.0) == nr { v.page().settings().setAttribute(GESTURE, true); yt_autoplay(&v.page(), &v.url()); });
     let js = js_fmt("(function(t){ const v = document.querySelector('video[data-luna-pip]'); if (!v) return; v.removeAttribute('data-luna-pip'); const yt = document.getElementById('movie_player'); \
 if (yt && yt.seekTo && yt.playVideo) { if (t >= 0) yt.seekTo(t, true); yt.playVideo(); return; } if (t >= 0) v.currentTime = t; v.play().catch(() => {}); })(%s)", &[&V::Num(t).text()]);
     v.page().runJavaScript_s_i(&js, MAIN_WORLD);

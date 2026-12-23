@@ -1,6 +1,6 @@
 //! „Do przeczytania”: lista stron odłożonych na później i jej okno.
 use crate::{ext::Br, *};
-use luna_base::{data_file, frozen_data, host_of, json_dumps, load_json, local_parts, now, sync_touch, write_text};
+use luna_base::{data_file, frozen_data, good_rows, host_of, json_dumps, load_json, local_parts, now, sync_touch, text_bytes, write_file};
 use luna_core::{qt::*, *};
 use luna_home::home_hooks;
 use luna_page::WebView;
@@ -13,7 +13,7 @@ use Qt::ItemDataRole::UserRole;
 pub struct ReadLater { items: RefCell<List>, pub changed: Signal }
 thread_local! { static ONE: OnceCell<Rc<ReadLater>> = const { OnceCell::new() }; }
 impl ReadLater {
-    pub fn get() -> Rc<ReadLater> { ONE.with(|o| o.get_or_init(|| Rc::new(ReadLater { items: RefCell::new(load_json(&data_file(".luna_do_przeczytania.json"), List::new(), true).l()), changed: Signal::new() })).clone()) }
+    pub fn get() -> Rc<ReadLater> { ONE.with(|o| o.get_or_init(|| Rc::new(ReadLater { items: RefCell::new(good_rows(&load_json(&data_file(".luna_do_przeczytania.json"), List::new(), true).l(), &["title", "id"])), changed: Signal::new() })).clone()) }
     /// Podłącza listę do palety poleceń (`home_hooks.read_later`). Wołać raz, przy starcie programu.
     pub fn install() { home_hooks(|h| *h.read_later.borrow_mut() = Some(Rc::new(|| ReadLater::get().items()))); }
     pub fn items(&self) -> List { self.items.borrow().clone() }
@@ -21,7 +21,7 @@ impl ReadLater {
     pub fn set_items(&self, l: List) { let old = self.items.replace(l); drop(old); }
     pub fn save(&self) {
         if frozen_data() { return; }
-        let (f, tmp) = (data_file(".luna_do_przeczytania.json"), data_file(".luna_do_przeczytania.tmp")); let _ = write_text(&tmp, &json_dumps(&self.items().into(), None)).and_then(|_| std::fs::rename(&tmp, &f));
+        let (f, tmp) = (data_file(".luna_do_przeczytania.json"), data_file(".luna_do_przeczytania.tmp")); let _ = write_file(&f, text_bytes(&json_dumps(&self.items().into(), None)).as_bytes(), &tmp);
         self.changed.emit(()); sync_touch();
     }
     pub fn find(&self, url: &str) -> Option<Dict> { self.items().iter().find(|x| x.get("url") == url).map(|x| x.d()) }

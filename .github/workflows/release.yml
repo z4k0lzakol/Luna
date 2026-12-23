@@ -313,10 +313,7 @@ jobs:
           ls -la pliki
           (cd pliki && sha256sum * > SHA256SUMS.txt)
           gh release create "$GITHUB_REF_NAME" pliki/* --title "Luna" --notes-file packaging/release_notes.md --latest
-          # jedno wydanie na GitHubie: starsze wydania znikają (tagi zostają w historii repozytorium)
-          gh release list --limit 100 --json tagName --jq '.[].tagName' | while read -r t; do
-            [ "$t" = "$GITHUB_REF_NAME" ] || gh release delete "$t" --yes
-          done
+          # starsze wydania zostają: link w winget prowadzi do pliku konkretnej wersji i musi działać dalej
 
   # Sklep Microsoft: nowe zgłoszenie z pakietem MSIX przy każdym tagu v… – Sklep sprawdza je i rozsyła aktualizację
   # użytkownikom wersji ze Sklepu. Działa po dodaniu sekretów MSSTORE_TENANT_ID, MSSTORE_SELLER_ID, MSSTORE_CLIENT_ID,

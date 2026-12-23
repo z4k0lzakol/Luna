@@ -23,6 +23,8 @@ pub struct Hooks {
 thread_local! {
     static HOOKS: Hooks = Hooks::default();
     static LOAD_FAILED: RefCell<HashSet<String>> = RefCell::default();
+    /// Pliki zablokowane przy starcie: na dysku są dobre dane, których Luna nie zna – przed zapisem idą na bok.
+    static UNREAD: RefCell<HashSet<String>> = RefCell::default();
 }
 pub fn hooks<R>(f: impl FnOnce(&Hooks) -> R) -> R { HOOKS.with(f) }
 /// `sync_touch()` – wołają go też inne moduły zapisujące dane (zakładki, zaznaczenia, do przeczytania).
@@ -52,18 +54,77 @@ fn same_type(a: &V, b: &V) -> bool { matches!((a, b), (V::List(_), V::List(_)) |
 /// gdy plik okaże się uszkodzony (np. po zaniku zasilania), Luna wraca do niej zamiast do ustawień domyślnych.
 pub fn load_json(path: &Path, default: impl Into<V>, keep: bool) -> V {
     let default = default.into(); let bak = beside(path, ".kopia");
-    let text = match read_retry(path) { Ok(t) => t, Err(e) if e.kind() == io::ErrorKind::NotFound => return default, Err(_) => String::new() };
-    if let Some(d) = json_loads(&text) && same_type(&d, &default) { if keep { let _ = write_text(&bak, &text); } return d; }
+    let text = match read_retry(path) { Ok(t) => t, Err(e) if e.kind() == io::ErrorKind::NotFound => return default, Err(_) => { unread(path, |u, n| { u.insert(n); }); String::new() } };
+    if let Some(d) = json_loads(&text) && same_type(&d, &default) { if keep { let _ = write_file(&bak, text_bytes(&text).as_bytes(), &beside(&bak, ".tmp")); } return d; }
     LOAD_FAILED.with(|l| l.borrow_mut().insert(path.file_name().unwrap_or_default().to_string_lossy().into_owned()));
-    let _ = fs::rename(path, beside(path, ".uszkodzony"));   // uszkodzony plik zostaje obok do wglądu
+    if fs::rename(path, beside(path, ".uszkodzony")).is_ok() { unread(path, |u, n| { u.remove(&n); }); }   // uszkodzony plik zostaje obok do wglądu
     if keep && let Ok(t) = read_retry(&bak) && let Some(d) = json_loads(&t) && same_type(&d, &default) { return d; }
     default
+}
+fn unread<R>(p: &Path, f: impl FnOnce(&mut HashSet<String>, String) -> R) -> R { UNREAD.with(|u| f(&mut u.borrow_mut(), p.file_name().unwrap_or_default().to_string_lossy().into_owned())) }
+/// Zapis przez plik tymczasowy i podmianę – przerwany zapis ani pełny dysk nie ruszą poprzedniej wersji. Chwilową blokadę (antywirus,
+/// kopia zapasowa) przeczekuje do 0,25 s. Błąd = nie zapisano.
+pub fn write_file(path: &Path, data: &[u8], tmp: &Path) -> io::Result<()> {
+    if let Err(e) = fs::write(tmp, data) { let _ = fs::remove_file(tmp); return Err(e); }
+    for n in 0.. {
+        let aside = || if unread(path, |u, n| u.contains(&n)) { if path.exists() { fs::rename(path, beside(path, ".uszkodzony"))?; } unread(path, |u, n| { u.remove(&n); }); Ok(()) } else { io::Result::Ok(()) };
+        match aside().and_then(|_| fs::rename(tmp, path)) {
+            Err(e) if n < 5 && matches!(e.kind(), io::ErrorKind::PermissionDenied | io::ErrorKind::ResourceBusy) => std::thread::sleep(Duration::from_millis(50)),
+            r => return r,
+        }
+    }
+    Ok(())
+}
+/// Identyfikator wpisu bez własnego: 12 losowych znaków szesnastkowych.
+fn new_id() -> String { use std::hash::{BuildHasher, RandomState}; format!("{:012x}", RandomState::new().hash_one(0) >> 16) }
+/// Wpisy listy z pliku, które mają adres; brakująca nazwa = adres. Jeden zepsuty wpis nie może zatrzymać startu Luny.
+pub fn good_rows(rows: &List, names: &[&str]) -> List {
+    let out: List = rows.iter().filter(|x| x.get("url").str().is_some_and(|u| !u.is_empty())).collect();
+    for x in out.iter() {
+        let d = x.d();
+        for k in names {
+            if d.get(k).str().is_some() { continue; }
+            d.set(k, if *k == "id" { new_id().into() } else { ["name", "title", "url"].into_iter().map(|n| d.get(n)).find(|v| v.str().is_some()).unwrap_or_default() });
+        }
+    }
+    out
+}
+/// Zakreślenia: {adres: [słowniki]}; zepsute wpisy znikają.
+pub fn good_highlights(d: &Dict) -> Dict {
+    d.items().into_iter().filter_map(|(k, v)| { let l: List = v.list()?.iter().filter(|h| h.dict().is_some()).collect(); (!l.is_empty()).then(|| (k, l.into())) }).collect()
+}
+/// Ustawienia o niewłaściwym typie (plik zmieniony ręcznie lub uszkodzony) znikają – działa wartość domyślna.
+pub fn good_settings(d: &Dict) {
+    let (num, dic, text) = (|x: &V| x.num().is_some(), |x: &V| x.dict().is_some(), |x: &V| x.str().is_some());
+    for k in ["sleep_after", "privacy_report_at"] { if d.has(k) && !num(&d.get(k)) { d.pop(k); } }
+    if d.has("bg") && !text(&d.get("bg")) { d.pop("bg"); }
+    for k in ["features", "session", "sync", "shield_days", "widgets", "days"] {
+        if !d.has(k) { continue; } let Some(v) = d.get(k).dict() else { d.pop(k); continue };
+        match k { "widgets" => d.set(k, v.items().into_iter().filter(|x| dic(&x.1)).collect::<Dict>()), "days" => d.set(k, v.items().into_iter().filter(|x| num(&x.1)).collect::<Dict>()), _ => {} }
+    }
+    for (k, need) in [("containers", &["id", "name", "color"][..]), ("layouts", &[]), ("later_tabs", &["url"]), ("todo", &["t"])] {
+        if !d.has(k) { continue; } let Some(l) = d.get(k).list() else { d.pop(k); continue };
+        d.set(k, l.iter().filter(|x| dic(x) && need.iter().all(|n| text(&x.get(n)))).collect::<List>());
+    }
+    for k in ["dark_except", "toolbar_known", "workspaces", "webapps"] {
+        if !d.has(k) { continue; } let Some(l) = d.get(k).list() else { d.pop(k); continue };
+        d.set(k, l.iter().filter(|x| if k == "webapps" { x.list().is_some_and(|p| p.len() == 2 && p.iter().all(|y| text(&y))) } else { text(x) }).collect::<List>());
+    }
+    for x in d.get("todo").l().iter() { let x = x.d(); x.set("d", x.get("d").truthy()); }
+}
+/// Usuwa foldery kontenerów z listy `containers_gone` (`re.fullmatch("[a-z0-9-]+")` – identyfikator z pliku ustawień nie może wyjść poza `dir`).
+pub(crate) fn remove_gone_containers(settings: &Dict, dir: &Path) {
+    for c in settings.pop("containers_gone").l().iter() {
+        let id = c.text(); if id.is_empty() || !id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-') || settings.get("containers").l().iter().any(|x| x.get("id") == id[..]) { continue; }
+        let _ = fs::remove_dir_all(dir.join(&id));
+    }
 }
 /// Zapis do pliku tymczasowego i podmiana – przerwany zapis nie zostawi połowy ustawień.
 pub fn write_json(path: &Path, data: impl Into<V>) {
     if frozen_data() { return; }   // po przywróceniu kopii – zamykające się okna nie nadpisują przywróconych plików
     let text = json_dumps(&data.into(), Some(1)); let tmp = beside(path, ".tmp");
-    if write_text(&tmp, &text).and_then(|_| fs::rename(&tmp, path)).is_err() { let _ = write_text(path, &text); }   // np. plik chwilowo zablokowany przez synchronizację w chmurze
+    // podmiana zablokowana (np. synchronizacja w chmurze) – zapis wprost; nigdy przy pełnym dysku (plik tymczasowy nie powstał)
+    if write_file(path, text_bytes(&text).as_bytes(), &tmp).is_err() && tmp.is_file() && !unread(path, |u, n| u.contains(&n)) && write_text(path, &text).is_ok() { let _ = fs::remove_file(&tmp); }
 }
 /// `os.chmod(path, 0o600)`: dane tylko dla tego użytkownika (Linux/macOS); na Windows zdejmuje „tylko do odczytu”.
 #[allow(clippy::permissions_set_readonly_false)]
@@ -98,8 +159,10 @@ impl Store {
         let q = QObject::new(); let nam = QNetworkAccessManager::new_Object(&q);
         let timer = QTimer::new_Object(&q); timer.setSingleShot(true);
         let items = load_json(&data_path(), txt::DEFAULTS().deep(), true).l();
-        let recent = load_json(&recent_path(), List::new(), false).l(); let history = load_json(&hist_path(), List::new(), false).l();
-        let settings = load_json(&settings_path(), Dict::new(), true).d();
+        let items = good_rows(&items, &["name"]);
+        let recent = good_rows(&load_json(&recent_path(), List::new(), false).l(), &["name"]); let history = good_rows(&load_json(&hist_path(), List::new(), false).l(), &["name"]);
+        let settings = load_json(&settings_path(), Dict::new(), true).d(); good_settings(&settings);
+        remove_gone_containers(&settings, &paths().home.join(".luna_profile").join("kontenery"));
         set_settings(settings.clone());
         let me = Store::make(q, Signal::new(), Signal::new(), Signal::new(), Signal::new(), nam, settings, RefCell::new(items), RefCell::new(recent), RefCell::new(history),
             RefCell::default(), RefCell::default(), Cell::new(0.0), Cell::new(false), timer);

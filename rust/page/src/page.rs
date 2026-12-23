@@ -1,10 +1,11 @@
 //! `LunaPage`: strona z kanałem zwrotnym z naszych skryptów (hasła, token DuckDuckGo) przez komunikaty konsoli z kluczem sesji.
 //! Pilnuje też ciemnego trybu: włączony w silniku przed wczytaniem strony (wyjątki dla wybranych domen).
 use crate::*;
-use luna_base::{json_loads, log_error, py_to_float, strip};
+use luna_base::{host_of, json_loads, log_error, py_to_float, strip};
 use luna_core::{qt::*, *};
 use luna_secure::vault;
-use std::{cell::RefCell, rc::Rc};
+use luna_ui::luna_confirm;
+use std::{cell::{Cell, RefCell}, rc::Rc, time::Instant};
 use {QWebEngineLoadingInfoE as Li, QWebEnginePageE::WebAction, QWebEngineSettingsE::WebAttribute as A};
 
 /// Nieudane wczytanie, którego strona błędu jest teraz na karcie.
@@ -23,6 +24,8 @@ class! {
         /// Shift+klik na linku → podgląd w okienku.
         pub peek_requested: Signal<String>,
         err: RefCell<Option<Rc<PageError>>>,
+        /// Okienka alert/confirm/prompt pod rząd, kiedy zamknięto ostatnie, czy zablokowane.
+        dlg: Cell<(i64, Option<Instant>, bool)>,
     }
 }
 /// Nazwa stanu zakończenia procesu strony (do dziennika błędów).
@@ -30,8 +33,9 @@ fn status_name(s: i64) -> &'static str { match s { 0 => "NormalTerminationStatus
 
 impl LunaPage {
     pub fn new(profile: &QWebEngineProfile, parent: impl Ptr<QObject>) -> LunaPage {
-        let w = QWebEnginePage::new_WebEngineProfile_Object(profile, parent); track(&w);
-        let me = LunaPage::make(w, Signal::new(), Signal::new(), Signal::new(), Signal::new(), Signal::new(), RefCell::new(None)); register_page(&me);
+        let w = new_page(profile, parent); track(&w);
+        let me = LunaPage::make(w, Signal::new(), Signal::new(), Signal::new(), Signal::new(), Signal::new(), RefCell::new(None), Cell::new((0, None, false))); register_page(&me);
+        on_dialog(&w, bind!(me => false, |closed| me.dialog(closed)));
         w.on_fullScreenRequested(bind!(me, |r| fullscreen_requested(&me, &r)));
         w.on_loadingChanged(bind!(me, |i| me.loading_changed(&i)));
         on_render_gone(&w, bind!(me, |s, c| me.render_gone(s, c)));
@@ -49,7 +53,7 @@ impl LunaPage {
     /// Nieudane wczytanie (brak sieci, DNS, odmowa, limit czasu, certyfikat) → strona błędu Luny zamiast silnika.
     fn loading_changed(&self, i: &QWebEngineLoadingInfo) {
         let st = i.status();
-        if st == Li::LoadStatus::LoadStartedStatus { let old = self.err.take(); drop(old); return; }
+        if st == Li::LoadStatus::LoadStartedStatus { let old = self.err.take(); drop(old); let d = self.dlg.get(); self.dlg.set((d.0, d.1, false)); return; }
         if st != Li::LoadStatus::LoadFailedStatus || !i.isErrorPage() || i.isDownload() || i.errorCode() == -3 { return; }   // -3: przerwane (Stop, nowa nawigacja) – bez komunikatu
         let e = Rc::new(PageError { url: i.url(), code: i.errorCode(), text: i.errorString(), cert: i.errorDomain() == Li::ErrorDomain::CertificateErrorDomain });
         let old = self.err.replace(Some(e.clone())); drop(old); self.show_error(e, 0);
@@ -60,6 +64,17 @@ impl LunaPage {
         self.w.runJavaScript_s_cb(&error_page_js(&PW_KEY, &e.url.toString(), e.code, &e.text, e.cert), bind!(me, |r| if r != "ok" && tries < 5 {   // strona błędu silnika jeszcze się nie pokazała
             let e = e2.clone(); single_shot(120, bind!(me, | | me.show_error(e.clone(), tries + 1)));
         }));
+    }
+    /// Strona zalewająca okienkami (alert w pętli) nie może uwięzić użytkownika: po 5 okienkach pod rząd (przerwa poniżej 2 s) Luna
+    /// proponuje zablokowanie kolejnych do następnego wczytania strony. Wołane przed okienkiem (true = pokaż) i po jego zamknięciu.
+    fn dialog(&self, closed: bool) -> bool {
+        let (n, last, off) = self.dlg.get(); if closed { self.dlg.set((n, Some(Instant::now()), off)); return true; } if off { return false; }
+        let mut n = if last.is_some_and(|t| t.elapsed().as_secs_f64() < 2.0) { n + 1 } else { 1 };
+        if n > 5 {
+            let v = QWebEngineView::forPage(self.w); let win = if v.is_null() { QWidget(std::ptr::null_mut()) } else { v.window() }; n = 0;
+            if luna_confirm(win, "Okienka strony", &format!("Strona {} otwiera okienko za okienkiem. Zablokować kolejne do następnego wczytania?", host_of(&self.w.url().toString())), "Zablokuj okienka", "shield") { self.dlg.set((0, None, true)); return false; }
+        }
+        self.dlg.set((n, last, off)); true
     }
     fn error_action(&self, what: &str) {
         let Some(e) = self.error() else { return }; if !url_eq(&self.w.url(), &e.url) { return; }

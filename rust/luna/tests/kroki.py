@@ -42,14 +42,56 @@ def losowe(n=70):
         elif x == "side": k.append(["guzik", "Widgety"])
         elif x == "na_ws": k.append(["na_przestrzen", j, {"odp": [["wybierz", r.choice(["Praca", "Hobby", "Główna"])]]}])
     return k
+def dlugie(n=int(os.environ.get("KROKI", "250"))):
+    """Setki działań naraz na kilku oknach: karty, podziały, przestrzenie, grupy, okna prywatne, menu z losowym wyborem, przywracanie, uśpienie, ustawienia."""
+    r = random.Random(1000 + Z); k = [*strony]; P = [None, None]   # P: ile okien prywatnych/zwykłych dodatkowych otwarto
+    GDZIE = ["Praca", "Hobby", "Główna"]; okien = 1
+    MENU = [["Przypnij kartę"], ["Odepnij kartę"], ["Uśpij teraz"], ["Zamknij kartę"], ["Przenieś do przestrzeni", "Praca"], ["Przenieś do przestrzeni", "Hobby"], ["Odłóż na później", "Bez przypomnienia"], ["Odłóż na później", "Za godzinę"], ["Podziel ekran", "Pierwsza"], ["Podziel ekran", "Zakończ podział"], ["Grupa", "Usuń z grupy"], ["Grupa", "Zwiń"]]
+    for i in range(n):
+        j = r.randrange(8); x = r.choices(["nowa", "karta", "zamknij", "wroc", "przesun", "przypnij", "uspij", "ws", "split", "upusc", "z_boku", "adres", "skrot", "home", "vt", "compact", "side", "na_ws", "menu_karty", "grupa", "okno", "prywatne", "przelacz", "zamknij_okno", "burger", "panel", "funkcja", "wyciagnij", "rozmiar", "idz", "gwiazdka", "strona_menu", "paleta", "plus", "zostaw"],
+            [9, 9, 7, 5, 4, 4, 4, 5, 4, 4, 3, 5, 8, 4, 1, 1, 2, 3, 7, 3, 1, 2, 3, 2, 2, 2, 2, 2, 2, 3, 2, 3, 1, 2, 2])[0]
+        if x == "nowa": k.append(["nowa", r.choice([S(f"D{i}", r.choice(["203040", "402020", "204020"]), r.choice(["cc4444", "44cc44", ""])), ""]), r.choice([{}, {}, {"container": "k1"}, {"container": "k2"}, {"group": "G1"}, {"group": "G2"}, {"activate": False}, {"ws": "Hobby", "activate": False}])])
+        elif x in ("karta", "zamknij", "uspij"): k.append([x, j])
+        elif x == "wroc": k.append(["skrot", "Ctrl+Shift+T"])
+        elif x == "przesun": k.append(["przesun", j, r.randrange(8)])
+        elif x == "przypnij": k.append(["przypnij", j, r.random() < .5])
+        elif x == "ws": k.append(["przestrzen", r.choice(GDZIE)])
+        elif x == "split": k.append(["skrot", r.choice(["Ctrl+\\", "Ctrl+Shift+\\", "Ctrl+\\"])])
+        elif x == "upusc": k.append(["upusc", j, (j + r.randrange(1, 4)) % 8, r.randrange(3), r.random() < .3])
+        elif x == "z_boku": k.append(["z_boku", j, (j + 1) % 8])
+        elif x == "adres": k.append(["adres", S(f"E{i}")])
+        elif x == "idz": k.append(["idz", j, S(f"I{i}")])
+        elif x == "skrot": k.append(["skrot", r.choice(["Ctrl+Tab", "Ctrl+Shift+Tab", "F5", "Ctrl+=", "Ctrl+-", "Ctrl+0", "Ctrl+F", "Ctrl+W", "Ctrl+T", "Esc", "Ctrl+1", "Ctrl+9", "Ctrl+L", "Ctrl+M"])])
+        elif x == "home": k.append(["guzik", r.choice(["Ekran główny", "Dalej", "Wstecz"])])
+        elif x == "vt": k.append(["funkcja", "vertical_tabs", r.random() < .5])
+        elif x == "compact": k.append(["skrot", "Ctrl+Shift+F"])
+        elif x == "side": k.append(["guzik", "Widgety"])
+        elif x == "na_ws": k.append(["na_przestrzen", j, {"odp": [["wybierz", r.choice(GDZIE)]]}])
+        elif x == "menu_karty": k.append(["menu_karty", j % 5, {"odp": [["wybierz", *r.choice(MENU)]]}])
+        elif x == "grupa": k.append(["skrot", "Ctrl+Shift+G", {"odp": [["wpisz", f"Gr{i % 3}"], ["guzik", "OK"], ["guzik", "Utwórz"], ["zamknij"]]}])
+        elif x == "okno" and okien < 3: k.append(["skrot", "Ctrl+N"]); okien += 1
+        elif x == "prywatne" and okien < 3: k.append(["skrot", "Ctrl+Shift+N"]); okien += 1
+        elif x == "przelacz" and okien > 1: k.append(["przelacz_okno", r.randrange(okien)])
+        elif x == "zamknij_okno" and okien > 1: k += [["przelacz_okno", okien - 1], ["zamknij_okno"], ["przelacz_okno", 0]]; okien -= 1
+        elif x == "burger": k.append(["guzik", "Menu Luny"])
+        elif x == "panel": k.append(["skrot", r.choice(["Ctrl+Shift+A", "Ctrl+Shift+Space", "Ctrl+J"])])
+        elif x == "funkcja": k.append(["funkcja", r.choice(["left", "right", "assistant", "webapps", "tab_preview", "workspaces"]), r.random() < .7])
+        elif x == "wyciagnij" and okien < 3: k.append(["wyciagnij", j % 4]); okien += 1
+        elif x == "rozmiar": k.append(["rozmiar", r.choice([700, 1000, 1300, 1536]), r.choice([500, 700, 860])])
+        elif x == "gwiazdka": k.append(["skrot", "Ctrl+D", {"odp": [["guzik", "OK"], ["zamknij"]]}])
+        elif x == "strona_menu": k.append(["menu_strony", r.choice([{}, {"link": S("Link")}, {"sel": "abc"}, {"edit": True}]), {"odp": [["wybierz", *r.choice([["Otwórz link w nowej karcie"], ["Otwórz link w podziale ekranu"], ["Otwórz link w kontenerze", "Praca"], ["Dodaj do"], ["Odśwież"], ["Wstecz"]])]]}])
+        elif x == "paleta": k += [["skrot", "Ctrl+K"], ["skrot", "Ctrl+K"]]
+        elif x == "plus": k.append(["menu_plus", {"odp": [["wybierz", r.choice(["Praca", "Bank", "Bez kontenera"])]]}])
+        elif x == "zostaw": k.append(["czekaj", 700])
+    return k
 K["zrodlo"] = [["nowa", S("Wpisana"), {}], ["skrot", "Ctrl+U"], ["czekaj", 1500], ["adres", S("Inna", "402020")], ["czekaj", 1500], ["skrot", "Ctrl+Shift+D"], ["skrot", "Ctrl+Shift+D"]]
 wpis = lambda d: "".join(f"{{const e=document.querySelector('[name={k}]');e.focus();e.value='{v}';e.dispatchEvent(new Event('input',{{bubbles:true}}));e.dispatchEvent(new Event('change',{{bubbles:true}}));}}" for k, v in d.items()) + "document.querySelector('button').click()"
 K["sejf"] = [["nowa", B + "/login?t=Logowanie", {}], ["js", wpis({"login": "ala", "haslo": "Testowe-1"})], ["czekaj", 600], ["guzik", "Zapisz"], ["adres", B + "/login?t=Logowanie"], ["czekaj", 600], ["guzik", "Hasła"], ["adres", B + "/karta?t=Kasa"], ["formularz", {"k": "card", "number": "4242424242424242", "month": "12", "year": "30", "name": "Ala Testowa"}], ["czekaj", 300], ["guzik", "Zapisz"], ["formularz", {"k": "addr", "full": "Ala Testowa", "street": "Polna 1", "city": "Kraków", "zip": "30-001"}], ["czekaj", 900], ["guzik", "Zapisz"],
     ["adres", B + "/karta?t=Kasa"], ["czekaj", 600], ["guzik", "Hasła"], ["guzik", "Hasła", odp(["wybierz", "Wypełnij kartę"])], ["menu_strony", {"edit": True}], ["guzik", "Hasła", odp(["wybierz", "Pęk kluczy"])], ["paleta_lista"]]
 K["sesja1"] = [*strony, ["przypnij", 1, True], ["uspij", 1], ["przestrzen", "Praca"], ["nowa", S("W pracy"), {}], ["upusc", 4, 3, 1, False]]
 K["sesja2"] = [["karta", 1], ["czekaj", 900], ["karta", 0]]
-k = losowe() if nazwa == "losowe" else K[nazwa]
-json.dump({"kroki": k, "koniec": "awaria" if nazwa == "sesja1" and Z == 2 else ""}, open(os.path.join(kat, "kroki.json"), "w", encoding="utf-8"), ensure_ascii=False)
+k = losowe() if nazwa == "losowe" else dlugie() if nazwa == "dlugie" else K[nazwa]
+json.dump({"kroki": k, "koniec": "awaria" if nazwa == "sesja1" and Z == 2 else "", **({"ms": 120, "co_ile": 10} if nazwa == "dlugie" else {})}, open(os.path.join(kat, "kroki.json"), "w", encoding="utf-8"), ensure_ascii=False)
 if nazwa in ("sejf", "menu", "paski"): U.update(look_film=True, toolbar_pins=["home", "shield", "key", "split", "reader", "star", "ai", "apps", "widgets", "gear"])   # wszystkie przyciski na pasku
 if nazwa != "sesja2":
     for d in ("dom_py", "dom_rs"):

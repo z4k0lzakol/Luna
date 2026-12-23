@@ -59,7 +59,7 @@ impl Vault {
             _ => None,
         };
         let Some(raw) = raw.filter(|r| !r.is_empty()) else { return Ok(None) };
-        match std::str::from_utf8(&raw).ok().and_then(json_loads) { Some(V::Dict(d)) => Ok(Some(d)), Some(v) if !v.truthy() => Ok(None), _ => Err("uszkodzone dane".into()) }
+        match std::str::from_utf8(&raw).ok().and_then(json_loads) { Some(V::Dict(d)) => Ok(Some(d.items().into_iter().filter(|x| !x.1.is_null()).collect())), Some(V::Null) => Ok(None), _ => Err("uszkodzone dane".into()) }
     }
     fn write(&self, raw: &str) -> Result<(), String> {
         match self.mode {
@@ -72,7 +72,7 @@ impl Vault {
         if self.unreadable.get() && !self.recover() {
             *self.error.borrow_mut() = "Nie udało się zapisać haseł – poprzednich nie da się odczytać ani zachować.".into(); self.changed.emit(()); return;
         }
-        if self.write(&json_dumps(&V::Dict(self.data()), None)).is_err() { *self.error.borrow_mut() = "Nie udało się zapisać haseł.".into(); }
+        *self.error.borrow_mut() = if self.write(&json_dumps(&V::Dict(self.data()), None)).is_err() { "Nie udało się zapisać haseł.".into() } else { String::new() };
         self.changed.emit(()); sync_touch();
     }
     /// Przed pierwszym zapisem po nieudanym odczycie: druga próba (plik mógł być chwilowo zablokowany, pęk kluczy zamknięty),
@@ -108,18 +108,24 @@ impl Vault {
     /// Zapisane loginy – wszystkie albo jednej strony.
     pub fn logins(&self, origin: Option<&str>) -> Vec<Dict> { self.list().iter().filter_map(|x| x.dict()).filter(|x| origin.is_none_or(|o| x.get("origin") == *o)).collect() }
     pub fn find(&self, origin: &str, user: &str) -> Option<Dict> { self.list().iter().filter_map(|x| x.dict()).find(|x| x.get("origin") == *origin && x.get("user") == *user) }
+    /// Czas zmiany hasła do synchronizacji: zawsze późniejszy niż poprzednia zmiana i usunięcie tego wpisu – także gdy inne urządzenie ma
+    /// zegar w przyszłości albo wszystko dzieje się w jednej sekundzie (inaczej nowsza zmiana by przegrała).
+    pub fn stamp(&self, origin: &str, user: &str) -> i64 {
+        let next = |v: V| v_int(&v).saturating_add(1);
+        now_i().max(next(self.find(origin, user).unwrap_or_default().get("ts"))).max(next(self.data().get("deleted").get(&format!("{origin}\n{user}"))))
+    }
     pub fn put(&self, origin: &str, user: &str, pw: &str) { self.set_login(origin, user, pw); self.save(); }
     fn set_login(&self, origin: &str, user: &str, pw: &str) {
-        if let Some(x) = self.find(origin, user) { x.set("pw", pw); x.set("ts", now_i()); } else { self.list().push(dict! {"origin" => origin, "user" => user, "pw" => pw, "ts" => now_i()}); }
+        let ts = self.stamp(origin, user); if let Some(x) = self.find(origin, user) { x.set("pw", pw); x.set("ts", ts); } else { self.list().push(dict! {"origin" => origin, "user" => user, "pw" => pw, "ts" => ts}); }
     }
     pub fn remove(&self, origin: &str, user: &str) {
-        self.list().retain(|x| !(x.get("origin") == *origin && x.get("user") == *user));
-        self.data().sub("deleted").set(&format!("{origin}\n{user}"), now_i());   // usunięcie trafi też na inne komputery
+        let ts = self.stamp(origin, user); self.list().retain(|x| !(x.get("origin") == *origin && x.get("user") == *user));
+        self.data().sub("deleted").set(&format!("{origin}\n{user}"), ts);   // usunięcie trafi też na inne komputery
         self.save();
     }
     /// Usuwa wszystkie hasła, zostawiając znaczniki usunięcia (inaczej synchronizacja przywróci je z innych urządzeń).
     pub fn clear_logins(&self) {
-        let del = self.data().sub("deleted"); for x in self.logins(None) { del.set(&format!("{}\n{}", x.get("origin").s(), x.get("user").s()), now_i()); }
+        let del = self.data().sub("deleted"); for x in self.logins(None) { let (o, u) = (x.get("origin").s(), x.get("user").s()); del.set(&format!("{o}\n{u}"), self.stamp(&o, &u)); }
         self.data().set("logins", List::new()); self.save();
     }
     pub fn is_never(&self, origin: &str) -> bool { self.data().sublist("never").has_str(origin) }
@@ -141,12 +147,12 @@ impl Vault {
         for (k, ts) in rdel.items() { let ts = v_int(&ts); if ts > v_int(&del.get(&k)) { del.set(&k, ts); changed = true; } }
         for (k, ts) in del.items() {
             let (o, u) = k.split_once('\n').unwrap_or((&k, ""));
-            if let Some(x) = self.find(o, u) && v_int(&x.get("ts")) < v_int(&ts) { self.list().retain(|y| !y.dict().is_some_and(|y| y.same(&x))); changed = true; }
+            if let Some(x) = self.find(o, u) && v_int(&x.get("ts")) <= v_int(&ts) { self.list().retain(|y| !y.dict().is_some_and(|y| y.same(&x))); changed = true; }
         }
         for x in remote.iter().filter_map(|x| x.dict()) {
             let (V::Str(o), V::Str(u)) = (x.get("origin"), x.get("user")) else { continue };   // wpis bez strony albo loginu jest uszkodzony
             let ts = v_int(&x.get("ts")); if v_int(&del.get(&format!("{o}\n{u}"))) >= ts { continue; }
-            match self.find(&o, &u) { None => { self.list().push(x.copy()); changed = true; } Some(c) if ts > v_int(&c.get("ts")) => { c.update(&x); changed = true; } _ => {} }
+            match self.find(&o, &u) { None => { self.list().push(x.copy()); changed = true; } Some(c) if (ts, x.get("pw").s()) > (v_int(&c.get("ts")), c.get("pw").s()) => { c.update(&x); changed = true; } _ => {} }
         }
         if changed { self.save(); }
     }

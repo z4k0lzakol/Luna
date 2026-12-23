@@ -3,6 +3,17 @@
 #include <QtWebEngineCore/QWebEngineContextMenuRequest>
 #include <QtWebEngineCore/QWebEngineDesktopMediaRequest>
 #include <QtWebEngineCore/QWebEngineFrame>
+#include "strona.h"
+// Strona, która przed okienkiem alert/confirm/prompt pyta Lunę (0 = nie pokazuj), a po zamknięciu daje znać (1).
+struct P_Page : L_QWebEnginePage {
+    using L_QWebEnginePage::L_QWebEnginePage; std::shared_ptr<Hook> dlg;
+    bool ask(u64 closed) { auto k = dlg; u64 a[]{closed}; return !k || k->call(a, 1); }
+    void javaScriptAlert(const QUrl& u, const QString& m) override { if (!ask(0)) return; QPointer<QObject> me(this); QWebEnginePage::javaScriptAlert(u, m); if (me) ask(1); }
+    bool javaScriptConfirm(const QUrl& u, const QString& m) override { if (!ask(0)) return false; QPointer<QObject> me(this); bool r = QWebEnginePage::javaScriptConfirm(u, m); if (me) ask(1); return r; }
+    bool javaScriptPrompt(const QUrl& u, const QString& m, const QString& d, QString* o) override { if (!ask(0)) return false; QPointer<QObject> me(this); bool r = QWebEnginePage::javaScriptPrompt(u, m, d, o); if (me) ask(1); return r; }
+};
+E void* p_page(void* prof, void* parent) { return reg(new P_Page((QWebEngineProfile*)prof, (QObject*)parent)); }
+E void p_dialog(void* page, void* d, CR f, DR r) { static_cast<P_Page*>((L_QWebEnginePage*)page)->dlg = std::make_shared<Hook>(d, f, r); }
 E int p_url_eq(void* a, void* b) { static const QUrl z; return (a ? *(QUrl*)a : z) == (b ? *(QUrl*)b : z); }
 E void p_render_gone(void* page, void* d, CB f, DR r) { sig((QWebEnginePage*)page, &QWebEnginePage::renderProcessTerminated, nullptr, mk2<QWebEnginePage::RenderProcessTerminationStatus, int>(d, f, r)); }
 static QString js(const QJsonDocument& d) { return QString::fromUtf8(d.toJson(QJsonDocument::Compact)); }

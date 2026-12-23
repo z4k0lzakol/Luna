@@ -7,7 +7,7 @@ use luna_core::V;
 use rustls::{ClientConnection, ServerConnection, StreamOwned, pki_types::{CertificateDer, PrivateKeyDer, ServerName, pem::PemObject}};
 use serde_json::{Map, Value as Json, json};
 use std::{collections::{BTreeSet, HashMap}, fmt, fs, io::{self, BufReader, Read, Write}, net::{Ipv4Addr, SocketAddr, SocketAddrV4, TcpListener, TcpStream, ToSocketAddrs, UdpSocket},
-    path::{Path, PathBuf}, sync::{Arc, Condvar, Mutex, MutexGuard}, thread, time::Duration};
+    path::{Path, PathBuf}, sync::{Arc, Condvar, Mutex, MutexGuard, atomic::{AtomicBool, Ordering}}, thread, time::Duration};
 use subtle::ConstantTimeEq;
 
 pub const GROUP: Ipv4Addr = Ipv4Addr::new(224, 0, 0, 167);
@@ -201,7 +201,7 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> { m.lock().unwrap_or_else(|e| e.in
 pub struct Options { pub name: String, pub kind: String, pub port: u16, pub discovery: bool, pub discovery_port: u16, pub listen: Ipv4Addr }
 impl Default for Options { fn default() -> Self { Options { name: "Komputer".into(), kind: "desktop".into(), port: HTTP_PORT, discovery: true, discovery_port: DISCOVERY_PORT, listen: Ipv4Addr::UNSPECIFIED } } }
 
-struct Inner { path: PathBuf, h: Arc<dyn Handler>, o: Options, data: Mutex<Data>, run: Mutex<Option<Run>>, port: Mutex<Option<u16>>, place: Mutex<()> }
+struct Inner { path: PathBuf, /** nieodczytany plik (zablokowany, uszkodzony) – przed pierwszym zapisem idzie na bok */ unread: AtomicBool, h: Arc<dyn Handler>, o: Options, data: Mutex<Data>, run: Mutex<Option<Run>>, port: Mutex<Option<u16>>, place: Mutex<()> }
 /// Uchwyt połączenia – klon wskazuje na to samo; można używać z każdego wątku.
 #[derive(Clone)]
 pub struct Link(Arc<Inner>);
@@ -214,14 +214,21 @@ fn err(code: u16, s: &str) -> Reply { Ok((code, json!({"error": s}))) }
 impl Link {
     pub fn new(state_path: impl Into<PathBuf>, handler: Arc<dyn Handler>, o: Options) -> Link {
         let path = state_path.into();
-        let mut state = fs::read(&path).ok().and_then(|b| parse_json(&b)).and_then(|v| if let Json::Object(m) = v { Some(m) } else { None }).unwrap_or_default();
+        let (mut state, mut unread) = (Map::new(), true);
+        for n in 0..5 {
+            match fs::read(&path) {
+                Ok(b) => { if let Some(Json::Object(m)) = parse_json(&b) { (state, unread) = (m, false); } break; }
+                Err(e) if e.kind() == io::ErrorKind::NotFound => { unread = false; break; }
+                Err(_) => if n < 4 { std::thread::sleep(Duration::from_millis(100)); }   // chwilowa blokada (antywirus, kopia zapasowa) nie może skasować tożsamości i sparowań
+            }
+        }
         let text = |m: &Map<String, Json>, k: &str| m.get(k).is_some_and(|v| v.as_str().is_some_and(|s| !s.is_empty()));
         // identyfikator trafia do nagłówków i nazwy certyfikatu – uszkodzony zapis nie może popsuć połączeń
         if !state.get("id").and_then(Json::as_str).is_some_and(good_token) { state.insert("id".into(), http::hex(&random::<8>()).into()); }
         if !text(&state, "name") { state.insert("name".into(), o.name.clone().into()); }
         if !text(&state, "type") { state.insert("type".into(), o.kind.clone().into()); }
         let mut d = Data { state, ..Default::default() }; d.peers_mut();
-        Link(Arc::new(Inner { path, h: handler, o, data: Mutex::new(d), run: Mutex::new(None), port: Mutex::new(None), place: Mutex::new(()) }))
+        Link(Arc::new(Inner { path, unread: unread.into(), h: handler, o, data: Mutex::new(d), run: Mutex::new(None), port: Mutex::new(None), place: Mutex::new(()) }))
     }
     fn data(&self) -> MutexGuard<'_, Data> { lock(&self.0.data) }
     fn h(&self) -> &dyn Handler { &*self.0.h }
@@ -232,7 +239,11 @@ impl Link {
         let mut o = fs::OpenOptions::new(); o.write(true).create(true).truncate(true);
         #[cfg(unix)] { use std::os::unix::fs::{OpenOptionsExt, PermissionsExt}; o.mode(0o600); if tmp.exists() { let _ = fs::set_permissions(&tmp, fs::Permissions::from_mode(0o600)); } }
         let mut f = o.open(&tmp)?; f.write_all(file_text(&text).as_bytes())?; drop(f);
-        crate::util::replace(&tmp, &self.0.path)
+        for n in 0.. {
+            let aside = || { if self.0.unread.load(Ordering::Relaxed) { if self.0.path.exists() { let mut o = self.0.path.clone().into_os_string(); o.push(".uszkodzony"); fs::rename(&self.0.path, o)?; } self.0.unread.store(false, Ordering::Relaxed); } io::Result::Ok(()) };
+            match aside().and_then(|_| fs::rename(&tmp, &self.0.path)) { Err(e) if n < 5 && matches!(e.kind(), io::ErrorKind::PermissionDenied | io::ErrorKind::ResourceBusy) => std::thread::sleep(Duration::from_millis(50)), r => return r }
+        }
+        Ok(())
     }
     pub fn save(&self) -> Result<(), LinkError> { let d = self.data(); Ok(self.write(&d)?) }
     pub fn id(&self) -> String { self.data().s("id") }
@@ -678,6 +689,18 @@ mod t {
         l.saw("0123456789abcdef", "X", "phone", &b, "10.0.0.3", 1); assert!(l.nearby()[0].clash);
         assert!(l.pair_with("127.0.0.1", 9, &b, "1").unwrap_err().to_string().contains("dwa urządzenia"));
         for i in 0..MAX_NEARBY + 50 { l.saw(&format!("{i:016x}"), "X", "phone", &a, "10.0.0.2", 1); } assert_eq!(l.nearby().len(), MAX_NEARBY);
+    }
+    /// Plik stanu zablokowany na chwilę, dłużej i ucięty: tożsamość i sparowania nie giną.
+    #[test] fn stan_na_dysku() {
+        let d = tempfile::tempdir().unwrap(); let f = d.path().join("s.json"); let mk = || Link::new(&f, Arc::new(NoHandler), Options { port: 0, discovery: false, ..Default::default() }); let old = d.path().join("s.json.uszkodzony");
+        let id = { let l = mk(); l.set_name("A"); l.id() }; assert_eq!(mk().id(), id); assert!(!old.exists());
+        #[cfg(windows)] {
+            use std::os::windows::fs::OpenOptionsExt; let lock = || fs::OpenOptions::new().read(true).share_mode(0).open(&f).unwrap();
+            let h = lock(); let t = thread::spawn(move || { thread::sleep(Duration::from_millis(250)); drop(h); }); assert_eq!(mk().id(), id); t.join().unwrap();
+            let h = lock(); let l = mk(); drop(h); assert_ne!(l.id(), id); l.set_name("B"); assert!(fs::read_to_string(&old).unwrap().contains(&id)); assert_eq!(mk().name(), "B");
+            let id = l.id(); let h = lock(); let t = thread::spawn(move || { thread::sleep(Duration::from_millis(120)); drop(h); }); l.set_name("C"); t.join().unwrap(); assert_eq!((mk().name(), mk().id()), ("C".into(), id));
+        }
+        fs::write(&f, "{\"id\": \"abc").unwrap(); let l = mk(); assert_eq!(l.id().len(), 16); l.set_name("D"); assert_eq!(mk().name(), "D"); assert_eq!(fs::read_to_string(&old).unwrap(), "{\"id\": \"abc");
     }
     #[test] fn kod_qr() {
         let d = tempfile::tempdir().unwrap(); let l = Link::new(d.path().join("s.json"), Arc::new(NoHandler), Options { name: "Zażółć 😀".into(), port: 0, discovery: false, ..Default::default() });

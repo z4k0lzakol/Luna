@@ -151,7 +151,9 @@ pub fn read_text(p: &Path) -> io::Result<String> { String::from_utf8(fs::read(p)
 /// `read_text(encoding="utf-8", errors="replace")`
 pub fn read_text_lossy(p: &Path) -> io::Result<String> { Ok(newlines(String::from_utf8_lossy(&fs::read(p)?).into_owned())) }
 /// `path.write_text(s, encoding="utf-8")` – na Windows końce wierszy \r\n, jak zapisuje Python.
-pub fn write_text(p: &Path, s: &str) -> io::Result<()> { if cfg!(windows) { fs::write(p, s.replace('\n', "\r\n")) } else { fs::write(p, s) } }
+pub fn write_text(p: &Path, s: &str) -> io::Result<()> { fs::write(p, text_bytes(s).as_bytes()) }
+/// Tekst do pliku: końce wierszy systemu.
+pub fn text_bytes(s: &str) -> std::borrow::Cow<'_, str> { if cfg!(windows) { s.replace('\n', "\r\n").into() } else { s.into() } }
 /// `Path(p).resolve()` – bez przedrostka \\?\ i bez błędu, gdy końcówka ścieżki nie istnieje.
 pub fn resolve(p: &Path) -> PathBuf {
     let abs = std::path::absolute(p).unwrap_or_else(|_| p.to_owned()); let mut head = abs.as_path(); let mut tail = vec![];

@@ -5,7 +5,7 @@ use luna_core::{qt::*, *};
 use luna_secure::{Vault, card_date, card_ok, card_title, field, vault};
 use luna_ui::*;
 use regex::Regex;
-use std::{rc::Rc, sync::LazyLock};
+use std::{cell::RefCell, rc::Rc, sync::LazyLock};
 
 const KINDS: [(&str, &str); 5] = [("", "Wszystko"), ("logins", "Hasła"), ("cards", "Karty"), ("addresses", "Adresy"), ("forms", "Formularze")];
 static DIGITS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\d+").unwrap());
@@ -15,7 +15,12 @@ fn host(x: &Dict) -> String { QUrl::new_s(&x.get("origin").s()).host() }
 fn field_name(f: &V) -> String { let l = f.get("l"); if l.truthy() { l.text() } else { field(&f.d(), "n") } }
 
 class! {
-    pub struct KeychainDialog(QDialog) { pub d: LunaDialog, v: Option<Rc<Vault>>, pub search: QLineEdit, pub kind: QComboBox, pub list: QListWidget }
+    pub struct KeychainDialog(QDialog) { pub d: LunaDialog, v: Option<Rc<Vault>>, pub search: QLineEdit, pub kind: QComboBox, pub list: QListWidget, entries: RefCell<Vec<(String, Dict)>> }   // entries: wpisy wierszy listy
+}
+/// Wpis w bieżącej liście (synchronizacja mogła ją w międzyczasie podmienić) albo `None`, gdy już go tam nie ma.
+fn current(v: &Vault, kind: &str, x: &Dict) -> Option<Dict> {
+    if kind == "logins" { return v.find(&x.get("origin").s(), &x.get("user").s()); }
+    let l: Vec<Dict> = v.data().get(kind).l().iter().filter_map(|y| y.dict()).collect(); l.iter().find(|y| y.same(x)).or_else(|| l.iter().find(|y| V::Dict((*y).clone()) == V::Dict(x.clone()))).cloned()
 }
 impl KeychainDialog {
     /// parent: okno przeglądarki. Otwarcie: `KeychainDialog::new(okno).exec();`
@@ -23,18 +28,18 @@ impl KeychainDialog {
         let d = LunaDialog::new(parent, "Pęk kluczy", "key", DlgOpts { size: (720, 600), subtitle: "Zaszyfrowane na tym komputerze. Dwuklik pokazuje szczegóły. Kodu CVC karty Luna nigdy nie zapisuje.", ..DlgOpts::default() });
         let search = glass_in("Szukaj w zapisanych danych…"); search.setClearButtonEnabled(true); d.head_widget(&search, true);
         let kind = QComboBox::new(); for (k, n) in KINDS { kind.addItem_s_v(n, &k.into()); } d.head_widget(&kind, false);
-        let list = row_list(true); d.panel(&list, "key", "", ""); let w = d.w; let me = KeychainDialog::make(w, d.clone(), vault(), search, kind, list);
+        let list = row_list(true); d.panel(&list, "key", "", ""); let w = d.w; let me = KeychainDialog::make(w, d.clone(), vault(), search, kind, list, RefCell::default());
         search.on_textChanged(bind!(me, |_t| me.fill())); kind.on_currentIndexChanged(bind!(me, |_i| me.fill())); list.on_itemActivated(bind!(me, |it| me.open(&it)));
         d.footer(vec![primary("Pokaż", bind!(me, | | me.open(&me.list.currentItem()))), btn("Usuń zaznaczone", bind!(me, | | me.remove()))],
             vec![btn("Dodaj kartę", bind!(me, | | me.edit("cards", None))), btn("Dodaj adres", bind!(me, | | me.edit("addresses", None)))]);
         shortcut("Delete", list, bind!(me, | | me.remove())); shortcut("Ctrl+F", w, move || { search.setFocus(); search.selectAll(); });
         me.fill(); search.setFocus(); me
     }
-    /// Wpisy danego rodzaju: (wpis, numer na liście w sejfie, tytuł, druga linia, tekst po prawej).
-    fn rows(&self, kind: &str) -> Vec<(Dict, i64, String, String, String)> {
+    /// Wpisy danego rodzaju: (wpis, tytuł, druga linia, tekst po prawej).
+    fn rows(&self, kind: &str) -> Vec<(Dict, String, String, String)> {
         let Some(v) = &self.v else { return vec![] }; let g = |x: &Dict, k: &str| field(x, k); let join = |a: String, b: String| strip(&format!("{a} {b}")).to_owned();
-        let mut all: Vec<(Dict, i64)> = v.data().get(kind).l().iter().enumerate().filter_map(|(i, x)| Some((x.dict()?, i as i64))).collect(); if kind == "logins" { all.sort_by_key(|x| g(&x.0, "origin")); }
-        all.into_iter().map(|(x, i)| {
+        let mut all: Vec<Dict> = v.data().get(kind).l().iter().filter_map(|x| x.dict()).collect(); if kind == "logins" { all.sort_by_key(|x| g(x, "origin")); }
+        all.into_iter().map(|x| {
             let (title, sub, side) = match kind {
                 "logins" => (host(&x), Some(g(&x, "user")).filter(|u| !u.is_empty()).unwrap_or_else(|| "(bez loginu)".into()), if x.get("totp").truthy() { "2FA".into() } else { String::new() }),
                 "cards" => (card_title(&x), g(&x, "name"), format!("{}/{}", g(&x, "month"), last_chars(&g(&x, "year"), 2))),
@@ -42,22 +47,22 @@ impl KeychainDialog {
                     [join(g(&x, "first"), g(&x, "last")), g(&x, "street"), join(g(&x, "postal"), g(&x, "city"))].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", "), String::new()),
                 _ => (host(&x), x.get("fields").l().iter().map(|f| field_name(&f)).collect::<Vec<_>>().join(", "), String::new()),
             };
-            (x, i, title, sub, side)
+            (x, title, sub, side)
         }).collect()
     }
     pub fn fill(&self) {
-        self.list.clear(); let t = self.search.text(); let q = strip(&t).to_lowercase(); let only = V::from(self.kind.currentData()).s();
+        self.list.clear(); self.entries.borrow_mut().clear(); let t = self.search.text(); let q = strip(&t).to_lowercase(); let only = V::from(self.kind.currentData()).s();
         for (kind, name) in &KINDS[1..] {
             if !only.is_empty() && only != *kind { continue; }
-            let rows: Vec<_> = self.rows(kind).into_iter().filter(|r| format!("{} {}", r.2, r.3).to_lowercase().contains(&q)).collect(); if rows.is_empty() { continue; }
+            let rows: Vec<_> = self.rows(kind).into_iter().filter(|r| format!("{} {}", r.1, r.2).to_lowercase().contains(&q)).collect(); if rows.is_empty() { continue; }
             self.list.addItem(head_item(&format!("{name} ({})", rows.len())));
-            for (_, i, title, sub, side) in rows { self.list.addItem(row_item(&title, Row { sub: &sub, side: &side, icon: Some(glyph(icon_of(kind))), data: list![*kind, i].into(), ..Row::default() })); }
+            for (x, title, sub, side) in rows { self.list.addItem(row_item(&title, Row { sub: &sub, side: &side, icon: Some(glyph(icon_of(kind))), data: V::Int(self.entries.borrow().len() as i64).into(), ..Row::default() })); self.entries.borrow_mut().push((kind.to_string(), x)); }
         }
         let text = if q.is_empty() { ("Nic tu jeszcze nie ma", "Luna zapyta o zapis, gdy wpiszesz hasło, kartę, adres albo formularz na stronie.") } else { ("Nic nie znaleziono", "") };
         self.d.show_empty(self.list.count() == 0, Some(text));
     }
     /// Wpis sejfu, na który wskazuje wiersz listy.
-    fn record(&self, it: &QListWidgetItem) -> Option<(String, Dict)> { let d = user_data(it); let k = d.at(0).str()?.to_owned(); let x = self.v.as_ref()?.data().get(&k).at(d.at(1).i()).dict()?; Some((k, x)) }
+    fn record(&self, it: &QListWidgetItem) -> Option<(String, Dict)> { let i = user_data(it).int()?; self.entries.borrow().get(i as usize).cloned() }
     /// Szczegóły wpisu z wiersza listy.
     pub fn open(&self, it: &QListWidgetItem) { if let Some((k, x)) = self.record(it) { self.edit(&k, Some(x)); } }
     /// Usuwa zaznaczone wpisy (po pytaniu).
@@ -66,8 +71,8 @@ impl KeychainDialog {
         if gone.is_empty() || !luna_confirm(self.w, "Usuń z pęku kluczy", &format!("Usunąć zaznaczone wpisy ({})? Tej operacji nie można cofnąć.", gone.len()), "Usuń", "trash") { return; }
         let d = v.data();
         for (k, x) in gone {
-            if k == "logins" { d.sub("deleted").set(&format!("{}\n{}", x.get("origin").s(), x.get("user").s()), now() as i64); }   // znacznik usunięcia – synchronizacja nie przywróci hasła z innego urządzenia
-            d.sublist(&k).retain(|y| !y.dict().is_some_and(|y| y.same(&x)));
+            if k == "logins" { d.sub("deleted").set(&format!("{}\n{}", x.get("origin").s(), x.get("user").s()), v.stamp(&x.get("origin").s(), &x.get("user").s())); }   // znacznik usunięcia – synchronizacja nie przywróci hasła z innego urządzenia
+            if let Some(cur) = current(v, &k, &x) { d.sublist(&k).retain(|y| !y.dict().is_some_and(|y| y.same(&cur))); }
         }
         v.save(); self.fill();
     }
@@ -110,7 +115,11 @@ impl KeychainDialog {
             let ts = now() as i64;
             match &x {
                 None => { new.set("ts", ts); vault.data().sublist(&kind).push(new); }
-                Some(x) if new.items().iter().any(|(k, v)| x.get(k) != *v) => { x.update(&new); x.set("ts", ts); }
+                Some(x) if new.items().iter().any(|(k, v)| x.get(k) != *v) => {
+                    let y = current(&vault, &kind, x); let ts = if kind == "logins" { vault.stamp(&x.get("origin").s(), &x.get("user").s()) } else { ts };
+                    let y = y.unwrap_or_else(|| { let y = x.copy(); vault.data().sublist(&kind).push(y.clone()); y });   // w międzyczasie usunięty na innym urządzeniu – zmieniony wpis zostaje
+                    y.update(&new); y.set("ts", ts);
+                }
                 Some(_) => { w.accept(); return; }
             }
             vault.save(); w.accept();

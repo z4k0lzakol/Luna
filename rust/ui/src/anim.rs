@@ -92,17 +92,18 @@ impl Tween {
         t.on_timeout(bind!(me, | | me.tick())); me
     }
     pub fn start(&self) {
-        if !feature_on("animations") { self.step(1.0); self.finish(); return; }   // animacje wyłączone – od razu stan końcowy
+        if !feature_on("animations") { self.step(1.0); self.w.deleteLater(); self.finish(); return; }   // animacje wyłączone – od razu stan końcowy
         self.fine.hold(self.ms); self.clock.start(); self.t.start_i(frame_ms()); self.step(0.0);
     }
     /// `finish` – od razu stan końcowy (i `done`), jeśli animacja jeszcze trwała.
-    pub fn stop(&self, finish: bool) { if self.t.isActive() { self.t.stop(); self.fine.release(); if finish { self.step(1.0); self.finish(); } } }
+    pub fn stop(&self, finish: bool) { if self.t.isActive() { self.end(); if finish { self.step(1.0); self.finish(); } } }
     pub fn running(&self) -> bool { self.t.isActive() }
+    fn end(&self) { self.t.stop(); self.fine.release(); self.w.deleteLater(); }   // jednorazowa: po animacji znika, inaczej każda zostawałaby przy swoim widgecie
     fn finish(&self) { if let Some(d) = &self.done { d(); } }
     fn step(&self, t: f64) { (self.f)(self.curve.valueForProgress(t)); }
     fn tick(&self) {
         let t = (self.clock.elapsed() as f64 / self.ms as f64).min(1.0); self.step(t);
-        if t >= 1.0 && self.t.isActive() { self.t.stop(); self.fine.release(); self.finish(); }
+        if t >= 1.0 && self.t.isActive() { self.end(); self.finish(); }
     }
 }
 
@@ -146,9 +147,9 @@ pub fn soft_reveal(widgets: &[QWidget], delay: i64, gap: i64, ms: i64, pops: f64
     let mut k = 0;
     for &w in widgets {
         if !alive(w.0) || !w.isVisible() || w.has_child("QWebEngineView") || !w.graphicsEffect().is_null() { continue; }
-        let eff = QGraphicsOpacityEffect::new_Object(&w); eff.setOpacity(0.0); w.setGraphicsEffect(eff);
+        let eff = QGraphicsOpacityEffect::new_Object(&w); eff.setOpacity(0.0); w.setGraphicsEffect(eff); let nr = (serial(w.0), serial(eff.0));
         single_shot(delay + k * gap, move || {
-            if !alive(w.0) { return; }   // okno zamknięte, zanim zaczęła się animacja
+            if !alive(w.0) || (serial(w.0), serial(eff.0)) != nr { return; }   // okno zamknięte, zanim zaczęła się animacja (pod tym adresem może już być inny obiekt)
             let t = Tween::new(&w, move |v| eff.setOpacity(v), ms, Some(Rc::new(move || w.setGraphicsEffect(Nil)))); set_attr(&w, "_reveal", t.clone()); t.start();
         });
         if pops != 0.0 { ui_sound(&format!("pop{}", k % 5), pops, delay + k * gap); }

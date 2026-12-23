@@ -28,7 +28,8 @@ pub(crate) fn page_features(dlg: &SettingsDialog) -> SmoothScroll {
                 "Linki z poczty, komunikatorów i dokumentów otwierają się teraz w innej przeglądarce. Przycisk otworzy Ustawienia Windows – wybierz tam Lunę." });
             db.setVisible(!on);
         };
-        db.on_clicked(move |_| { make_default_browser(); single_shot(4000, refresh); }); refresh();
+        db.on_clicked(move |_| { make_default_browser(); let nr = serial(stat.0); single_shot(4000, move || if serial(stat.0) == nr { refresh() }); });   // okno ustawień mogło zostać zamknięte, a adres zajęty przez inny obiekt
+        refresh();
     }
     let feats = txt::FEATURES().d(); let listed = |f: &str| GROUPS.iter().any(|g| g.1.contains(&f));
     let mut groups: Vec<(&str, Vec<String>)> = GROUPS.iter().map(|g| (g.0, g.1.iter().map(|x| x.to_string()).collect())).collect();

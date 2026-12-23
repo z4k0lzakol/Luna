@@ -39,7 +39,7 @@ pub fn extension_add(p: &QWebEngineProfile, path: &str, folder: bool) { unsafe {
 /// Pomoc dla testów (examples/).
 #[doc(hidden)] pub mod testy {
     use super::*;
-    unsafe extern "C" { fn l_setup(_: i32); fn l_menu(_: P) -> P; fn l_popup() -> P; fn l_modal() -> P; fn l_children(_: P) -> i32; fn l_widgets() -> i32; fn l_flush(); fn l_tree(_: P) -> P; fn l_title(_: P) -> P; fn l_loading(_: P) -> i32; fn l_emit(_: P, _: *const std::ffi::c_char, _: i32, _: i32); fn l_shortcuts(_: P) -> P; fn l_shortcut(_: P, _: *const u8, _: usize) -> i32; fn l_press(_: P, _: *const u8, _: usize) -> i32; fn l_choose(_: P, _: *const u8, _: usize) -> i32; fn l_type(_: P, _: *const u8, _: usize) -> i32; fn l_context(_: P, _: i32, _: i32); fn l_mouse(_: P, _: i32, _: f64, _: f64, _: i32, _: i32); fn l_key(_: P, _: i32, _: i32, _: *const u8, _: usize); }
+    unsafe extern "C" { fn l_setup(_: i32); fn l_menu(_: P) -> P; fn l_popup() -> P; fn l_modal() -> P; fn l_children(_: P) -> i32; fn l_widgets() -> i32; fn l_flush(); fn l_steady(_: P); fn l_tree(_: P) -> P; fn l_title(_: P) -> P; fn l_loading(_: P) -> i32; fn l_emit(_: P, _: *const std::ffi::c_char, _: i32, _: i32); fn l_shortcuts(_: P) -> P; fn l_shortcut(_: P, _: *const u8, _: usize) -> i32; fn l_press(_: P, _: *const u8, _: usize) -> i32; fn l_choose(_: P, _: *const u8, _: usize) -> i32; fn l_select(_: P, _: *const u8, _: usize) -> i32; fn l_type(_: P, _: *const u8, _: usize) -> i32; fn l_context(_: P, _: i32, _: i32); fn l_mouse(_: P, _: i32, _: f64, _: f64, _: i32, _: i32); fn l_key(_: P, _: i32, _: i32, _: *const u8, _: usize); }
     pub fn setup(port: i32) { unsafe { l_setup(port) } }
     pub fn menu(m: &QMenu) -> String { take_str(unsafe { l_menu(m.0) }) }
     pub fn popup() -> QWidget { QWidget(unsafe { l_popup() }) }
@@ -47,13 +47,15 @@ pub fn extension_add(p: &QWebEngineProfile, path: &str, folder: bool) { unsafe {
     pub fn children(o: &QObject) -> i32 { unsafe { l_children(o.0) } }
     pub fn widgets() -> i32 { unsafe { l_widgets() } }
     pub fn flush() { unsafe { l_flush() } }
+    pub fn steady(w: &QWidget) { unsafe { l_steady(w.0) } }
     pub fn title(w: &QWidget) -> String { take_str(unsafe { l_title(w.0) }) }
     pub fn loading(p: &QWebEnginePage) -> bool { unsafe { l_loading(p.0) != 0 } }
-    pub fn emit(o: &QObject, name: &std::ffi::CStr, at: Option<(i64, i64)>) { let (x, y) = at.unwrap_or((-1, 0)); unsafe { l_emit(o.0, name.as_ptr(), x as i32, y as i32) } }
+    pub fn emit(o: &QObject, name: &std::ffi::CStr, at: Option<(i64, i64)>) { let (x, y) = at.unwrap_or((i32::MIN as i64, 0)); unsafe { l_emit(o.0, name.as_ptr(), x as i32, y as i32) } }
     pub fn tree(w: &QWidget) -> String { take_str(unsafe { l_tree(w.0) }) }
     pub fn shortcuts(w: &QWidget) -> String { take_str(unsafe { l_shortcuts(w.0) }) }
     pub fn shortcut(w: &QWidget, k: &str) -> bool { unsafe { l_shortcut(w.0, k.as_ptr(), k.len()) != 0 } }
     pub fn press(w: &QWidget, k: &str) -> bool { unsafe { l_press(w.0, k.as_ptr(), k.len()) != 0 } }
+    pub fn select(w: &QWidget, k: &str) -> bool { unsafe { l_select(w.0, k.as_ptr(), k.len()) != 0 } }
     pub fn choose(m: &QWidget, k: &str) -> bool { unsafe { l_choose(m.0, k.as_ptr(), k.len()) != 0 } }
     pub fn type_text(w: &QWidget, k: &str) -> bool { unsafe { l_type(w.0, k.as_ptr(), k.len()) != 0 } }
     pub fn context(w: &QWidget, x: i64, y: i64) { unsafe { l_context(w.0, x as i32, y as i32) } }

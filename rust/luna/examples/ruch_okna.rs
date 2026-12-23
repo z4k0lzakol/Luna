@@ -1,5 +1,5 @@
 //! Ruch w oknie Luny: przejście ekran główny ↔ strona, panele boczne, kursor nad kafelkami, menu i pobieranie.
-//!     ruch KATALOG_WYNIKÓW      (USERPROFILE i HOME → katalog tymczasowy)
+//!     ruch_okna KATALOG_WYNIKÓW      (USERPROFILE i HOME → katalog tymczasowy)
 use luna_app::{ext::testy, prelude::*};
 use std::io::{Read, Write};
 

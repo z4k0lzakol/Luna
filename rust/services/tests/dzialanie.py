@@ -88,7 +88,7 @@ SEJF = lambda n: {"logins": [{"origin": f"https://{n}.example", "user": "ż" + n
 def dane(n, **k): return {"link": {"on": True, "feat": {"sync": False}}, "sync": {"device": n * 12, "name": f"Komputer {n.upper()}"}, "engine": "Brave" if n == "a" else "DuckDuckGo", "reader": {"font": n}, "zoom_sites": {f"{n}.example": 1.25}, **k}
 def polacz_plik(n, typ): return {".luna_polaczenie.json": {"id": n * 16, "name": f"Komputer {n.upper()}", "type": typ, "peers": {}}}
 def napelnij(x, n):
-    x("set", "tiles", [KAF("K" + n), KAF("Wspólny")]); x("set", "bookmarks", [ZAK("Z" + n), ZAK("Wsp")]); x("set", "readlater", [{"url": f"https://czytaj-{n}.example/", "title": "Czytaj " + n, "ts": 5, "read": False}])
+    x("set", "tiles", [KAF("K" + n), KAF("Wspólny")]); x("set", "bookmarks", [ZAK("Z" + n), ZAK("Wsp")]); x("set", "readlater", [{"id": f"id-{n}", "url": f"https://czytaj-{n}.example/", "title": "Czytaj " + n, "ts": 5, "read": False}])
     x("set", "highlights", {f"https://{n}.example/": [{"text": "zażółć " + n, "color": "y"}]}); x("set", "addresses", [{"name": "Jan " + n, "city": "Łódź"}]); x("set", "logins", SEJF(n)["logins"]); x("set", "deleted", {})
 SEKR = {"cards": [{"number": "4111111111111111", "name": "Test"}], "forms": [{"origin": "https://f.example", "v": "ż"}], "never_fill": ["https://n.example"]}   # nie są synchronizowane
 def stan(x):
