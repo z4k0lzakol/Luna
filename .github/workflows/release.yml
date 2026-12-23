@@ -1,6 +1,6 @@
 name: Wydanie Luny
 
-# Tag v* (np. v1.0.0) → budowanie na Windows, Linuksie i macOS, test uruchomienia i wydanie na GitHubie.
+# Luna w Rust dla Windows. Tag v* (np. v1.1.0) → budowanie, testy instalatora i wydanie na GitHubie, w Sklepie i w winget.
 # Ręcznie (Actions → Wydanie Luny → Run workflow) – samo budowanie i test, pliki do pobrania w podsumowaniu.
 on:
   push:
@@ -12,20 +12,13 @@ permissions:
 
 jobs:
   build:
-    name: Budowanie (${{ matrix.name }})
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            name: Windows
-          - os: ubuntu-22.04
-            name: Linux
-          - os: macos-latest
-            name: macOS
-    runs-on: ${{ matrix.os }}
-    # Windows z podpisem SignPath czeka na dwa ręczne zatwierdzenia (Luna.exe, potem instalator) – do 2 godzin każde
-    timeout-minutes: ${{ (matrix.os == 'windows-latest' && vars.SIGNPATH_PROJECT_SLUG != '') && 300 || 45 }}
+    name: Budowanie (Windows)
+    runs-on: windows-latest
+    # podpis SignPath czeka na dwa ręczne zatwierdzenia (Luna.exe, potem instalator) – do 2 godzin każde
+    timeout-minutes: ${{ vars.SIGNPATH_PROJECT_SLUG != '' && 330 || 90 }}
+    env:
+      QT_WERSJA: "6.11.2"
+      RUST_WERSJA: "1.100.1"
     steps:
       - uses: actions/checkout@v4
 
@@ -33,50 +26,66 @@ jobs:
         with:
           python-version: "3.15"
 
-      - name: Biblioteki systemowe (Linux)
-        if: runner.os == 'Linux'
+      - name: Rust
+        shell: pwsh
         run: |
-          sudo apt-get update
-          sudo apt-get install -y libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
-            libxcb-randr0 libxcb-render-util0 libxcb-xinerama0 libxcb-xfixes0 libxcb-shape0 libxcb-xkb1 libegl1 \
-            libnss3 libxcomposite1 libxdamage1 libxrandr2 libxtst6 libasound2 libfuse2 libdbus-1-3 xvfb
+          rustup toolchain install $env:RUST_WERSJA --profile minimal
+          rustup default $env:RUST_WERSJA
+          rustc --version
 
-      - name: Biblioteki Pythona
+      - name: Qt z pamięci podręcznej
+        id: qt
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/Qt
+          key: qt-${{ env.QT_WERSJA }}-msvc2022_64-1
+
+      - name: Qt (pobranie)
+        if: steps.qt.outputs.cache-hit != 'true'
+        shell: pwsh
         run: |
-          python -m pip install --upgrade pip
-          python -m pip install -r packaging/requirements-build.txt
+          python -m pip install aqtinstall
+          python -m aqt install-qt windows desktop $env:QT_WERSJA win64_msvc2022_64 -O "$env:RUNNER_TEMP\Qt" -m qtwebengine qtmultimedia qtpositioning qtwebchannel
+          if ($LASTEXITCODE -ne 0) { throw "Nie udało się pobrać Qt" }
+
+      - name: Biblioteki Rust z pamięci podręcznej
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            rust/target/wydanie
+          key: rust-${{ env.RUST_WERSJA }}-qt${{ env.QT_WERSJA }}-${{ hashFiles('rust/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: rust-${{ env.RUST_WERSJA }}-qt${{ env.QT_WERSJA }}-${{ hashFiles('rust/Cargo.lock') }}-
+
+      - name: Pillow (obrazki pakietu dla Sklepu)
+        run: python -m pip install pillow
 
       - name: Numer wersji
         id: ver
         shell: bash
         run: |
-          v=$(python -c "import re;print(re.search(r'^VERSION = \"([^\"]+)\"', open('luna.py', encoding='utf-8').read(), re.M).group(1))")
+          v=$(python -c "import re;print(re.search(r'VERSION: &str = r#\"([0-9.]+)\"#', open('rust/base/src/txt.rs', encoding='utf-8').read()).group(1))")
           echo "v=$v" >> "$GITHUB_OUTPUT"
           echo "Wersja: $v"
           if [[ "$GITHUB_REF" == refs/tags/v* && "${GITHUB_REF_NAME#v}" != "$v" ]]; then
-            echo "::error::Tag $GITHUB_REF_NAME nie zgadza się z VERSION = $v w luna.py"; exit 1
+            echo "::error::Tag $GITHUB_REF_NAME nie zgadza się z VERSION = $v w rust/base/src/txt.rs"; exit 1
           fi
 
-      - name: Budowanie aplikacji (PyInstaller)
-        run: python -m PyInstaller --noconfirm packaging/luna.spec
+      - name: Budowanie aplikacji (Rust i Qt)
+        shell: pwsh
+        run: .\packaging\zbuduj_rust.ps1 -Qt "$env:RUNNER_TEMP\Qt\$env:QT_WERSJA\msvc2022_64"
 
       - name: Test uruchomienia
-        shell: bash
-        env:
-          LUNA_NO_WELCOME: "1"
-          QTWEBENGINE_DISABLE_SANDBOX: "1"
+        shell: pwsh
         run: |
-          export HOME="$RUNNER_TEMP/luna-home" USERPROFILE="$RUNNER_TEMP/luna-home"
-          mkdir -p "$HOME"
-          case "$RUNNER_OS" in
-            Windows) out=$(./dist/Luna/Luna.exe --luna-smoke-test 2>&1) ;;
-            Linux)   out=$(xvfb-run -a ./dist/Luna/Luna --luna-smoke-test 2>&1) ;;
-            macOS)   out=$(./dist/Luna.app/Contents/MacOS/Luna --luna-smoke-test 2>&1) ;;
-          esac
-          echo "$out" | grep -a "LUNA SMOKE" || true
-          # na Windows kod wyjścia programu okienkowego nie zawsze dociera – liczy się wypisany wynik
-          echo "$out" | grep -q "LUNA SMOKE OK" || { echo "::error::Test uruchomienia nie przeszedł"; exit 1; }
-          echo "Luna uruchomiła się i zamknęła poprawnie."
+          # bez Qt i narzędzi w ścieżce – jak na zwykłym komputerze
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"; $env:LUNA_NO_WELCOME = "1"
+          $env:USERPROFILE = "$env:RUNNER_TEMP\luna-home"; New-Item -ItemType Directory -Force $env:USERPROFILE | Out-Null
+          $env:LUNA_SMOKE_REPORT = "$env:RUNNER_TEMP\smoke.txt"
+          $p = Start-Process dist\Luna\Luna.exe -ArgumentList '--luna-smoke-test' -PassThru -Wait
+          $r = if (Test-Path $env:LUNA_SMOKE_REPORT) { (Get-Content $env:LUNA_SMOKE_REPORT -Raw).Trim() } else { "" }
+          Write-Host "Wynik: $r (kod $($p.ExitCode))"
+          if ($p.ExitCode -ne 0 -or -not $r.StartsWith("OK ${{ steps.ver.outputs.v }}")) { throw "Test uruchomienia nie przeszedł" }
 
       # Podpis cyfrowy (SignPath Foundation) – działa dopiero po akceptacji projektu i dodaniu w ustawieniach repozytorium
       # sekretu SIGNPATH_API_TOKEN oraz zmiennych SIGNPATH_ORGANIZATION_ID, SIGNPATH_PROJECT_SLUG, SIGNPATH_SIGNING_POLICY_SLUG.
@@ -84,14 +93,14 @@ jobs:
       # najpierw Luna.exe, potem instalator (zawiera już podpisany Luna.exe). Na każde zatwierdzenie jest do 2 godzin.
       - name: Luna.exe do podpisu (SignPath)
         id: unsigned-exe
-        if: runner.os == 'Windows' && vars.SIGNPATH_PROJECT_SLUG != ''
+        if: vars.SIGNPATH_PROJECT_SLUG != ''
         uses: actions/upload-artifact@v4
         with:
           name: SignPath-Luna-exe
           path: dist/Luna/Luna.exe
 
       - name: Podpis Luna.exe (SignPath)
-        if: runner.os == 'Windows' && vars.SIGNPATH_PROJECT_SLUG != ''
+        if: vars.SIGNPATH_PROJECT_SLUG != ''
         uses: signpath/github-action-submit-signing-request@v3
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
@@ -105,7 +114,7 @@ jobs:
           output-artifact-directory: dist/podpisane-exe
 
       - name: Podpisany Luna.exe na miejsce
-        if: runner.os == 'Windows' && vars.SIGNPATH_PROJECT_SLUG != ''
+        if: vars.SIGNPATH_PROJECT_SLUG != ''
         shell: pwsh
         run: |
           Copy-Item dist/podpisane-exe/Luna.exe dist/Luna/Luna.exe -Force
@@ -114,7 +123,6 @@ jobs:
           if ($sig.Status -ne 'Valid') { throw "Luna.exe nie ma poprawnego podpisu" }
 
       - name: Instalator Windows (Inno Setup)
-        if: runner.os == 'Windows'
         shell: pwsh
         run: |
           choco install innosetup -y --no-progress
@@ -123,20 +131,20 @@ jobs:
 
       - name: Instalator do podpisu (SignPath)
         id: unsigned-setup
-        if: runner.os == 'Windows' && vars.SIGNPATH_PROJECT_SLUG != ''
+        if: vars.SIGNPATH_PROJECT_SLUG != ''
         shell: pwsh
         run: Copy-Item dist\Luna-${{ steps.ver.outputs.v }}-Windows-Setup.exe dist\Luna-Setup.exe
 
       - name: Instalator – przesłanie do podpisu
         id: unsigned-setup-artifact
-        if: runner.os == 'Windows' && vars.SIGNPATH_PROJECT_SLUG != ''
+        if: vars.SIGNPATH_PROJECT_SLUG != ''
         uses: actions/upload-artifact@v4
         with:
           name: SignPath-Luna-Setup
           path: dist/Luna-Setup.exe
 
       - name: Podpis instalatora (SignPath)
-        if: runner.os == 'Windows' && vars.SIGNPATH_PROJECT_SLUG != ''
+        if: vars.SIGNPATH_PROJECT_SLUG != ''
         uses: signpath/github-action-submit-signing-request@v3
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
@@ -150,7 +158,7 @@ jobs:
           output-artifact-directory: dist/podpisany-setup
 
       - name: Podpisany instalator na miejsce
-        if: runner.os == 'Windows' && vars.SIGNPATH_PROJECT_SLUG != ''
+        if: vars.SIGNPATH_PROJECT_SLUG != ''
         shell: pwsh
         run: |
           Copy-Item dist/podpisany-setup/Luna-Setup.exe dist\Luna-${{ steps.ver.outputs.v }}-Windows-Setup.exe -Force
@@ -159,7 +167,6 @@ jobs:
           if ($sig.Status -ne 'Valid') { throw "Instalator nie ma poprawnego podpisu" }
 
       - name: Test instalatora Windows (instalacja, uruchomienie, odinstalowanie)
-        if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $setup = "dist\Luna-${{ steps.ver.outputs.v }}-Windows-Setup.exe"
@@ -176,7 +183,6 @@ jobs:
           Write-Host "Instalacja, uruchomienie i odinstalowanie działają."
 
       - name: Test samoinstalacji z pliku .zip (Windows)
-        if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $T = "$env:RUNNER_TEMP\selfinstall"; New-Item -ItemType Directory -Force "$T\sc", "$T\home" | Out-Null
@@ -196,7 +202,6 @@ jobs:
       # i nazwa zarezerwowana w Sklepie MSIX_DISPLAY_NAME;
       # bez nich powstaje pakiet testowy. Pakiet nie trafia do wydania na GitHubie – tylko do plików przebiegu.
       - name: Pakiet MSIX (Sklep Microsoft)
-        if: runner.os == 'Windows'
         shell: pwsh
         env:
           MSIX_NAME: ${{ vars.MSIX_IDENTITY_NAME }}
@@ -206,7 +211,6 @@ jobs:
         run: python packaging/msix/build_msix.py --version "${{ steps.ver.outputs.v }}" --name "$env:MSIX_NAME" --publisher "$env:MSIX_PUB" --publisher-name "$env:MSIX_PUB_NAME" --display-name "$env:MSIX_DISPLAY"
 
       - name: Test pakietu MSIX (instalacja, uruchomienie jako aplikacja ze Sklepu, odinstalowanie)
-        if: runner.os == 'Windows'
         shell: pwsh
         env:
           MSIX_NAME: ${{ vars.MSIX_IDENTITY_NAME }}
@@ -243,53 +247,17 @@ jobs:
           Write-Host "Pakiet MSIX: instalacja, uruchomienie jako aplikacja ze Sklepu i odinstalowanie działają."
 
       - uses: actions/upload-artifact@v4
-        if: runner.os == 'Windows'
         with:
           name: Sklep-Microsoft-MSIX
           path: dist/sklep/*.msix
           if-no-files-found: error
 
-      - name: AppImage i archiwum (Linux)
-        if: runner.os == 'Linux'
-        run: |
-          bash packaging/build_appimage.sh "${{ steps.ver.outputs.v }}"
-          tar -czf "dist/Luna-${{ steps.ver.outputs.v }}-Linux-x86_64.tar.gz" -C dist Luna
-
-      - name: Obraz DMG (macOS)
-        if: runner.os == 'macOS'
-        # okno z tłem (packaging/dmg_background.py): „przeciągnij do Aplikacji” + jak otworzyć Lunę bez podpisu Apple,
-        # obok plik „Jak otworzyć Lunę.txt”; gdy create-dmg zawiedzie (AppleScript w Finderze), zwykły .dmg bez tła
-        run: |
-          codesign --force --deep --sign - dist/Luna.app
-          DMG="dist/Luna-${{ steps.ver.outputs.v }}-macOS-arm64.dmg"
-          HELP="Jak otworzyć Lunę.txt"
-          mkdir -p dist/dmg && cp -R dist/Luna.app dist/dmg/ && cp "packaging/dmg/$HELP" dist/dmg/ && ln -s /Applications dist/dmg/Aplikacje
-          python packaging/dmg_background.py dist/dmg-tlo
-          tiffutil -cathidpicheck dist/dmg-tlo/tlo.png dist/dmg-tlo/tlo@2x.png -out dist/dmg-tlo/tlo.tiff
-          brew install create-dmg || true
-          for i in 1 2 3; do
-            rm -f "$DMG"
-            create-dmg --volname "Luna" --background dist/dmg-tlo/tlo.tiff \
-              --window-pos 200 120 --window-size 660 480 --icon-size 72 --text-size 12 \
-              --icon "Luna.app" 165 150 --icon "Aplikacje" 495 150 --icon "$HELP" 330 400 \
-              "$DMG" dist/dmg/ && [ -f "$DMG" ] && break
-            echo "create-dmg – próba $i nieudana"; sleep 5
-          done
-          if [ ! -f "$DMG" ]; then
-            echo "::warning::create-dmg nie zadziałał – .dmg bez tła (z plikiem „$HELP”)"
-            hdiutil create -volname "Luna" -srcfolder dist/dmg -ov -format UDZO "$DMG"
-          fi
-          hdiutil verify "$DMG"
-
       - uses: actions/upload-artifact@v4
         with:
-          name: Luna-${{ matrix.name }}
+          name: Luna-Windows
           path: |
             dist/*.exe
             dist/*.zip
-            dist/*.AppImage
-            dist/*.tar.gz
-            dist/*.dmg
           if-no-files-found: error
 
   release:

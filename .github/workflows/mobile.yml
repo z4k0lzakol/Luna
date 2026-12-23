@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       test_version:
-        description: 'Numer wersji w APK do testów aktualizacji (np. 1.0.14) – puste: wersja z luna.py'
+        description: 'Numer wersji w APK do testów aktualizacji (np. 1.0.14) – puste: wersja Luny na komputer'
         required: false
         default: ''
       perf:
@@ -68,8 +68,8 @@ jobs:
           KS_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
-          # wersja z luna.py (jak na komputerze): 1.0.12 → numer kompilacji 10012 (Android przyjmuje tylko rosnące numery)
-          v=$(python3 -c "import re;print(re.search(r'^VERSION = \"([^\"]+)\"', open('luna.py', encoding='utf-8').read(), re.M).group(1))")
+          # wersja jak na komputerze (rust/base/src/txt.rs): 1.0.12 → numer kompilacji 10012 (Android przyjmuje tylko rosnące numery)
+          v=$(python3 -c "import re;print(re.search(r'VERSION: &str = r#\"([0-9.]+)\"#', open('rust/base/src/txt.rs', encoding='utf-8').read()).group(1))")
           if [ -n "${{ github.event.inputs.test_version }}" ]; then v="${{ github.event.inputs.test_version }}"; echo "::notice::APK testowy z wersją $v"; fi
           IFS=. read -r a b c <<< "$v"
           echo "LUNA_VERSION=$v" >> "$GITHUB_ENV"
@@ -104,7 +104,7 @@ jobs:
         working-directory: .
         run: |
           # wydanie tworzy workflow wersji na komputer – czekamy, aż powstanie
-          # (Windows, macOS i Linux budują się do 45 minut, z podpisem dłużej – stąd zapas)
+          # (Windows buduje się do 90 minut, z podpisem dłużej – stąd zapas)
           for i in $(seq 1 180); do
             if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
               gh release upload "$GITHUB_REF_NAME" Luna-Android.apk --clobber && exit 0
