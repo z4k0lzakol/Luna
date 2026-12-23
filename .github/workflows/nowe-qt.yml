@@ -1,0 +1,30 @@
+# Co poniedziałek: czy wyszło nowsze Qt WebEngine (silnik stron)? Jeśli tak – zgłoszenie w repozytorium, po jednym na wersję.
+name: Nowe Qt
+
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  sprawdz:
+    name: Nowsza wersja silnika stron
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sprawdzenie na serwerze Qt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          N=$(python3 -I packaging/nowe_qt.py)
+          if [ -z "$N" ]; then echo "Luna używa najnowszego Qt WebEngine." >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
+          T="Nowy silnik stron: Qt $N"; echo "$T" >> "$GITHUB_STEP_SUMMARY"
+          if gh issue list --state all --limit 200 --json title -q '.[].title' | grep -qxF "$T"; then exit 0; fi
+          gh issue create --title "$T" --body "Na serwerze Qt jest już Qt $N z modułem Qt WebEngine dla Windows. Nowe wydania przynoszą poprawki bezpieczeństwa Chromium.
+
+          Do zrobienia: zmienić QT_WERSJA w release.yml i domyślną wersję w skryptach, zbudować, przetestować i wydać. [Lista zmian Qt](https://doc.qt.io/qt-6/whatsnewqt6.html)"
