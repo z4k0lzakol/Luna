@@ -1,6 +1,6 @@
 name: Wydanie Luny
 
-# Luna w Rust dla Windows i Linuksa. Tag v* (np. v1.1.0) → budowanie, testy instalatora i wydanie na GitHubie, w Sklepie i w winget.
+# Luna w Rust dla Windows, Linuksa i Maca. Tag v* (np. v1.1.0) → budowanie, testy instalatora i wydanie na GitHubie, w Sklepie i w winget.
 # Ręcznie (Actions → Wydanie Luny → Run workflow) – samo budowanie i test, pliki do pobrania w podsumowaniu.
 on:
   push:
@@ -12,10 +12,8 @@ permissions:
 
 jobs:
   systemy:
-    name: Linux
+    name: Linux i macOS
     uses: ./.github/workflows/rust-systemy.yml
-    with:
-      bez_maca: true   # nowa Luna nie jest jeszcze sprawdzona na Macu; po udanej próbie usunąć i poprawić opisy (strona, README, release_notes.md, install-mac.sh)
 
   build:
     name: Budowanie (Windows)

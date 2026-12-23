@@ -1,14 +1,21 @@
-## Co nowego w 1.1.1
+## Co nowego w 1.1.2
 
-**Nowa Luna także na Linuksie.** Wersja napisana w języku Rust, dotąd tylko dla Windows, zastępuje tam wersję 1.0.20. Karty, hasła, zakładki i ustawienia zostają.
+**Pięć nowych funkcji i Księżyc na ekranie głównym.** Dotychczasowy wygląd zostaje, a każdą funkcję możesz wyłączyć w Ustawienia → Funkcje.
 
-- **Nowszy silnik stron** – Qt WebEngine 6.11.3 z poprawkami bezpieczeństwa Chromium do wersji 155.
-- **Zgłoś problem** w menu Pomoc – Luna przygotowuje zgłoszenie z opisem i końcówką dziennika błędów, bez adresów stron i danych osobowych. Najpierw je sprawdzasz, a wysyłasz dopiero sam na GitHubie.
-- **Mniej pamięci na słabszych komputerach** – na Windows z 8 GB pamięci lub mniej Luna po uruchomieniu zajmuje ok. 85 MB mniej.
+- **Rok w Lunie** – pokaz slajdów z Księżycem: dni i godziny z Luną, pora dnia, zablokowane reklamy, najdłuższa seria i pełnie. Na końcu plakat, na którym każdy dzień ma swoją prawdziwą fazę Księżyca, bez nazw stron. Do wyboru cały rok albo jeden miesiąc (menu Luny → Twój rok).
+- **Blokada Luny** – domyślnie wyłączona. PIN, zamek z faz Księżyca albo Windows Hello (odcisk palca lub twarz, tylko Windows), do tego kod awaryjny i blokowanie po bezczynności. Włączysz ją w Ustawienia → Blokada.
+- **Półka** (Ctrl+Shift+H) – odłóż na bok okna obraz, tekst, link albo plik i wyjmij go na innej stronie.
+- **Obserwowanie fragmentów stron** – kliknij prawym przyciskiem cenę, termin albo ocenę, a Luna sprawdzi je w tle co kilka godzin i da znać o zmianie.
+- **Ratunek tekstu** – dłuższy wpis w formularzu nie przepada po odświeżeniu, błędzie strony albo zamknięciu karty. Luna trzyma go zaszyfrowanego na komputerze przez dobę.
+- **Księżyc na ekranie głównym** – za zegarem, na horyzoncie albo nad zegarem, w dzisiejszej fazie, z wyborem rozmiaru, jasności i barwy. Włączysz go w Ustawienia → Wygląd.
 
-Na Linuksie nowa wersja przeszła testy automatyczne, ale nie była jeszcze używana na co dzień. Jeśli coś nie działa, użyj „Zgłoś problem”.
+Nowe dane zostają na Twoim komputerze: [polityka prywatności](https://z4k0lzakol.github.io/Luna/privacy.html) opisuje każdy plik.
 
-**macOS:** na razie zostaje [wersja 1.0.20](https://github.com/z4k0lzakol/Luna/releases/tag/v1.0.20) – działa dalej, ale nie dostaje aktualizacji, także poprawek bezpieczeństwa.
+**Nowa Luna także na macOS** 13 i nowszych (Apple M1 i nowsze). Zastępuje wersję 1.0.20, a karty, hasła, zakładki i ustawienia zostają. Przy pierwszym uruchomieniu macOS może zapytać o dostęp do pęku kluczy, w którym Luna trzyma klucz do haseł: wybierz „Zawsze pozwalaj”.
+
+Na Linuksie i macOS nowa wersja przeszła testy automatyczne, ale nie była jeszcze używana na co dzień. Jeśli coś nie działa, użyj „Zgłoś problem” w menu Pomoc i skróty.
+
+**Android:** bez zmian w działaniu, nowy jest tylko numer wersji.
 
 Opisy wcześniejszych wersji są w [starszych wydaniach](https://github.com/z4k0lzakol/Luna/releases).
 
@@ -21,7 +28,7 @@ Opisy wcześniejszych wersji są w [starszych wydaniach](https://github.com/z4k0
 | Windows – archiwum | `Luna-Windows.zip` | Rozpakuj (prawy przycisk → Wyodrębnij wszystkie) i uruchom `Luna.exe`. |
 | **Android** 7 i nowsze (wersja testowa) | `Luna-Android.apk` | Pobierz na telefonie i otwórz. Android zapyta o zgodę na instalację aplikacji spoza Sklepu Play. |
 | **Linux** (x86_64) | `Luna-Linux-x86_64.AppImage` | Nadaj prawo uruchamiania (`chmod +x`) i uruchom dwuklikiem. |
-| **macOS** (Apple M1 i nowsze) – wersja 1.0.20 | [`Luna-macOS-arm64.dmg`](https://github.com/z4k0lzakol/Luna/releases/download/v1.0.20/Luna-macOS-arm64.dmg) | Przeciągnij Lunę do Aplikacji. Za pierwszym razem: Ustawienia systemowe → Prywatność i ochrona → Otwórz mimo to. |
+| **macOS** 13 i nowsze (Apple M1 i nowsze) | `Luna-macOS-arm64.dmg` | Przeciągnij Lunę do Aplikacji. Za pierwszym razem: Ustawienia systemowe → Prywatność i ochrona → Otwórz mimo to. |
 
 **Ostrzeżenia Windows.** Pliki z GitHuba nie mają podpisu cyfrowego, więc Windows może pokazać „System Windows ochronił ten komputer” (kliknij „Więcej informacji” → „Uruchom mimo to”), a Inteligentna kontrola aplikacji w Windows 11 może je zablokować. Zainstaluj wtedy wersję ze Sklepu Microsoft.
 
