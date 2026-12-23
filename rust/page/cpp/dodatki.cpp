@@ -56,3 +56,14 @@ static QSet<void*>& dead() { static auto* s = new QSet<void*>; return *s; }
 E void p_track(void* o) { dead().remove(o); QObject::connect((QObject*)o, &QObject::destroyed, (QObject*)o, [](QObject* x) { dead().insert(x); }, Qt::DirectConnection); }
 E int p_dead(void* o) { return dead().contains(o); }
 E void p_delete(void* o) { delete (QObject*)o; }
+// Strona wczytywana w tle przez „Obserwuj fragment”: niewidoczna, cicha, bez okienek, nowych kart i niepewnych certyfikatów.
+struct P_Quiet : QWebEnginePage {
+    using QWebEnginePage::QWebEnginePage;
+    void javaScriptAlert(const QUrl&, const QString&) override {} bool javaScriptConfirm(const QUrl&, const QString&) override { return false; } bool javaScriptPrompt(const QUrl&, const QString&, const QString&, QString*) override { return false; }
+    void javaScriptConsoleMessage(JavaScriptConsoleMessageLevel, const QString&, int, const QString&) override {} QWebEnginePage* createWindow(WebWindowType) override { return nullptr; }
+    bool acceptNavigationRequest(const QUrl& u, NavigationType, bool main) override { return !main || u.scheme() == "https" || u.scheme() == "http" || u.scheme() == "about"; }
+};
+E void* p_quiet_view(void* prof) {
+    auto* v = new QWebEngineView; v->setAttribute(Qt::WA_DontShowOnScreen); v->setAttribute(Qt::WA_ShowWithoutActivating); v->setAttribute(Qt::WA_QuitOnClose, false); v->setWindowFlags(Qt::Tool | Qt::FramelessWindowHint | Qt::WindowDoesNotAcceptFocus);
+    auto* p = new P_Quiet((QWebEngineProfile*)prof, v); p->setAudioMuted(true); QObject::connect(p, &QWebEnginePage::certificateError, p, [](QWebEngineCertificateError e) { e.rejectCertificate(); }); v->setPage(p); v->resize(1280, 900); v->show(); return reg(v);
+}

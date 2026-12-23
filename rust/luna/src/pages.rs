@@ -4,7 +4,7 @@ use {QWebEngineDownloadRequestE::DownloadState as Ds, QWebEnginePageE::WebAction
 
 fn json(r: &V) -> V { r.str().and_then(json_loads).unwrap_or_default() }
 fn open_url(u: &str) { QDesktopServices::openUrl(&QUrl::new_s(u)); }
-fn open_file(p: &str) { QDesktopServices::openUrl(&QUrl::fromLocalFile(p)); }
+pub(crate) fn open_file(p: &str) { QDesktopServices::openUrl(&QUrl::fromLocalFile(p)); }
 fn lang(code: &str) -> String { txt::LANGS().get(code).s() }
 
 impl Browser {

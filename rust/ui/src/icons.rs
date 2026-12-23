@@ -36,7 +36,7 @@ fn path(pts: &[(f64, f64)], close: bool) -> QPainterPath {
 /// Wszystkie rodzaje ikon `glyph`.
 pub const GLYPHS: &[&str] = &["back", "forward", "reload", "home", "star", "starfill", "plus", "min", "max", "restore", "gear", "chev_down", "chev_right", "history", "tabs", "app",
     "external", "copy", "close", "assistant", "assistantfill", "send", "search", "shield", "lock", "card", "key", "split", "book", "splitv", "folder", "swap", "scrollsync", "layouts", "layers",
-    "moon", "sun", "dots", "volume", "mute", "up", "grid", "timer", "ruler", "text", "qr", "droplet", "package", "signal", "menu", "window", "private", "sidebar", "bookmark", "download",
+    "moon", "sun", "dots", "volume", "mute", "up", "grid", "timer", "ruler", "text", "qr", "droplet", "package", "signal", "menu", "window", "private", "sidebar", "bookmark", "download", "shelf", "year",
     "puzzle", "trash", "zoom", "fullscreen", "pin", "print", "cut", "paste", "select", "share", "save", "tools", "help", "exit", "play", "pause", "prev", "next", "chat", "chatfill",
     "edit", "eye", "target"];
 /// `glyph(kind)` w domyślnym kolorze #c9c9c9.
@@ -120,6 +120,8 @@ pub fn glyph_c(kind: &str, color: &str) -> QIcon {
         "window" => { rr(8., 10., 28., 24., 4.); ln(8, 17, 36, 17); }
         "private" => { el(9, 21, 10, 9); el(25, 21, 10, 9); ln(19, 25, 25, 25); pl(&[(7., 21.), (12., 11.), (32., 11.), (37., 21.)]); }
         "sidebar" => { rr(8., 10., 28., 24., 4.); ln(17, 10, 17, 34); }
+        "shelf" => { pl(&[(6., 33.), (38., 33.)]); pl(&[(11., 33.), (11., 12.), (18., 12.), (18., 33.)]); pl(&[(18., 17.), (25., 17.), (25., 33.)]); pl(&[(28.5, 33.), (32.5, 15.5)]); }
+        "year" => { pg(&[(8., 11.), (36., 11.), (36., 36.), (8., 36.)]); pl(&[(8., 18.), (36., 18.)]); pl(&[(15., 7.), (15., 13.)]); pl(&[(29., 7.), (29., 13.)]); ec(22., 27., 4.); }
         "bookmark" => p.drawPath(&path(&[(13., 8.), (31., 8.), (31., 36.), (22., 29.), (13., 36.)], true)),
         "download" => { ln(22, 8, 22, 28); pl(&[(14., 21.), (22., 29.), (30., 21.)]); ln(10, 35, 34, 35); }
         "puzzle" => p.drawPath(&path(&[(10., 14.), (19., 14.), (19., 10.), (25., 10.), (25., 14.), (34., 14.), (34., 34.), (10., 34.)], true)),

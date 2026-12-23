@@ -6,6 +6,6 @@ macro_rules! bind {
     ($me:ident => $d:expr, |$($a:pat_param),* $(,)?| $e:expr) => {{ let w_ = $me.weak(); move |$($a),*| { if let Some($me) = w_.up() { let _ = &$me; $e } else { $d } } }};
 }
 pub(crate) use bind;
-pub mod browser; mod context; mod drafts; pub mod ext; mod features; pub mod hooks; mod later; mod menus; mod nav; mod pages; mod palette; pub mod prelude; pub mod start; mod tabs; mod vault; mod workspaces;
+pub mod browser; mod context; mod drafts; pub mod ext; mod features; pub mod hooks; mod later; mod menus; mod nav; mod pages; mod palette; pub mod shelf; mod watch; pub mod prelude; pub mod start; mod tabs; mod vault; mod workspaces;
 pub use hooks::shield;
 pub use start::main;

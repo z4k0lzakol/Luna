@@ -1066,6 +1066,7 @@ dependencies = [
  "luna-base",
  "luna-budowa",
  "luna-core",
+ "luna-page",
  "luna-secure",
  "luna-ui",
  "regex",

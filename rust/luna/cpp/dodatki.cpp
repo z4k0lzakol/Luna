@@ -136,6 +136,7 @@ E void l_emit(void* o, const char* name, int x, int y) {   // sygnał bez argume
 }
 #ifdef Q_OS_WIN
 #include <windows.h>
+#pragma comment(lib, "user32.lib")
 #endif
 // Okno od razu rysowane przez Direct3D: bez tego Qt przy pierwszej otwartej stronie tworzy całe okno od nowa (mignięcie i przycięcie).
 // Wystarczy ukryte dziecko, które tego wymaga. Sterownik karty graficznej zajmuje wtedy ok. 100 MB, więc na komputerze z 8 GB pamięci
@@ -151,4 +152,59 @@ E void l_context(void* w, int x, int y) { QContextMenuEvent e(QContextMenuEvent:
 E void l_mouse(void* w, int type, double x, double y, int b, int mods) {
     auto* q = (QWidget*)w; QPointF p(x, y), g = QPointF(q->mapToGlobal(QPoint(0, 0))) + p; auto t = QEvent::Type(type); auto B = Qt::MouseButton(b);
     QMouseEvent e(t, p, g, t == QEvent::MouseMove ? Qt::NoButton : B, t == QEvent::MouseButtonRelease ? Qt::NoButton : B, Qt::KeyboardModifiers(mods)); QCoreApplication::sendEvent(q, &e);
+}
+// --- Półka (shelf.rs) ---
+#ifdef Q_OS_WIN
+#include <windows.h>
+#endif
+// Przeciąganie czegokolwiek nad oknem Luny (poza kartami, kafelkami i widgetami) zgłasza to okno.
+struct ShelfFilter : QObject {
+    std::function<void(QWidget*)> f;
+    bool eventFilter(QObject* o, QEvent* e) override {
+        if (e->type() != QEvent::DragEnter || !o->isWidgetType()) return false; auto* m = static_cast<QDragEnterEvent*>(e)->mimeData(); if (!m) return false;
+        for (auto& x : m->formats()) if (x.startsWith(QLatin1String("application/x-luna"))) return false;
+        if ((m->hasUrls() || m->hasText() || m->hasHtml() || m->hasImage()) && f) f(static_cast<QWidget*>(o)->window()); return false;
+    }
+};
+E void l_shelf_watch(void* d, CB cb, DR r) { static QPointer<ShelfFilter> s; if (s) { if (r) r(d); return; } s = new ShelfFilter; s->setParent(qApp); s->f = mk<QWidget*>(d, cb, r); qApp->installEventFilter(s); }
+E int l_mouse_down() {
+#ifdef Q_OS_WIN
+    return (GetAsyncKeyState(VK_LBUTTON) | GetAsyncKeyState(VK_RBUTTON)) & 0x8000 ? 1 : 0;   // przeciąganie z innego programu: Qt nie zna stanu myszy
+#else
+    return QGuiApplication::mouseButtons() != Qt::NoButton;
+#endif
+}
+E void* l_mime_read(void* mime) {
+    auto* m = (const QMimeData*)mime; QJsonArray a; if (m->hasUrls()) for (auto& x : m->urls()) a << (x.isLocalFile() ? QJsonObject{{"file", x.toLocalFile()}} : QJsonObject{{"url", QString::fromUtf8(x.toEncoded())}});
+    QJsonObject o{{"urls", a}, {"text", m->hasText() ? m->text().left(20000) : QString()}, {"html", m->hasHtml() ? m->html().left(200000) : QString()}, {"image", m->hasImage()}}; return new QString(QString::fromUtf8(QJsonDocument(o).toJson(QJsonDocument::Compact)));
+}
+E int l_mime_image(void* mime, const char* p, size_t n) { auto i = qvariant_cast<QImage>(((const QMimeData*)mime)->imageData()); return !i.isNull() && i.save(u(p, n), "PNG"); }
+E int l_pixmap_save(void* pm, const char* p, size_t n) { return ((QPixmap*)pm)->save(u(p, n), "PNG"); }
+// Rozszerzenie pliku obrazu z jego treści; pusty – to nie obraz.
+E void* l_image_kind(const uchar* d, size_t n) { QByteArray b = QByteArray::fromRawData((const char*)d, (qsizetype)n); QBuffer f(&b); f.open(QIODevice::ReadOnly); QImageReader r(&f); r.setDecideFormatFromContent(true); return new QString(r.canRead() ? QString::fromLatin1(r.format()) : QString()); }
+E void* l_data_url(const char* s, size_t n, size_t* len) {   // data:image/…;base64,… → bajty
+    QByteArray b(s, (qsizetype)n); auto i = b.indexOf(','); auto* o = new QByteArray(i < 0 ? QByteArray() : b.left(i).contains("base64") ? QByteArray::fromBase64(QByteArray::fromPercentEncoding(b.mid(i + 1))) : QByteArray::fromPercentEncoding(b.mid(i + 1))); *len = (size_t)o->size(); return o;
+}
+E const char* l_bytes(void* b) { return ((QByteArray*)b)->constData(); }
+E void l_bytes_free(void* b) { delete (QByteArray*)b; }
+// Obrazek karty: kadrowany do środka, z zaokrąglonymi rogami; nullptr – pliku nie ma albo to nie obraz.
+E void* l_thumb(const char* p, size_t n, int w, int h, double radius) {
+    QImageReader r(u(p, n)); r.setDecideFormatFromContent(true); r.setAutoTransform(true); auto s = r.size(); if (s.isValid()) { auto z = s.scaled(w, h, Qt::KeepAspectRatioByExpanding); if (z.width() < s.width()) r.setScaledSize(z); }
+    QImage i = r.read(); if (i.isNull()) return nullptr; i = i.scaled(w, h, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation); QPixmap o(w, h); o.fill(Qt::transparent); QPainter q(&o); q.setRenderHint(QPainter::Antialiasing);
+    QBrush b(i); QTransform t; t.translate(-(i.width() - w) / 2.0, -(i.height() - h) / 2.0); b.setTransform(t); q.setBrush(b); q.setPen(Qt::NoPen); q.drawRoundedRect(QRectF(0, 0, w, h), radius, radius); q.end(); return new QPixmap(o);
+}
+// Dane przeciągane z Półki: 0 – tekst, 1 – link, 2 – obraz, 3 – plik.
+E void* l_mime_make(int kind, const char* t, size_t tn, const char* p, size_t pn) {
+    auto* m = new QMimeData; auto s = u(t, tn), f = u(p, pn);
+    if (kind == 0) m->setText(s); else if (kind == 1) { m->setUrls({QUrl(s)}); m->setText(s); } else { m->setUrls({QUrl::fromLocalFile(f)}); if (kind == 2) { QImageReader r(f); r.setDecideFormatFromContent(true); auto i = r.read(); if (!i.isNull()) m->setImageData(i); } } return reg(m);
+}
+E void l_copy_mime(void* m) { QGuiApplication::clipboard()->setMimeData((QMimeData*)m); }
+E void* l_resolve(const char* a, size_t an, const char* b, size_t bn) { return new QString(QString::fromUtf8(QUrl(u(a, an)).resolved(QUrl(u(b, bn))).toEncoded())); }
+E void* l_origin(const char* a, size_t an) { return new QString(QUrl(u(a, an)).adjusted(QUrl::RemovePath | QUrl::RemoveQuery | QUrl::RemoveFragment | QUrl::RemoveUserInfo).toString() + '/'); }
+E void l_clip(void* p, double x, double y, double w, double h) { ((QPainter*)p)->setClipRect(QRectF(x, y, w, h)); }
+// Do testów: przeciągnięcie danych nad widżet (0) albo upuszczenie (1); prawdziwe wymaga myszy i ekranu.
+E void l_test_drag(void* w, const char* j, size_t n, int drop) {
+    auto o = QJsonDocument::fromJson(QByteArray(j, (qsizetype)n)).object(); QMimeData m; if (o.contains("text")) m.setText(o["text"].toString()); if (o.contains("html")) m.setHtml(o["html"].toString());
+    QList<QUrl> l; if (o.contains("url")) l << QUrl(o["url"].toString()); if (o.contains("file")) l << QUrl::fromLocalFile(o["file"].toString()); if (!l.isEmpty()) m.setUrls(l); QPoint c(30, 80);
+    QDragEnterEvent e(c, Qt::CopyAction, &m, Qt::LeftButton, Qt::NoModifier); QCoreApplication::sendEvent((QObject*)w, &e); if (drop) { QDropEvent d(QPointF(c), Qt::CopyAction, &m, Qt::LeftButton, Qt::NoModifier); QCoreApplication::sendEvent((QObject*)w, &d); }
 }

@@ -13,7 +13,7 @@ pub(crate) fn feature_row(dlg: &SettingsDialog, id: &str, extra: &str) -> QWidge
 const GROUPS: [(&str, &[&str]); 6] = [
     ("Wygląd i wygoda", &["animations", "window_animations", "ui_sounds", "focus_pomodoro", "dark_pages", "tab_preview", "sidebars_start_hidden", "left", "right", "everywhere", "vertical_tabs", "workspaces"]),
     ("Pasek adresu i wyszukiwanie", &["app_keywords", "suggest", "suggest_net"]),
-    ("Karty i strony", &["tab_drag_split", "link_peek", "later_tabs", "page_notes", "history_thumbs", "restore_tabs", "sleep_tabs", "instant_back", "battery_saver", "translate_offer", "text_rescue", "spellcheck", "sponsorblock", "shortcuts"]),
+    ("Karty i strony", &["tab_drag_split", "link_peek", "later_tabs", "page_notes", "history_thumbs", "restore_tabs", "sleep_tabs", "instant_back", "battery_saver", "translate_offer", "text_rescue", "shelf", "watch", "spellcheck", "sponsorblock", "shortcuts"]),
     ("Prywatność i bezpieczeństwo", &["adblock", "privacy_report", "passwords", "autofill", "login_guard", "otp_offer"]),
     ("AI i komunikatory", &["assistant", "webapps"]),
     ("Aktualizacje", &["updates", "auto_update", "whats_new"])];

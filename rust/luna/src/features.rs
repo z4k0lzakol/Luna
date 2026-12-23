@@ -13,7 +13,7 @@ impl Browser {
     pub fn ui_refresh(&self) { self.update_engine_ui(); self.update_star(); }
     pub fn setup_shortcuts(&self) {
         type F = fn(&Browser);
-        let defs: [(&str, F); 49] = [("Ctrl+T", |b| { b.new_tab_here(); }), ("Ctrl+W", |b| if let Some(t) = b.cur() { b.close_tab(&t, true) }), ("F5", |b| b.reload_current()), ("Ctrl+R", |b| b.reload_current()), ("Ctrl+Tab", |b| b.cycle_tab(1)), ("Ctrl+Shift+Tab", |b| b.cycle_tab(-1)),
+        let defs: [(&str, F); 50] = [("Ctrl+Shift+H", |b| b.toggle_shelf()), ("Ctrl+T", |b| { b.new_tab_here(); }), ("Ctrl+W", |b| if let Some(t) = b.cur() { b.close_tab(&t, true) }), ("F5", |b| b.reload_current()), ("Ctrl+R", |b| b.reload_current()), ("Ctrl+Tab", |b| b.cycle_tab(1)), ("Ctrl+Shift+Tab", |b| b.cycle_tab(-1)),
             ("Ctrl+Backtab", |b| b.cycle_tab(-1)), ("Ctrl+PgDown", |b| b.cycle_tab(1)), ("Ctrl+PgUp", |b| b.cycle_tab(-1)), ("Ctrl+J", |b| b.toggle_assistant()), ("Ctrl+,", |b| b.open_settings("")), ("Ctrl+\\", |b| b.split_current()), ("F9", |b| b.toggle_reader()), ("Ctrl+Alt+R", |b| b.toggle_reader()),
             ("Ctrl+Shift+T", |b| b.restore_closed(None)), ("Ctrl+Shift+L", |b| b.translate_page()), ("Ctrl+Shift+K", |b| b.toggle_webapps()), ("Ctrl+K", |b| b.palette()), ("Ctrl+Shift+B", |b| b.show_bookmarks()), ("Ctrl+Shift+X", |b| b.image_search()), ("Ctrl+Shift+O", |b| b.read_later_add()),
             ("Ctrl+Shift+Space", |b| b.search_tabs()), ("Shift+Esc", |b| b.task_manager()), ("Ctrl+Shift+S", |b| b.screenshot("region")), ("Ctrl+Shift+P", |b| b.pip()), ("Ctrl+Shift+G", |b| b.group_dialog(b.cur().as_ref())), ("Ctrl+Shift+A", |b| b.toggle_tab_popup()), ("Ctrl+N", |b| { b.new_window(false); }),
@@ -29,7 +29,7 @@ impl Browser {
         u.ws_btn.setVisible(false);   // jak w filmie: przestrzenie robocze są w menu Luny i w menu karty
         self.apply_dark(); self.adopt_orphans(); self.dock_tabpanel(f("vertical_tabs")); self.apply_focus_ui(); self.apply_pins(); if let Some(s) = crate::shield() { s.reload(false); }
         let bf = f("instant_back"); if bf != txt::BFCACHE().get("on").truthy() || !self.s.bf_init.replace(true) { self.s.bf_init.set(true); set_bfcache(bf); }
-        set_drafts(f("text_rescue")); let sp = f("spellcheck");
+        set_drafts(f("text_rescue")); self.apply_shelf(); let sp = f("spellcheck");
         if sp != txt::SPELL().get("on").truthy() || !self.s.spell_init.get() {
             self.s.spell_init.set(true); set_spellcheck(sp); if sp && spell_langs().len() < txt::DICTS().d().len() { self.later(6000, |me| ensure_dictionaries(&me.store, None)); }   // pierwsze uruchomienie: pobierz słowniki w tle, po starcie
         }

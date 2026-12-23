@@ -9,6 +9,7 @@ description = "Luna: ustawienia i okna (historia, zakładki, kopia, import, prze
 luna-adblock = { path = "../adblock" }
 luna-base = { path = "../base" }
 luna-core = { path = "../core" }
+luna-page = { path = "../page" }
 luna-secure = { path = "../secure" }
 luna-ui = { path = "../ui" }
 regex = "1"

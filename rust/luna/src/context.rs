@@ -79,7 +79,7 @@ impl Browser {
 
     // --- menu prawego przycisku na stronie ---
     pub fn page_context_menu(&self, v: &WebView, d: &PageMenu, hl: &str, pos: &QPoint) {
-        if !v.exists() { return; } let m = &QMenu::new_Widget(self.w); m.on_aboutToHide({ let m = *m; move || m.deleteLater() }); let page = v.page.w; let (link, sel) = (d.link.clone(), strip(&d.sel).to_owned());
+        if !v.exists() { return; } let m = &QMenu::new_Widget(self.w); m.on_aboutToHide({ let m = *m; move || m.deleteLater() }); let page = v.page.w; let shelf = !self.private && self.feature("shelf"); let (link, sel) = (d.link.clone(), strip(&d.sel).to_owned());
         let trig = |k: &str, t: &str, a: i64| self.act(m, k, t, "", true, move |_| if living(page.0) { page.triggerAction(a); }); let copy = |t: &str, k: &str, s: String| { self.act(m, k, t, "", true, move |_| QGuiApplication::clipboard().setText(&s)); }; let with = |k: &str, t: &str, f: fn(&Browser, &WebView)| { let v = v.clone(); self.act(m, k, t, "", true, move |b| if v.exists() { f(b, &v); }); };
         let open = |m: &QMenu, icon: &QIcon, t: &str, u: &str, c: &str| { let (u, c) = (u.to_owned(), c.to_owned()); self.act_icon(m, icon, t, move |b| b.open_url_new_tab(&u, &c)); };
         if !d.miss.is_empty() {   // podpowiedzi pisowni
@@ -91,10 +91,10 @@ impl Browser {
         if !link.is_empty() {
             open(m, &glyph("plus"), "Otwórz link w nowej karcie", &link, &v.container); let u = link.clone(); self.act(m, "split", "Otwórz link w podziale ekranu", "", true, move |b| b.open_in_split(&u)); let c = m.addMenu_Icon_s(&glyph("layers"), "Otwórz link w kontenerze"); let u = link.clone(); self.act_plain(&c, "Bez kontenera (zwykły profil)", move |b| b.open_url_new_tab(&u, ""));
             for x in self.containers().iter() { open(&c, &tab_icon(None, Some(&x.get("color").s()), false), &x.get("name").s(), &link, &x.get("id").s()); } trig("window", "Otwórz link w nowym oknie", A::OpenLinkInNewWindow); m.addSeparator(); copy("Kopiuj link", "copy", link.clone()); let cl = clean_url(&link);
-            if cl != link { copy("Kopiuj czysty link (bez śledzenia)", "copy", cl.clone()); } self.act(m, "qr", "Kod QR linku", "", true, move |b| show_qr(b.w, &cl)); send_to_device_menu(m, &link, ""); trig("download", "Zapisz plik z linku…", A::DownloadLinkToDisk); m.addSeparator();
+            if cl != link { copy("Kopiuj czysty link (bez śledzenia)", "copy", cl.clone()); } self.act(m, "qr", "Kod QR linku", "", true, move |b| show_qr(b.w, &cl)); send_to_device_menu(m, &link, ""); if shelf { let u = link.clone(); self.act(m, "shelf", "Odłóż link na Półkę", "", true, move |b| b.shelf_link(&u, "")); } trig("download", "Zapisz plik z linku…", A::DownloadLinkToDisk); m.addSeparator();
         }
         if d.image && !d.media_url.is_empty() {
-            let u = d.media_url.clone(); open(m, &glyph("external"), "Otwórz obraz w nowej karcie", &u, &v.container); trig("save", "Zapisz obraz jako…", A::DownloadImageToDisk); trig("copy", "Kopiuj obraz", A::CopyImageToClipboard); trig("copy", "Kopiuj adres obrazu", A::CopyImageUrlToClipboard);
+            let u = d.media_url.clone(); open(m, &glyph("external"), "Otwórz obraz w nowej karcie", &u, &v.container); trig("save", "Zapisz obraz jako…", A::DownloadImageToDisk); trig("copy", "Kopiuj obraz", A::CopyImageToClipboard); trig("copy", "Kopiuj adres obrazu", A::CopyImageUrlToClipboard); if shelf { let (u, f, t) = (u.clone(), v.url(), v.w.title()); self.act(m, "shelf", "Odłóż obraz na Półkę", "", true, move |b| b.shelf_image(&u, &f, &t)); }
             if u.starts_with("http://") || u.starts_with("https://") { self.act(m, "search", "Szukaj tym obrazem (Google Lens)", "", true, move |b| b.lens_url(&u)); } else { with("search", "Szukaj tym obrazem (Google Lens)", |b, v| b.clip_image_then(v, |b, p| b.lens_search(p))); }
             if self.feature("assistant") { with("assistant", "Zapytaj AI o ten obraz", |b, v| b.clip_image_then(v, |b, p| b.ai_image(p))); } m.addSeparator();
         }
@@ -105,7 +105,7 @@ impl Browser {
             let cards = luna_secure::saved("cards"); if !cards.is_empty() { let s = m.addMenu_Icon_s(&glyph("card"), "Wypełnij kartę"); for c in cards.iter() { let (c, v) = (c.d(), v.clone()); self.act_plain(&s, &luna_secure::card_title(&c), move |_| if v.exists() { fill_card(&v, &c); }); } } m.addSeparator();
         }
         if !sel.is_empty() {
-            let short = cut(&sel, 28) + if sel.chars().count() > 28 { "…" } else { "" }; if !d.edit { trig("copy", "Kopiuj", A::Copy); } let e = current_engine(); open(m, &glyph("search"), &format!("Szukaj „{short}” w {e}"), &(txt::ENGINES().get(&e).s() + &quote(&sel, "/")), &v.container);
+            let short = cut(&sel, 28) + if sel.chars().count() > 28 { "…" } else { "" }; if !d.edit { trig("copy", "Kopiuj", A::Copy); } if shelf { let s = sel.clone(); self.act(m, "shelf", "Odłóż na Półkę", "", true, move |b| b.shelf_text(&s)); } let e = current_engine(); open(m, &glyph("search"), &format!("Szukaj „{short}” w {e}"), &(txt::ENGINES().get(&e).s() + &quote(&sel, "/")), &v.container);
             let s = sel.clone(); self.act(m, "swap", &format!("Przetłumacz „{short}”"), "", true, move |b| { TranslatePopup::new(b.w, &b.store, &s, &QCursor::pos()); }); if self.feature("assistant") { let s = sel.clone(); self.act(m, "assistant", "Wyjaśnij z AI", "", true, move |b| b.ai_ask("explain", &s)); }
             if !d.edit {
                 let h = m.addMenu_Icon_s(&glyph("edit"), "Zakreśl"); let cs = txt::HL_COLORS().l(); for c in cs.iter() { let (col, v) = (c.at(1).s(), v.clone()); self.act_icon(&h, &tab_icon(None, Some(&col), false), &c.at(0).s(), move |b| b.highlight_selection(&v, &col, false)); }
@@ -119,6 +119,7 @@ impl Browser {
             self.act(m, "book", "Dodaj do „Do przeczytania”", "Ctrl+Shift+O", true, |b| b.read_later_add()); with("qr", "Kod QR strony", |b, v| show_qr(b.w, &clean_url(&v.url()))); send_to_device_menu(m, &v.url(), &v.w.title()); with("copy", "Kopiuj czysty link strony", |_, v| QGuiApplication::clipboard().setText(&clean_url(&v.url())));
             self.act(m, "save", "Zapisz stronę jako…", "Ctrl+S", true, |b| b.save_page()); self.act(m, "print", "Drukuj…", "Ctrl+P", true, |b| b.print_page()); self.speed_menu(m, v); m.addSeparator(); self.act(m, "app", "Wyświetl źródło strony", "Ctrl+U", true, |b| b.view_source());
         }
+        if !self.private && self.feature("watch") && v.url().starts_with("http") { let (v, pt) = (v.clone(), d.pt); self.act(m, "eye", "Obserwuj ten fragment…", "", true, move |b| if v.exists() { b.watch_pick(&v, Some(pt), 0); }); }
         if !d.edit { let (v, pt) = (v.clone(), d.pt); self.act(m, "target", "Ukryj ten element…", "", true, move |b| if v.exists() { b.pick_element(&v, Some(pt), 0); }); }
         if !link.is_empty() { let c = v.container.clone(); self.act(m, "eye", "Podgląd linku (Shift+klik)", "", true, move |b| b.peek(&link, &c)); } trig("tools", "Zbadaj element", A::InspectElement); m.popup(pos);
     }
