@@ -1,43 +1,41 @@
 """Ocena płynności Luny na telefonie z dziennika wersji pomiarowej (LUNA_PERF).
 
 Wersja pomiarowa co 2 s wypisuje w logcat linię:
-    LUNAPERF n=118 jank=3 p50=6.1 p90=11.8 maxBuild=4.2 maxRaster=9.7
-(n – klatki, jank – klatki dłuższe niż 16,7 ms, p50/p90 – czas klatki w ms, maxBuild/maxRaster – najdłuższa budowa / rysowanie).
+    LUNAPERF n=118 jank=3 p50=6.1 p90=11.8 maxBuild=4.2 maxRaster=9.7 p90Build=2.1 p90Raster=7.9
+(n – klatki, jank – klatki dłuższe niż 16,7 ms, p50/p90 – czas klatki w ms, Build – budowa klatki, Raster – jej rysowanie).
 
 Użycie:  python tests/perf/frames.py logcat.txt [--summary plik.md]
-Kończy się kodem 1, gdy płynność spadła poniżej progów (FRAMES_MAX_JANK, FRAMES_MAX_P90, FRAMES_MAX_BUILD).
-Emulator w CI rysuje programowo, więc progi są łagodne – mają wyłapać wyraźne pogorszenie, nie pojedyncze klatki.
+Kończy się kodem 1, gdy płynność spadła poniżej progów (FRAMES_MAX_BUILD, FRAMES_MAX_RASTER).
+Emulator w CI nie ma karty graficznej i rysuje procesorem, więc niemal każda klatka jest tam „spóźniona” – także w pustej aplikacji.
+Dlatego oceniane są osobno: budowa klatki (kod Luny, prawie niezależna od emulatora) i rysowanie na małym ekranie (za ciężkie efekty);
+czas całej klatki jest tylko informacją.
 """
 import os
 import re
 import statistics
 import sys
 
-LINE = re.compile(r"LUNAPERF n=(\d+) jank=(\d+) p50=([\d.]+) p90=([\d.]+) maxBuild=([\d.]+) maxRaster=([\d.]+)")
+LINE = re.compile(r"LUNAPERF n=(\d+) jank=(\d+) p50=([\d.]+) p90=([\d.]+) maxBuild=([\d.]+) maxRaster=([\d.]+) p90Build=([\d.]+) p90Raster=([\d.]+)")
 
 
 def parse(text):
     return [tuple(float(x) for x in m.groups()) for m in LINE.finditer(text)]
 
 
-def judge(rows, max_jank=None, max_p90=None, max_build=None):
-    max_jank = float(os.environ.get("FRAMES_MAX_JANK", 0.35)) if max_jank is None else max_jank
-    max_p90 = float(os.environ.get("FRAMES_MAX_P90", 45)) if max_p90 is None else max_p90
-    max_build = float(os.environ.get("FRAMES_MAX_BUILD", 40)) if max_build is None else max_build
+def judge(rows, max_build=None, max_raster=None):
+    max_build = float(os.environ.get("FRAMES_MAX_BUILD", 8)) if max_build is None else max_build
+    max_raster = float(os.environ.get("FRAMES_MAX_RASTER", 60)) if max_raster is None else max_raster
     frames = sum(r[0] for r in rows)
-    jank = sum(r[1] for r in rows)
-    p90 = statistics.median(r[3] for r in rows)
-    # budowa klatki (kod Darta) – mało zależna od programowego rysowania emulatora; mediana z okien 2-sekundowych
-    build = statistics.median(r[4] for r in rows)
-    stats = {"okna": len(rows), "klatki": int(frames), "spóźnione": f"{jank / frames:.0%}",
-             "p90 (mediana)": f"{p90:.1f} ms", "budowa (mediana maks.)": f"{build:.1f} ms"}
+    build = statistics.median(r[6] for r in rows)   # mediana z okien 2-sekundowych: pojedyncze przycięcie maszyny nie psuje wyniku
+    raster = statistics.median(r[7] for r in rows)
+    stats = {"okna": len(rows), "klatki": int(frames), "budowa klatki, p90": f"{build:.1f} ms (próg {max_build:g})",
+             "rysowanie klatki, p90": f"{raster:.1f} ms (próg {max_raster:g})", "cała klatka, p90 (informacja)": f"{statistics.median(r[3] for r in rows):.1f} ms",
+             "najdłuższa budowa (informacja)": f"{max(r[4] for r in rows):.1f} ms"}
     problems = []
-    if jank / frames > max_jank:
-        problems.append(f"spóźnione klatki {jank / frames:.0%} > {max_jank:.0%}")
-    if p90 > max_p90:
-        problems.append(f"p90 {p90:.1f} ms > {max_p90} ms")
     if build > max_build:
-        problems.append(f"budowa klatki {build:.1f} ms > {max_build} ms")
+        problems.append(f"budowa klatki {build:.1f} ms > {max_build:g} ms")
+    if raster > max_raster:
+        problems.append(f"rysowanie klatki {raster:.1f} ms > {max_raster:g} ms")
     return stats, problems
 
 

@@ -123,13 +123,13 @@ void _perf() {
   WidgetsBinding.instance.addTimingsCallback(frames.addAll);
   Stream.periodic(const Duration(seconds: 2)).listen((_) {
     if (frames.isEmpty) return;
-    final total = frames.map((f) => f.totalSpan.inMicroseconds / 1000).toList()..sort();
-    final build = frames.map((f) => f.buildDuration.inMicroseconds / 1000).reduce((a, b) => a > b ? a : b);
-    final raster = frames.map((f) => f.rasterDuration.inMicroseconds / 1000).reduce((a, b) => a > b ? a : b);
+    List<double> ms(Duration Function(FrameTiming f) d) => frames.map((f) => d(f).inMicroseconds / 1000).toList()..sort();
+    final total = ms((f) => f.totalSpan), build = ms((f) => f.buildDuration), raster = ms((f) => f.rasterDuration);
+    String p90(List<double> l) => l[(l.length * 0.9).floor()].toStringAsFixed(1);
     final jank = total.where((t) => t > 16.7).length;
     // ignore: avoid_print
     print('LUNAPERF n=${total.length} jank=$jank p50=${total[total.length ~/ 2].toStringAsFixed(1)} '
-        'p90=${total[(total.length * 0.9).floor()].toStringAsFixed(1)} maxBuild=${build.toStringAsFixed(1)} maxRaster=${raster.toStringAsFixed(1)}');
+        'p90=${p90(total)} maxBuild=${build.last.toStringAsFixed(1)} maxRaster=${raster.last.toStringAsFixed(1)} p90Build=${p90(build)} p90Raster=${p90(raster)}');
     frames.clear();
   });
 }

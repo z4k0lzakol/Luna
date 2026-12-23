@@ -1,6 +1,6 @@
 # Płynność Luny na telefonie: wersja pomiarowa (LUNA_PERF) w emulatorze Androida – przewijanie strony, karty, menu.
-# Czasy klatek z logcat ocenia tests/perf/frames.py; wynik w podsumowaniu przebiegu. Emulator rysuje programowo,
-# więc progi są łagodne – test ma wyłapać wyraźne pogorszenie po zmianie w wyglądzie lub animacjach.
+# Czasy klatek z logcat ocenia tests/perf/frames.py; wynik w podsumowaniu przebiegu. Emulator rysuje procesorem, dlatego ekran jest
+# zmniejszony do 360x800 (tyle samo miejsca co na telefonie, 9 razy mniej punktów) – test ma wyłapać wyraźne pogorszenie po zmianie.
 name: Płynność (telefon)
 
 on:
@@ -59,13 +59,17 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
             adb install -r mobile/build/app/outputs/flutter-apk/app-profile.apk
+            adb shell wm size 360x800
+            adb shell wm density 140
+            sleep 5
             adb logcat -c
             adb shell am start -a android.intent.action.VIEW -d https://en.m.wikipedia.org/wiki/Moon io.github.z4k0lzakol.luna
             sleep 25
-            for i in 1 2 3 4 5 6; do adb shell input swipe 540 1800 540 700 250; sleep 1; adb shell input swipe 540 800 540 1800 250; sleep 1; done
-            for i in 1 2 3; do adb shell input tap 846 2250; sleep 3; adb shell input keyevent 4; sleep 2; done
-            for i in 1 2 3; do adb shell input tap 986 2250; sleep 3; adb shell input keyevent 4; sleep 2; done
+            for i in 1 2 3 4 5 6; do adb shell input swipe 180 600 180 233 250; sleep 1; adb shell input swipe 180 266 180 600 250; sleep 1; done
+            for i in 1 2 3; do adb shell input tap 282 750; sleep 3; adb shell input keyevent 4; sleep 2; done
+            for i in 1 2 3; do adb shell input tap 329 750; sleep 3; adb shell input keyevent 4; sleep 2; done
             sleep 3
+            adb exec-out screencap -p > ekran.png
             adb logcat -d > logcat.txt
       - name: Ocena płynności
         run: python3 -I tests/perf/frames.py logcat.txt --summary "$GITHUB_STEP_SUMMARY"
@@ -73,5 +77,7 @@ jobs:
         if: always()
         with:
           name: logcat-plynnosc
-          path: logcat.txt
+          path: |
+            logcat.txt
+            ekran.png
           if-no-files-found: ignore
