@@ -28,6 +28,18 @@ if (-not $crt) { throw "Brak bibliotek Visual C++ do dolaczenia" }
 Copy-Item "$($crt.FullName)\*.dll" $Cel
 Copy-Item (Join-Path $repo "LICENSE") "$Cel\LICENSE.txt"
 
+# Licencje bibliotek Rust: MIT, BSD i podobne wymagaja dolaczenia ich tresci do programu
+$stary = $ErrorActionPreference; $ErrorActionPreference = "Continue"; [Console]::OutputEncoding = [Text.Encoding]::UTF8
+$meta = (& $cargo metadata --format-version 1 --locked --filter-platform x86_64-pc-windows-msvc --manifest-path (Join-Path $repo "rust\Cargo.toml") 2>$null) -join "" | ConvertFrom-Json
+$ErrorActionPreference = $stary
+$t = New-Object Text.StringBuilder; $ile = 0
+foreach ($p in ($meta.packages | Where-Object { $_.source } | Sort-Object name, version)) {
+    $ile++; [void]$t.AppendLine("=" * 78).AppendLine("$($p.name) $($p.version) - $($p.license)").AppendLine("$($p.repository)").AppendLine()
+    Get-ChildItem (Split-Path $p.manifest_path) -File | Where-Object { $_.Name -match '^(LICEN[CS]E|COPYING|COPYRIGHT|NOTICE)' } | ForEach-Object { [void]$t.AppendLine([IO.File]::ReadAllText($_.FullName)).AppendLine() }
+}
+if ($ile -lt 20) { throw "Nie udalo sie zebrac licencji bibliotek ($ile)" }
+[IO.File]::WriteAllText("$Cel\LICENCJE-SKLADNIKOW.txt", $t.ToString())
+
 foreach ($p in "Qt6WebEngineCore.dll", "QtWebEngineProcess.exe", "platforms\qwindows.dll", "resources\icudtl.dat", "tls\qschannelbackend.dll", "vcruntime140.dll", "msvcp140.dll") { if (-not (Test-Path "$Cel\$p")) { throw "W gotowym folderze brakuje $p" } }
 $mb = [math]::Round((Get-ChildItem $Cel -Recurse -File | Measure-Object Length -Sum).Sum / 1MB)
 Write-Host "Gotowe: $Cel ($mb MB), wersja $((Get-Item "$Cel\Luna.exe").VersionInfo.FileVersion)"

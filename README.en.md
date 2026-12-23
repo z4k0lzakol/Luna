@@ -9,7 +9,7 @@
 <p align="center"><i>A browser as clear as a starry sky.</i></p>
 
 <p align="center">
-  <b>A light, dark browser for Windows, Linux and macOS</b> – with tiles, widgets, split screen,<br>
+  <b>A light, dark browser for Windows and Android</b> – with tiles, widgets, split screen,<br>
   built-in ad blocking and an AI assistant right next to the page. It installs new versions by itself.
 </p>
 
@@ -19,12 +19,11 @@
   <a href="https://github.com/z4k0lzakol/Luna/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/z4k0lzakol/Luna?label=release&color=f3efe6&labelColor=1b1b1b"></a>
   <a href="https://github.com/z4k0lzakol/Luna/actions/workflows/release.yml"><img alt="Build" src="https://img.shields.io/github/actions/workflow/status/z4k0lzakol/Luna/release.yml?label=build&labelColor=1b1b1b"></a>
   <a href="LICENSE"><img alt="License GPL v3" src="https://img.shields.io/badge/license-GPL%20v3-f3efe6?labelColor=1b1b1b"></a>
-  <img alt="Platforms" src="https://img.shields.io/badge/platforms-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android-f3efe6?labelColor=1b1b1b">
+  <img alt="Platforms" src="https://img.shields.io/badge/platforms-Windows%20%C2%B7%20Android-f3efe6?labelColor=1b1b1b">
 </p>
 
 <p align="center">
   <a href="https://github.com/z4k0lzakol/Luna/releases/latest/download/Luna-Windows-Setup.exe"><b>Download for Windows</b></a> ·
-  <a href="https://github.com/z4k0lzakol/Luna/releases/latest">Linux and macOS</a> ·
   <a href="https://github.com/z4k0lzakol/Luna/releases/latest/download/Luna-Android.apk">Android</a> ·
   <a href="https://z4k0lzakol.github.io/Luna/en/#film">Film</a> ·
   <a href="#how-to-install">How to install</a> ·
@@ -167,8 +166,6 @@ The connection is encrypted (TLS with pinned certificates), off by default, and 
 | System | File | Installation |
 |---|---|---|
 | **Windows 10 / 11** | `Luna-Windows.zip` | Unzip it (right-click → **Extract All**) and run `Luna.exe`. Luna will offer to install itself: a Start menu and desktop shortcut, and uninstalling from Windows Settings. There's also a classic installer, `Luna-Windows-Setup.exe`. |
-| **Linux** (x86_64) | `Luna-Linux-x86_64.AppImage` | Make it executable (`chmod +x`) and double-click to run. A `.tar.gz` archive is also available. |
-| **macOS** (Apple M1 and newer) | `Luna-macOS-arm64.dmg` | Easiest with one command in Terminal (below). Or open the .dmg, drag Luna into Applications and the first time allow it in **System Settings → Privacy & Security → Open Anyway**. |
 | **Android** 7 and newer (preview) | `Luna-Android.apk` | Download it on your phone and open it – Android will ask you to allow installing apps from outside the Play Store. |
 
 **Windows without warnings.** Install **[Luna Web Browser from the Microsoft Store](https://apps.microsoft.com/detail/9N8CKGTBW088)** – signed by Microsoft and updated by the Store. The same from the command line:
@@ -185,45 +182,34 @@ irm https://raw.githubusercontent.com/z4k0lzakol/Luna/main/packaging/install-win
 
 **Smart App Control (Windows 11):** if you have it turned on, Windows will block the files from GitHub, because they have no digital signature yet. In that case install the [Microsoft Store version](https://apps.microsoft.com/detail/9N8CKGTBW088) – Windows doesn't block it.
 
-With the files from GitHub, Windows may show “Windows protected your PC” on first launch (click **More info → Run anyway**), and macOS may say “Luna” Not Opened (how to get past it – below).
+With the files from GitHub, Windows may show “Windows protected your PC” on first launch (click **More info → Run anyway**).
 
-**macOS without the warning.** Luna isn't signed by Apple yet, so macOS blocks a .dmg downloaded in a browser with ““Luna” Not Opened”. The easiest way is one command in Terminal – it downloads the latest version, copies it into Applications and opens it without the warning:
+On first launch a **tour** opens: it brings over your bookmarks, history and passwords from Chrome, Edge, Brave, Opera or Vivaldi and helps you set up the look, widgets and AI. Luna downloads and installs new versions by itself; on Android it downloads them and opens the install prompt.
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/z4k0lzakol/Luna/main/packaging/install-mac.sh | bash
-```
-
-If you prefer the .dmg: after the first attempt to open it, go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to Luna (or in Terminal: `xattr -dr com.apple.quarantine /Applications/Luna.app`). You only need to do it once – after that Luna downloads and installs new versions itself, without the warning. The .dmg also includes these instructions.
-
-On first launch a **tour** opens: it brings over your bookmarks, history and passwords from Chrome, Edge, Brave, Opera or Vivaldi (on Windows; on macOS and Linux you can load bookmarks from an HTML file) and helps you set up the look, widgets and AI. Luna downloads and installs new versions by itself (Windows, macOS and Linux); on Android it downloads them and opens the install prompt.
-
-The Linux and macOS versions are the first releases for those systems – some features were designed with Windows in mind (e.g. controlling media players through the system). [Report it](https://github.com/z4k0lzakol/Luna/issues/new/choose) if something doesn't work.
+**Linux and macOS.** Since version 1.1.0, Luna for desktop has been rewritten in Rust and for now runs only on Windows. The last version for Linux and macOS is [1.0.20](https://github.com/z4k0lzakol/Luna/releases/tag/v1.0.20) – it no longer gets updates.
 
 <details>
 <summary><b>Running from source (for developers)</b></summary>
 
-Requirements: [Python](https://www.python.org/downloads/) 3.12 or newer (tick “Add python.exe to PATH” in the installer).
+Requirements: [Rust](https://rustup.rs/), Visual Studio Build Tools (C++) and Qt 6.11.2 for MSVC 2022 with the Qt WebEngine module (by default in `C:\Qt\6.11.2\msvc2022_64`; set `QT_DIR` for another path).
 
-```bash
+```powershell
 git clone https://github.com/z4k0lzakol/Luna.git
 cd Luna
-python -m pip install -r requirements.txt
-python luna.py
+powershell -ExecutionPolicy Bypass -File packaging\zbuduj_rust.ps1
 ```
 
-Without the black console window: `pythonw luna.py`. A Luna cloned with `git clone` updates in one click (Settings → Updates) and then shows “What's new”.
-
-Your own .exe and installer on Windows: `powershell -ExecutionPolicy Bypass -File build.ps1` (PyInstaller; the installer needs Inno Setup 6). GitHub builds releases for all systems automatically once a version is tagged `v…` (`.github/workflows/release.yml`).
+The finished Luna is in `dist\Luna`. The code is in the [`rust/`](rust/) folder. GitHub builds releases automatically once a version is tagged `v…` (`.github/workflows/release.yml`). The former Python version (`luna.py`) stays in the repository but is no longer developed.
 </details>
 
 <details>
 <summary><b>Where Luna keeps your data</b></summary>
 
-Everything lives in your user folder (e.g. `C:\Users\<you>` or `/home/<you>`), in files and folders whose names start with `.luna`:
+Everything lives in your user folder (e.g. `C:\Users\<you>`), in files and folders whose names start with `.luna`:
 
 - `.luna_ustawienia.json` – settings, widgets, tab session,
 - `.luna.json`, `.luna_historia.json`, `.luna_zakladki.json` – tiles, history, bookmarks,
-- `.luna_hasla.bin` – passwords encrypted by Windows (on Linux and macOS, passwords are stored in the system keyring),
+- `.luna_hasla.bin` – passwords encrypted by Windows,
 - `.luna_profile` – the browser profile (website logins, cookies),
 - `.luna_profile_uzytkownikow\<name>` – additional profiles.
 
@@ -234,10 +220,11 @@ You can back up everything into a single encrypted file from the menu: More tool
 
 Plans for upcoming versions:
 
-- [x] **Installer** for Windows, AppImage for Linux and a .dmg image for macOS – no Python needed.
+- [x] **Luna rewritten in Rust** – faster startup and smoother on Windows.
+- [x] **Installer** for Windows.
 - [x] **Releases on GitHub** – every version with instructions and downloadable files; Luna detects new releases by itself.
 - [x] **[Luna in the Microsoft Store](https://apps.microsoft.com/detail/9N8CKGTBW088)** as “Luna Web Browser” – a version signed by Microsoft that Smart App Control doesn't block; GitHub sends the updates by itself. Available since December 2026.
-- [ ] **Digital signature for the files on GitHub** – Windows and macOS will no longer show warnings on first launch.
+- [ ] **Digital signature for the files on GitHub** – Windows will no longer show warnings on first launch.
 - [x] **Luna for Android** (preview, [`mobile/`](mobile/)) – home screen with widgets, tabs and spaces, menu sheet, AI assistant and messengers, two pages on screen, search suggestions, landscape layout and ad blocking.
 - [ ] **Luna on F-Droid and Google Play** – descriptions, icon and screenshots are ready; submission is left.
 - [ ] **Luna for iPhone and iPad** – the app is ready in the code; publishing it requires an Apple signature.
@@ -251,13 +238,13 @@ Installation goes like this: **download → install → the tour brings over you
 
 | Part | Technology |
 |---|---|
-| Luna for desktop | Python 3.12+, PyQt6 and Qt WebEngine (Chromium engine) – one program for Windows, Linux and macOS |
-| Ad blocking | its own engine compatible with the uBlock Origin / Adblock Plus list syntax (`adblock/`): network rules, cosmetic rules and page scripts |
+| Luna for desktop | Rust and Qt WebEngine (Chromium engine) – Windows (`rust/`) |
+| Ad blocking | its own engine compatible with the uBlock Origin / Adblock Plus list syntax (`rust/adblock/`): network rules, cosmetic rules and page scripts |
 | Luna for phones | Flutter (Dart), pages rendered by the system engine: Android WebView, WebKit on iPhone (`mobile/`) |
-| Releases | GitHub Actions: tagging a version `v…` builds Windows, Linux, macOS and Android packages; every build passes a launch test, and the Windows installer an install/uninstall test |
+| Releases | GitHub Actions: tagging a version `v…` builds Windows and Android packages; every build passes a launch test, and the Windows installer an install/uninstall test |
 | Project website | GitHub Pages (`docs/`) |
 
-**Tests.** `python tests/test_site_features.py` runs a real Luna on a temporary profile and checks more than 120 features; the ad-blocking engine has its own tests in `tests/adblock/`, and the phone app is checked with `flutter analyze`. How to contribute: [contributing guide](CONTRIBUTING.md) (in Polish).
+**Tests.** `cargo test` in the `rust/` folder checks the individual parts, and `rust/luna/tests/zlozone.py` runs Luna on a temporary profile and checks crashes, damaged files, many tabs and sync; the phone app is checked with `flutter analyze` and `flutter test`. How to contribute: [contributing guide](CONTRIBUTING.md) (in Polish).
 
 ## Code signing policy
 
@@ -265,7 +252,7 @@ The code signing policy for Luna's Windows releases.
 
 > **Status:** the files on GitHub are not digitally signed yet. The [Microsoft Store version](https://apps.microsoft.com/detail/9N8CKGTBW088) is signed by Microsoft. Signing the files on GitHub is planned; the rules below will apply from the first signed release.
 
-- **What gets signed:** only files built automatically by GitHub Actions from the source code of this repository (`.github/workflows/release.yml`): `Luna.exe` and the `Luna-Windows-Setup.exe` installer. Libraries from other projects (e.g. Qt, PyQt6, Python) are included unmodified.
+- **What gets signed:** only files built automatically by GitHub Actions from the source code of this repository (`.github/workflows/release.yml`): `Luna.exe` and the `Luna-Windows-Setup.exe` installer. Libraries from other projects (e.g. Qt) are included unmodified.
 - **Committers and reviewers:** Kasper Stęclik ([z4k0lzakol](https://github.com/z4k0lzakol)) – Luna is a one-person project; contributions from others (pull requests) are reviewed before being merged.
 - **Approvers:** Kasper Stęclik ([z4k0lzakol](https://github.com/z4k0lzakol)) – every release is manually approved for signing.
 - **Privacy:** Luna does not transfer data to other systems, except for the services needed by the features you use – the full list of what goes to which service and how to turn it off is in the [privacy policy](https://z4k0lzakol.github.io/Luna/privacy.html) (in Polish).
@@ -293,4 +280,4 @@ Luna runs entirely on your computer and has no servers of its own. Website login
 
 ---
 
-<p align="center"><sub>Luna · Chromium engine via Qt WebEngine · written in Python (PyQt6)</sub></p>
+<p align="center"><sub>Luna · Chromium engine via Qt WebEngine · written in Rust</sub></p>

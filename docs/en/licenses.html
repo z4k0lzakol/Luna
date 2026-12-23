@@ -27,7 +27,7 @@
 
 <article>
 <h1>Licenses and data sources</h1>
-<p class="meta">As of 14 November 2026 · translation of the <a href="../licencje.html">Polish page</a></p>
+<p class="meta">As of 23 December 2026 · translation of the <a href="../licencje.html">Polish page</a></p>
 
 <h2 id="luna">Luna's licence</h2>
 <div class="box hi">
@@ -42,24 +42,20 @@ versions must be clearly marked as modified and must not be presented as the off
 </div>
 
 <h2 id="components">Program components</h2>
-<p>Luna's repository contains no code by other authors – when you run it from source, you install the components below separately
-(pip), or Luna downloads them on first launch. The installers from the releases (Windows, Linux, macOS) include them – their licences
+<p>Luna's repository contains no code by other authors – when you build it from source, you download the components below separately,
+or Luna downloads them on first launch. The installers from the releases include them – their licences
 apply, and Luna's source code is in the repository.</p>
 <div class="tablewrap"><table>
 <tr><th>Component</th><th>Used for</th><th>Licence</th></tr>
-<tr><td><a href="https://www.python.org/">Python</a></td><td>the language Luna is written in</td><td>PSF License</td></tr>
-<tr><td><a href="https://www.riverbankcomputing.com/software/pyqt/">PyQt6, PyQt6-WebEngine</a> (Riverbank Computing)</td><td>windows and the web engine in Python</td><td>GNU GPL v3</td></tr>
+<tr><td><a href="https://www.rust-lang.org/">Rust</a> (standard library)</td><td>the language Luna for Windows is written in</td><td>MIT / Apache 2.0</td></tr>
+<tr><td>Rust libraries, e.g. <a href="https://github.com/rustls/rustls">rustls</a>, <a href="https://github.com/briansmith/ring">ring</a>, <a href="https://github.com/rusqlite/rusqlite">rusqlite</a>, <a href="https://github.com/rust-lang/regex">regex</a>, <a href="https://github.com/serde-rs/serde">serde</a>, <a href="https://github.com/microsoft/windows-rs">windows</a></td><td>encryption, data files, connected devices, Windows features</td><td>MIT, Apache 2.0, BSD-3-Clause, ISC, Zlib, Unicode 3.0 – the full list and texts are in <code>LICENCJE-SKLADNIKOW.txt</code> next to the program</td></tr>
+<tr><td>Microsoft Visual C++ Runtime</td><td>system libraries bundled with Luna</td><td>Microsoft licence</td></tr>
 <tr><td><a href="https://www.qt.io/">Qt 6, Qt WebEngine</a> (The Qt Company)</td><td>the interface and page rendering</td><td>GNU LGPL v3 / GPL v3</td></tr>
 <tr><td><a href="https://www.chromium.org/">Chromium</a> (in Qt WebEngine)</td><td>web engine</td><td>BSD-3-Clause and the licences of Chromium's components</td></tr>
-<tr><td><a href="https://github.com/giampaolo/psutil">psutil</a> (optional)</td><td>resource monitor, task manager</td><td>BSD-3-Clause</td></tr>
-<tr><td><a href="https://github.com/pywinrt/pywinrt">winrt (PyWinRT)</a> (optional)</td><td>media player controls on Windows</td><td>MIT</td></tr>
 <tr><td><a href="https://github.com/google/fonts/tree/main/ofl/inter">Inter</a>, <a href="https://github.com/google/fonts/tree/main/ofl/playfairdisplay">Playfair Display</a></td><td>interface fonts (downloaded)</td><td>SIL Open Font License 1.1</td></tr>
 <tr><td>pl-PL and en-US spelling dictionaries (from Chromium's servers)</td><td>spell checking (downloaded)</td><td>Polish dictionary: <a href="https://sjp.pl/sl/en/">SJP.PL</a> (GPL / LGPL / MPL / Apache / CC BY); English: Hunspell / SCOWL licences</td></tr>
 <tr><td><a href="https://publicsuffix.org/">Public Suffix List</a></td><td>domain recognition</td><td>MPL 2.0</td></tr>
-<tr><td><a href="https://www.python.org/">Python</a> (in the installers)</td><td>runtime bundled with Luna</td><td>PSF License</td></tr>
-<tr><td><a href="https://pyinstaller.org/">PyInstaller</a> (launcher)</td><td>building Luna.exe, the AppImage and the .app</td><td>GPL v2 with a bootloader exception (any programs allowed)</td></tr>
 <tr><td><a href="https://jrsoftware.org/isinfo.php">Inno Setup</a></td><td>Windows installer</td><td>Inno Setup License</td></tr>
-<tr><td><a href="https://github.com/AppImage/appimagetool">AppImage</a></td><td>the AppImage file for Linux</td><td>MIT</td></tr>
 <tr><td><a href="https://simpleicons.org/">Simple Icons</a></td><td>messenger and AI service logos (trademarks belong to their owners)</td><td>CC0 1.0</td></tr>
 <tr><td><a href="https://flutter.dev/">Flutter</a> (Luna on your phone)</td><td>the Android and iPhone app's interface</td><td>BSD-3-Clause</td></tr>
 <tr><td><a href="https://github.com/pichillilorenzo/flutter_inappwebview">flutter_inappwebview</a>, <a href="https://pub.dev/packages/flutter_svg">flutter_svg</a>, shared_preferences, path_provider, url_launcher (Luna on your phone)</td><td>page rendering, icons, saving settings, opening links</td><td>Apache 2.0 / MIT / BSD-3-Clause</td></tr>

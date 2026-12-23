@@ -18,44 +18,35 @@ Wybierz **New issue → Pomysł na funkcję**. Napisz, jaki problem ma rozwiąza
 
 ## Przygotuj środowisko
 
-Wymagania: Windows 10/11, Python 3.12+.
+Rozwijana jest Luna w Rust (folder [`rust/`](rust/)). Dawna wersja w Pythonie (`luna.py`) zostaje w repozytorium bez dalszych zmian.
 
-```bash
+Wymagania: Windows 10/11, [Rust](https://rustup.rs/), Visual Studio Build Tools (C++), Qt 6.11.2 (MSVC 2022) z modułem Qt WebEngine.
+
+```powershell
 git clone https://github.com/z4k0lzakol/Luna.git
 cd Luna
-python -m pip install -r requirements.txt
-python luna.py
+powershell -ExecutionPolicy Bypass -File packaging\zbuduj_rust.ps1
 ```
 
 ## Zasady w kodzie
 
 - **Interfejs po polsku**, prosty język, bez żargonu. Ikony rysowane wektorowo (funkcja `glyph`), bez emoji.
-- **Ciemny, minimalistyczny wygląd** – używaj istniejących elementów: okna `LunaDialog`, listy `row_list`, przyciski z `footer(...)`.
+- **Ciemny, minimalistyczny wygląd** – używaj istniejących elementów z `rust/ui` i `rust/dialogs`.
 - **Wydajność przed ozdobnikami**: bez odpytywania w tle, gdy nie jest potrzebne; nowe funkcje, które łączą się z siecią albo zużywają pamięć, powinny dać się wyłączyć (Ustawienia → Funkcje) i być opisane w [polityce prywatności](docs/privacy.html).
 - **Prywatność**: żadnych kont, telemetrii ani serwerów Luny. Dane zostają na komputerze użytkownika.
 - **Nie usuwaj istniejących funkcji** bez wcześniejszej rozmowy w zgłoszeniu.
-- Plik `luna.py` ma końce linii **CRLF** – zachowaj je.
 - Komentarze w kodzie piszemy po polsku, krótko: *dlaczego*, a nie *co*.
 
 ## Testy
 
 Przed wysłaniem zmian uruchom testy:
 
-```bash
-python -I tests/test_site_features.py
+```powershell
+cd rust
+$env:QT_QPA_PLATFORM = "offscreen"; cargo test
 ```
 
-`test_site_features.py` uruchamia prawdziwą Lunę na tymczasowym profilu (nie dotyka Twoich danych). Nowa funkcja powinna mieć swoje sprawdzenie w tym pliku.
-
-Zmiany w blokadzie reklam (`adblock/`) sprawdź też testami z `tests/adblock` – każdy uruchamia się osobno, np.:
-
-```bash
-python -I tests/adblock/test_compiler.py
-python -I tests/adblock/test_netfilter.py --no-bench
-python -I tests/adblock/test_scriptlets.py
-```
-
-Testy z `_qt` w nazwie uruchamiają silnik przeglądarki i trwają ok. 20–30 s.
+`rust/luna/tests/zlozone.py` uruchamia prawdziwą Lunę na tymczasowym profilu (nie dotyka Twoich danych) i sprawdza awarie, uszkodzone pliki, wiele kart i synchronizację. Nowa funkcja powinna mieć swoje sprawdzenie w testach tej części, której dotyczy.
 
 ## Wyślij zmiany (pull request)
 
@@ -70,4 +61,4 @@ Luna jest na licencji [GNU GPL v3](LICENSE). Wysyłając zmiany, zgadzasz się, 
 
 ---
 
-**English:** Bug reports and ideas are welcome via [issues](https://github.com/z4k0lzakol/Luna/issues); security problems go to [SECURITY.md](SECURITY.md). The UI and commit messages are in Polish. Run `python -I tests/test_site_features.py` (and the scripts in `tests/adblock` for ad-blocker changes) before opening a pull request. Contributions are licensed under GPL v3.
+**English:** Bug reports and ideas are welcome via [issues](https://github.com/z4k0lzakol/Luna/issues); security problems go to [SECURITY.md](SECURITY.md). The UI and commit messages are in Polish. Run `cargo test` in `rust/` before opening a pull request. Contributions are licensed under GPL v3.

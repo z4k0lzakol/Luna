@@ -44,8 +44,7 @@ jobs:
         if: steps.qt.outputs.cache-hit != 'true'
         shell: pwsh
         run: |
-          python -m pip install aqtinstall
-          python -m aqt install-qt windows desktop $env:QT_WERSJA win64_msvc2022_64 -O "$env:RUNNER_TEMP\Qt" -m qtwebengine qtmultimedia qtpositioning qtwebchannel
+          python packaging/pobierz_qt.py "$env:RUNNER_TEMP\Qt" --wersja $env:QT_WERSJA
           if ($LASTEXITCODE -ne 0) { throw "Nie udało się pobrać Qt" }
 
       - name: Biblioteki Rust z pamięci podręcznej

@@ -1,0 +1,94 @@
+"""Qt z Qt WebEngine dla budowania Luny (Windows, MSVC 2022) – prosto z oficjalnego serwera Qt, z kontrolą sum.
+
+    python packaging/pobierz_qt.py C:\\Qt [--wersja 6.11.2] [--tylko qtwebchannel]
+Wynik: <folder>\\<wersja>\\msvc2022_64. (aqtinstall 3.3 nie zna jeszcze układu folderów Qt 6.11.)
+"""
+import argparse
+import hashlib
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+SERWER = "https://download.qt.io/online/qtsdkrepository/windows_x86"
+DODATKI = ("qtimageformats", "qtmultimedia", "qtpositioning", "qtwebchannel", "qtwebsockets")
+ZBEDNE = ("qtdoc-",)
+
+
+def pobierz(url, cel=None):
+    """Treść adresu (albo zapis do pliku – wtedy zwraca SHA-1); do 4 prób."""
+    for i in range(4):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "pobierz_qt/1.0"}), timeout=60) as r:
+                if cel is None:
+                    return r.read()
+                h = hashlib.sha1()
+                with open(cel, "wb") as f:
+                    while b := r.read(1 << 20):
+                        f.write(b); h.update(b)
+                return h.hexdigest()
+        except OSError as e:
+            if i == 3:
+                raise SystemExit(f"Nie udało się pobrać {url}: {e}")
+            time.sleep(5 * (i + 1))
+
+
+def paczki(baza, nazwy):
+    """(adres, nazwa pliku) archiwów wskazanych pakietów repozytorium `baza`."""
+    zostalo, out = set(nazwy), []
+    for p in ET.fromstring(pobierz(f"{baza}/Updates.xml")).iter("PackageUpdate"):
+        n = p.findtext("Name")
+        if n in zostalo:
+            zostalo.discard(n)
+            for a in (p.findtext("DownloadableArchives") or "").split(","):
+                a = a.strip()
+                if a and not a.startswith(ZBEDNE):
+                    out.append((f"{baza}/{n}/{p.findtext('Version')}{a}", a))
+    if zostalo:
+        raise SystemExit(f"Brak pakietów Qt na serwerze: {', '.join(sorted(zostalo))}")
+    return out
+
+
+def main():
+    a = argparse.ArgumentParser(); a.add_argument("folder"); a.add_argument("--wersja", default="6.11.2"); a.add_argument("--tylko", default="")
+    a = a.parse_args(); n = a.wersja.replace(".", ""); arch = "win64_msvc2022_64"; cel = Path(a.folder) / a.wersja / "msvc2022_64"
+    if cel.exists():
+        raise SystemExit(f"Folder {cel} już istnieje")
+    pulpit, silnik = f"{SERWER}/desktop/qt6_{n}/qt6_{n}_msvc2022_64", f"{SERWER}/extensions/qtwebengine/{n}/msvc2022_64"
+    lista = paczki(pulpit, [f"qt.qt6.{n}.{arch}"] + [f"qt.qt6.{n}.addons.{d}.{arch}" for d in DODATKI]) + paczki(silnik, [f"extensions.qtwebengine.{n}.{arch}"])
+    lista = [x for x in lista if x[1].startswith(a.tylko)]
+    siedem = shutil.which("7z")
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp); wynik = tmp / "qt"; wynik.mkdir()
+
+        def jedna(x):
+            url, plik = x; suma = pobierz(url, tmp / plik)
+            if suma != pobierz(url + ".sha1").decode().split()[0].lower():
+                raise SystemExit(f"Zła suma kontrolna: {plik}")
+            return plik
+        with ThreadPoolExecutor(4) as ex:
+            for plik in ex.map(jedna, lista):
+                print("pobrano", plik, flush=True)
+                polecenie = [siedem, "x", "-y", "-bd", f"-o{wynik}", str(tmp / plik)] if siedem else [r"C:\Windows\System32\tar.exe", "-xf", str(tmp / plik), "-C", str(wynik)]
+                subprocess.run(polecenie, check=True, stdout=subprocess.DEVNULL); (tmp / plik).unlink()
+        zagn = wynik / a.wersja / "msvc2022_64"   # część archiwów ma w środku pełną ścieżkę
+        if zagn.is_dir():
+            for f in zagn.iterdir():
+                d = wynik / f.name
+                shutil.copytree(f, d, dirs_exist_ok=True) if f.is_dir() else shutil.copy2(f, d)
+            shutil.rmtree(wynik / a.wersja)
+        cel.parent.mkdir(parents=True, exist_ok=True); shutil.move(str(wynik), str(cel))
+    if not a.tylko:
+        for p in ("bin/windeployqt.exe", "bin/Qt6WebEngineCore.dll", "bin/QtWebEngineProcess.exe", "bin/Qt6Multimedia.dll", "resources/icudtl.dat"):
+            if not (cel / p).exists():
+                raise SystemExit(f"W pobranym Qt brakuje {p}")
+    print("Qt gotowe:", cel)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
