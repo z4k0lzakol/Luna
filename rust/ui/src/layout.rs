@@ -51,7 +51,7 @@ fn heading(title: &str, desc: &str) -> QVBoxLayout {
 /// Wiersz: tytuł z opisem po lewej, kontrolka w prawej kolumnie (wyśrodkowana w pionie).
 pub fn row(title: &str, desc: &str, control: impl Ptr<QWidget>) -> QWidget {
     let w = clear(); let h = QHBoxLayout::new_Widget(w); h.setContentsMargins(PAD, 12, PAD, 12); h.setSpacing(PAD); h.addLayout_Layout_i(heading(title, desc), 1);
-    let c = QWidget(control.p()); if !c.is_null() { h.addWidget_Widget_i_AlignmentFlag(c, 0, Al::AlignVCenter); } note(&w, title, desc); w
+    let c = QWidget(control.p()); if !c.is_null() { h.addWidget_Widget_i_AlignmentFlag(c, 0, Al::AlignVCenter); unsafe extern "C" { fn u_name(w: P, s: *const u8, n: usize); } unsafe { u_name(c.0, title.as_ptr(), title.len()) } } note(&w, title, desc); w
 }
 /// Etykieta opisu w wierszu z `row` albo `switch_row`.
 pub fn row_desc(row: &QWidget) -> QLabel { let h = row.layout().itemAt(0).layout(); QLabel(h.itemAt(h.count() - 1).widget().0) }

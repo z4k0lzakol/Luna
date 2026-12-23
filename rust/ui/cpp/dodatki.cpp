@@ -2,6 +2,8 @@
 #include "most.h"
 #include <private/qobject_p.h>
 #include <private/qmetaobjectbuilder_p.h>
+// Nazwa kontrolki dla czytnika ekranu (podpis stoi obok, w osobnej etykiecie); przycisk z własnym tekstem zostaje.
+E void u_name(void* w, const char* s, size_t n) { auto* q = (QWidget*)w; auto* b = qobject_cast<QAbstractButton*>(q); if (q->accessibleName().isEmpty() && !(b && !b->text().isEmpty())) q->setAccessibleName(QString::fromUtf8(s, n)); }
 E void* u_vbar(void* a) { return reg(((QAbstractScrollArea*)a)->verticalScrollBar()); }
 E void* u_hbar(void* a) { return reg(((QAbstractScrollArea*)a)->horizontalScrollBar()); }
 E double u_dpr(void* w) { return ((QWidget*)w)->devicePixelRatioF(); }

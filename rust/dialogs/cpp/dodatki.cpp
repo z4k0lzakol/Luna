@@ -48,7 +48,7 @@ E void* d_dump(void* w) {
     QJsonArray f{q->windowTitle(), q->width(), q->height(), o}; return new QString(QString::fromUtf8(QJsonDocument(f).toJson(QJsonDocument::Compact)));
 }
 E void* d_pick(void* w, const char* k, const char* t, size_t tn, int n) {   // n-ty element rodzaju k o tekście, podpowiedzi albo opisie pola t
-    QString s = u(t, tn); for (auto& e : elements((QWidget*)w)) { auto* l = qobject_cast<QLineEdit*>(e.w); if (!strcmp(e.k, k) && (s.isEmpty() || e.t == s || e.w->toolTip() == s || (l && l->placeholderText() == s)) && !n--) return reg(e.w); } return nullptr;
+    QString s = u(t, tn); for (auto& e : elements((QWidget*)w)) { auto* l = qobject_cast<QLineEdit*>(e.w); if (!strcmp(e.k, k) && (s.isEmpty() || e.t == s || e.w->toolTip() == s || e.w->accessibleName() == s || (l && l->placeholderText() == s)) && !n--) return reg(e.w); } return nullptr;
 }
 E void d_reveal(void* w) { for (auto* p = ((QWidget*)w)->parentWidget(); p; p = p->parentWidget()) if (auto* s = qobject_cast<QScrollArea*>(p)) { s->ensureWidgetVisible((QWidget*)w); qApp->processEvents(); return; } }
 E int d_scroll(void* w, double f) { for (auto* s : ((QWidget*)w)->findChildren<QScrollArea*>()) if (s->isVisible()) { auto* b = s->verticalScrollBar(); b->setValue(qRound(f * b->maximum())); return b->value(); } return -1; }
