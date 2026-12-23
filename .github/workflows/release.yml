@@ -181,6 +181,32 @@ jobs:
           if (Test-Path $exe) { throw "Odinstalowanie nie usunęło Luny" }
           Write-Host "Instalacja, uruchomienie i odinstalowanie działają."
 
+      - name: Test aktualizacji z Luny 1.0.20 (tak instaluje ją dawny aktualizator)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v1.0.20 --repo $env:GITHUB_REPOSITORY --pattern Luna-Windows-Setup.exe --dir "$env:RUNNER_TEMP\stara"
+          $dir = Join-Path $env:LOCALAPPDATA "Programs\Luna"; $exe = "$dir\Luna.exe"
+          $env:LUNA_NO_WELCOME = "1"; $env:USERPROFILE = "$env:RUNNER_TEMP\luna-home-akt"; New-Item -ItemType Directory -Force $env:USERPROFILE | Out-Null
+          Start-Process "$env:RUNNER_TEMP\stara\Luna-Windows-Setup.exe" -ArgumentList '/VERYSILENT', '/CURRENTUSER', '/NORESTART' -Wait
+          if (-not (Test-Path "$dir\_internal")) { throw "Luna 1.0.20 się nie zainstalowała" }
+          Start-Process $exe -ArgumentList '--luna-smoke-test' -Wait   # zakłada pliki danych dawnej wersji
+          $przed = @(Get-ChildItem $env:USERPROFILE -Force -Filter ".luna*" | ForEach-Object Name); Write-Host "Dane przed: $przed"
+          Start-Process "dist\Luna-${{ steps.ver.outputs.v }}-Windows-Setup.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CLOSEAPPLICATIONS' -Wait
+          if (Test-Path "$dir\_internal") { throw "Zostały biblioteki dawnej Luny" }
+          $env:LUNA_SMOKE_REPORT = "$env:RUNNER_TEMP\akt.txt"
+          $p = Start-Process $exe -ArgumentList '--luna-smoke-test' -PassThru -Wait
+          $r = if (Test-Path $env:LUNA_SMOKE_REPORT) { (Get-Content $env:LUNA_SMOKE_REPORT -Raw).Trim() } else { "" }
+          if ($p.ExitCode -ne 0 -or -not $r.StartsWith("OK ${{ steps.ver.outputs.v }}")) { throw "Luna po aktualizacji nie działa: $r" }
+          foreach ($n in $przed) { if (-not (Test-Path (Join-Path $env:USERPROFILE $n))) { throw "Po aktualizacji zniknęło $n" } }
+          $wpisy = @(Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\* | Where-Object { $_.DisplayName -like 'Luna*' })
+          Write-Host "Wpisy w Windows: $(($wpisy | ForEach-Object { $_.DisplayName + ' ' + $_.DisplayVersion + ' / ' + $_.Publisher }) -join '; ')"
+          if ($wpisy.Count -ne 1) { throw "Powinien być jeden wpis Luny, jest $($wpisy.Count)" }
+          Start-Process "$dir\unins000.exe" -ArgumentList '/VERYSILENT' -Wait; Start-Sleep 3
+          if (Test-Path $exe) { throw "Odinstalowanie po aktualizacji nie usunęło Luny" }
+          Write-Host "Aktualizacja z 1.0.20 działa."
+
       - name: Test samoinstalacji z pliku .zip (Windows)
         shell: pwsh
         run: |
