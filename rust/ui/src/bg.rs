@@ -146,6 +146,7 @@ impl BgFrame {
             if me.key.borrow().is_none() { let k = bg_prepare(&me.w.size(), Some(&me)); *me.key.borrow_mut() = Some(k); }
             me.w.base_showEvent(ev);
         }));
+        w.set_resizeEvent(bind!(me, |e| { if me.key.borrow().is_some() && me.page_color.borrow().is_none() { me.t.start_i(90); } me.w.base_resizeEvent(e); }));   // samo malowanie nie wystarcza: po skoku rozmiaru zostawało stare tło
         w.set_paintEvent(bind!(me, |_e| me.paint()));
         me
     }

@@ -177,6 +177,10 @@ QLineEdit#addr:focus { border:1px solid #4a4a4a; }
 QLineEdit#search { border-radius:24px; padding:0 18px; font-size:16px; background:#1b1b1b; border:1px solid #2d2d2d; color:#e6e6e6; }
 QLineEdit#search:focus { border:1px solid #4a4a4a; }
 QLabel#homeclock { font-size:86px; font-weight:300; color:#f1f1f1; letter-spacing:-3px; }
+QToolButton#moonpick { background:transparent; border:1px solid #2a2a2a; border-radius:12px; padding:7px 7px 9px 7px; color:#a9a9a9; font-size:13px; }
+QToolButton#moonpick:hover { border-color:#4a4a4a; color:#e6e6e6; }
+QToolButton#moonpick:checked { border-color:#e6e6e6; color:#f4f4f4; background:#1a1a1a; }
+QToolButton#moonpick:focus { border-color:#8c8c8c; }
 QLabel#homedate { font-size:16px; color:#8f8f8f; }
 QLabel#homecap { font-size:15px; color:#7d7d7d; }
 QLabel#brand { font-family:"Playfair Display","Playfair","Georgia","Times New Roman",serif; font-size:26px; font-weight:600; color:#f4f4f4; }

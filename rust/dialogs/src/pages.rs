@@ -61,6 +61,7 @@ pub(crate) fn page_look(dlg: &SettingsDialog) -> SmoothScroll {
     let sl = QSlider::new_Orientation(Qt::Orientation::Horizontal); sl.setRange(60, 235); sl.setValue(glass_alpha());
     let (s, br) = (st.clone(), b.clone()); sl.on_valueChanged(move |v| { set_glass_alpha(v); s.settings.set("glass", v); s.save_soon(); br.repaint_panels(); });
     section(&l, "Tło i panele", ""); let (r, v) = block("Tło", ""); v.addWidget(combo); add_row(&l, r); add_row(&l, row("Nieprzezroczystość paneli (szkło)", "", in_column(sl)));
+    crate::moon::moon_section(dlg, &l);
     section(&l, "Ciemny tryb stron", ""); add_row(&l, feature_row(dlg, "dark_pages", " Skrót: Ctrl+Shift+D.")); let (r, v) = block("Strony bez ciemnego trybu", "");
     let ex = wlist(120); add_items(&ex, &st.settings.get("dark_except")); v.addWidget(ex);
     add_left(&v, push("Usuń zaznaczoną (ciemny tryb wróci)", move || { let it = ex.currentItem(); if !it.is_null() { b.set_dark_except(&it.text(), false); take_current(&ex); } })); add_row(&l, r); l.addStretch_i(1);

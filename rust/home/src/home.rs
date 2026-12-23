@@ -15,6 +15,7 @@ thread_local! { static PANE: RefCell<Option<((i64, i64, i64, bool), QPixmap)>> =
 thread_local! { static FAKE: Cell<Option<f64>> = const { Cell::new(None) }; }
 /// Zamraża zegar ekranu głównego (testy obrazów); None – prawdziwy czas.
 #[doc(hidden)] pub fn test_freeze(t: Option<f64>) { FAKE.with(|f| f.set(t)) }
+fn now() -> SystemTime { FAKE.with(|f| f.get()).map_or_else(SystemTime::now, at) }
 fn at(t: f64) -> SystemTime { UNIX_EPOCH + Duration::try_from_secs_f64(t).unwrap_or_default() }
 
 class! {
@@ -119,7 +120,17 @@ impl HomePage {
     /// (do odświeżenia, zegar chodzi) – testy
     #[doc(hidden)] pub fn test_state(&self) -> (bool, bool) { (self.dirty.get(), self.ct.isActive()) }
 
-    fn paint(&self) {
+    fn paint(&self) { self.paint_pane(); self.paint_moon(); }
+    /// Księżyc wybrany w Ustawienia → Wygląd; bez niego nic się nie rysuje.
+    fn paint_moon(&self) {
+        let look = moon_look(); let bright = look.kind == "behind"; if get_attr::<bool>(&self.date, "jasna").is_some_and(|x| *x) != bright {   // data na tle tarczy musi być jaśniejsza; styl zmienia się po malowaniu
+            set_attr(&self.date, "jasna", bright); let d = self.date; single_shot(0, move || if alive(d.0) { d.setStyleSheet(if bright { "color:#d6d6d6" } else { "" }) });
+        }
+        if look.kind == "off" || self.w.width() < 200 || self.w.height() < 200 { return; }
+        let y = |x: &QWidget, dy: i64| x.mapTo(self.w, &QPoint::new_i_i(0, dy)).y() as f64; let g = QWidget(self.grid.0); let p = Pt::aa(&*self.w);
+        draw_moon(&p, &look, &MoonPlace { w: self.w.width() as f64, h: self.w.height() as f64, head_top: y(&self.headbox, 0), head_bottom: y(&self.headbox, self.headbox.height()), tiles_bottom: y(&g, g.height()) }, self.w.dpr(), now());
+    }
+    fn paint_pane(&self) {
         let mode = bg_mode(); if mode != "night" && mode != "stars" { return; }
         let (w, h, d) = (self.w.width(), self.w.height(), self.w.dpr()); if w < 2 || h < 2 { return; } let key = (w, h, (d * 100.0).round() as i64, mode == "stars"); let p = Pt::on(&*self.w);
         let old = PANE.with(|c| c.borrow().clone());
@@ -142,10 +153,11 @@ impl HomePage {
     }
     /// Zegar ekranu głównego: odświeżany raz na minutę (w pełnej minucie) i tylko, gdy ekran jest widoczny.
     pub fn tick_clock(&self) {
-        let now = FAKE.with(|f| f.get()).map_or_else(SystemTime::now, at); let [y, m, d, h, min, sec] = local_parts(now);
+        let now = now(); let [y, m, d, h, min, sec] = local_parts(now);
         let ms = now.duration_since(UNIX_EPOCH).map_or(0, |x| x.subsec_millis()) as i64;
         self.clock.setText(&format!("{h:02}:{min:02}"));
         self.date.setText(&format!("{}, {d} {}", DAYS[(luna_base::days_from_civil(y, m, d) + 3).rem_euclid(7) as usize], MONTHS[(m - 1).clamp(0, 11) as usize]));   // 1970-01-01 to czwartek
+        if min == 0 && moon_look().kind != "off" { self.w.update(); }   // faza przesuwa się o pół stopnia na godzinę
         if self.w.isVisible() { self.ct.start_i(500.max((60 - sec) * 1000 - ms + 30)); }
     }
     fn shown(&self, e: &QShowEvent) {
@@ -216,7 +228,7 @@ impl HomePage {
     fn fit_grid(&self) {
         let n = self.grid.count().max(1); let g = self.grid.gridSize(); let (gw, gh) = (g.width(), g.height());
         let cols = 1.max(n.min(300.max(self.w.width() - 120).div_euclid(gw))); let rows = (n + cols - 1) / cols;
-        self.grid.setFixedSize_i_i(cols * gw + 8, rows.min(4) * gh + 8);
+        self.grid.setFixedSize_i_i(cols * gw + 8, rows.min(4) * gh + 8); if moon_look().kind != "off" { self.w.update(); }
     }
     fn resized(&self, e: &QResizeEvent) {
         self.fit_grid();

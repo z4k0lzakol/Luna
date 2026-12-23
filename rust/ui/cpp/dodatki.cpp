@@ -86,3 +86,8 @@ E void u_tree_align(void* t, int col, int a, int width) { if (width > 0) ((QTree
 E void u_no_auto_default(void* b) { ((QPushButton*)b)->setAutoDefault(false); }
 E int u_spontaneous(void* e) { return ((QEvent*)e)->spontaneous(); }
 E void u_repaint(void* w) { ((QWidget*)w)->repaint(); }
+// --- Księżyc (moon.rs): obraz z pliku jako surowe RGB; zwraca bok kwadratu albo 0 ---
+E int u_rgb(const uchar* d, size_t n, uchar* out, size_t max) {
+    auto i = QImage::fromData(d, int(n)).convertToFormat(QImage::Format_RGB888); int s = i.width(); if (i.isNull() || s != i.height() || size_t(s) * s * 3 > max) return 0;
+    for (int y = 0; y < s; y++) memcpy(out + size_t(y) * s * 3, i.constScanLine(y), size_t(s) * 3); return s;
+}
