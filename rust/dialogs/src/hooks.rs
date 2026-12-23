@@ -109,7 +109,7 @@ impl WebProfile for QWebEngineProfile {
 
 /// Pobierany plik; `state` – `QWebEngineDownloadRequestE::DownloadState`.
 #[derive(Clone, Default)]
-pub struct DownloadInfo { pub name: String, pub path: String, pub state: i64, pub total: i64, pub received: i64 }
+pub struct DownloadInfo { pub name: String, pub path: String, pub state: i64, pub total: i64, pub received: i64, /** Bajty na sekundę (0 – nieznana). */ pub speed: f64 }
 /// Menedżer pobierania (`DOWNLOADS[0]`).
 pub trait Downloads {
     fn folder(&self) -> String;

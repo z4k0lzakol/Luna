@@ -68,6 +68,8 @@ pub trait TabBrowser: HomeBrowser + PageBrowser {
     /// `sync_address()`: pasek adresu i przyciski według bieżącej karty.
     fn sync_address(&self);
     fn update_sidebars_soon(&self);
+    /// Karta przechodzi między ekranem głównym a stroną: `false` – tuż przed zmianą, `true` – zaraz po niej.
+    fn view_change(&self, _t: &Tab, _done: bool) {}
     fn update_page_bg(&self);
     /// `split_focus_changed(karta)`: inna strona podziału jest aktywna.
     fn split_focus_changed(&self, t: &Tab);

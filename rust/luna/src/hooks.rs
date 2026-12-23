@@ -36,7 +36,7 @@ impl TabBrowser for Browser {
     fn on_title(&self, t: &Tab, s: &str) { B::on_title(self, t, s) } fn on_icon(&self, t: &Tab, i: &QIcon) { B::on_icon(self, t, i) } fn on_url(&self, t: &Tab, u: &QUrl) { B::on_url(self, t, u) } fn on_view_url(&self, v: &WebView, u: &QUrl) { B::on_view_url(self, v, u, false) }
     fn on_load_started(&self, t: &Tab, v: &WebView) { B::on_load_started(self, t, v) } fn on_loaded(&self, t: &Tab, ok: bool, v: &WebView) { B::on_loaded(self, t, ok, v) } fn audio_changed(&self) { self.audio.emit(()) }
     fn on_sponsor_skipped(&self, v: &WebView, d: &Dict) { B::on_sponsor_skipped(self, v, d) } fn on_pw(&self, d: &Dict) { B::on_pw(self, d) } fn on_form(&self, v: &WebView, d: &Dict) { luna_tabs::on_form(self, &self.ui.notice, v, d) } fn on_reader(&self, v: &WebView, d: &Dict) { B::on_reader(self, v, d) }
-    fn peek(&self, u: &str, c: &str) { B::peek(self, u, c) } fn sync_address(&self) { B::sync_address(self) } fn update_sidebars_soon(&self) { B::update_sidebars_soon(self) } fn update_page_bg(&self) { B::update_page_bg(self) } fn split_focus_changed(&self, t: &Tab) { if self.is_cur(t) { B::sync_address(self); B::update_page_bg(self); } }
+    fn peek(&self, u: &str, c: &str) { B::peek(self, u, c) } fn sync_address(&self) { B::sync_address(self) } fn update_sidebars_soon(&self) { B::update_sidebars_soon(self) } fn view_change(&self, t: &Tab, done: bool) { if self.is_cur(t) { B::view_change(self, done); } } fn update_page_bg(&self) { B::update_page_bg(self) } fn split_focus_changed(&self, t: &Tab) { if self.is_cur(t) { B::sync_address(self); B::update_page_bg(self); } }
     fn container_color(&self, id: &str) -> Option<String> { B::container_color(self, id) } fn container_name(&self, id: &str) -> String { B::container_name(self, id) } fn group_dialog(&self, t: Option<&Tab>) { B::group_dialog(self, t) }
     fn container_menu(&self, p: &QPoint) { B::container_menu(self, p, None) } fn group_menu(&self, g: &str, p: &QPoint) { B::group_menu(self, g, p) } fn tab_menu(&self, t: &Tab, p: &QPoint) { B::tab_menu(self, t, p) }
     fn switch_side_panel(&self, to: &str, from: i64) { B::switch_side_panel(self, to, from) } fn ai_ask(&self, m: &str) { B::ai_ask(self, m, "") } fn open_read_later_as(&self, it: &Dict, off: bool) { B::open_read_later(self, it, off) }
@@ -77,7 +77,7 @@ struct AbStore(Store);
 impl ab::Store for AbStore { fn settings(&self) -> Dict { self.0.settings.clone() } fn feature(&self, n: &str) -> bool { self.0.feature(n) } fn save_soon(&self) { self.0.save_soon() } }
 struct Files(DownloadManager);
 impl Downloads for Files {
-    fn folder(&self) -> String { self.0.folder() } fn items(&self) -> Vec<DownloadInfo> { self.0.items().iter().map(|r| DownloadInfo { name: r.downloadFileName(), path: self.0.path(r), state: r.state(), total: r.totalBytes(), received: r.receivedBytes() }).collect() }
+    fn folder(&self) -> String { self.0.folder() } fn items(&self) -> Vec<DownloadInfo> { self.0.items().iter().map(|r| DownloadInfo { name: r.downloadFileName(), path: self.0.path(r), state: r.state(), total: r.totalBytes(), received: r.receivedBytes(), speed: self.0.speed(r) }).collect() }
     fn cancel(&self, i: usize) { if let Some(r) = self.0.items().get(i) { r.cancel(); } } fn changed(&self) -> &Signal<()> { &self.0.changed }
 }
 /// Okno ustawień dla stron „Synchronizacja”, „Połączone urządzenia” i „Aktualizacje” (słabo – strona nie podtrzymuje okna).

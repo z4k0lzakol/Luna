@@ -2,7 +2,7 @@
 use crate::hooks::*;
 use luna_core::{qt::*, *};
 use luna_ui::*;
-use std::{cell::Cell, path::Path};
+use std::{cell::Cell, path::Path, rc::Rc};
 use QWebEngineDownloadRequestE::DownloadState::{DownloadCancelled, DownloadCompleted, DownloadInProgress, DownloadInterrupted};
 
 class! { pub struct DownloadsDialog(QDialog) { pub d: LunaDialog, pub list: QListWidget, /** Otwórz, pokaż w folderze, anuluj. */ pub buttons: Cell<[QPushButton; 3]>, icons: QFileIconProvider } }
@@ -13,15 +13,17 @@ impl DownloadsDialog {
         let me = DownloadsDialog::make(d.w, d.clone(), list, Cell::new([QPushButton::null(); 3]), QFileIconProvider::new());
         list.on_itemDoubleClicked(bind!(me, |_i| me.open_file())); list.on_currentRowChanged(bind!(me, |_r| me.update_buttons())); d.panel(&list, "download", "Brak pobranych plików", "Pliki pobrane w tej sesji pojawią się tutaj.");
         let v = d.footer(vec![primary("Otwórz plik", bind!(me, | | me.open_file())), btn("Pokaż w folderze", bind!(me, | | me.open_folder())), btn("Anuluj pobieranie", bind!(me, | | me.cancel()))], vec![btn("Otwórz folder Pobrane", || open_path(&download_dir()))]);
-        me.buttons.set([v[0], v[1], v[2]]); if let Some(m) = downloads() { let id = m.changed().connect(d.w, bind!(me, |_x| me.fill())); d.w.on_finished(move |_| m.changed().disconnect(id)); } me.fill(); me
+        me.buttons.set([v[0], v[1], v[2]]); if let Some(m) = downloads() { let (t, more) = (QTimer::new_Object(&d.w), Rc::new(Cell::new(false))); let mo = more.clone();   // postęp najwyżej 3× na sekundę; co sekundę także bez nowych danych (zanik połączenia)
+            let n = Cell::new(0); t.on_timeout(bind!(me, | | { n.set(n.get() + 1); if mo.replace(false) || n.get() % 3 == 0 && items().iter().any(|r| r.state == DownloadInProgress) { me.fill(); } })); t.start_i(330);
+            let last = Cell::new(String::new()); let id = m.changed().connect(d.w, bind!(me, |_x| { let k = items().iter().map(|r| format!("{}{};", r.path, r.state)).collect::<String>(); if last.replace(k.clone()) == k { more.set(true) } else { me.fill() } })); d.w.on_finished(move |_| m.changed().disconnect(id)); } me.fill(); me
     }
     pub fn fill(&self) {
         let cur = self.list.currentRow(); self.list.clear(); let all = items();
         for r in &all {
             let (tot, got, mut prog) = (r.total, r.received, None);
             let (info, side) = if r.state == DownloadInProgress {
-                prog = Some(if tot > 0 { got as f64 / tot as f64 } else { 0.0 }); let g = human_size(got as f64); let i = if tot > 0 { format!("{g} z {}", human_size(tot as f64)) } else { g };
-                (if i.is_empty() { "zaczynam…".into() } else { i }, if tot > 0 { format!("{}%", got * 100 / tot) } else { String::new() })
+                prog = Some(if tot > 0 { got as f64 / tot as f64 } else { 0.0 }); 
+                (download_text(got, tot, r.speed), if tot > 0 { format!("{}%", got * 100 / tot) } else { String::new() })
             } else {
                 ([(DownloadCompleted, "Gotowe"), (DownloadCancelled, "Anulowane"), (DownloadInterrupted, "Przerwane")].iter().find(|x| x.0 == r.state).map_or("", |x| x.1).to_owned(), if r.state == DownloadCompleted { human_size(if tot != 0 { tot } else { got } as f64) } else { String::new() })
             };

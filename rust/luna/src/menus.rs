@@ -1,6 +1,6 @@
 //! Menu Luny (burger) i jego podmenu, nowe okno.
 use crate::prelude::*;
-use QWebEnginePageE::WebAction as A;
+use {QWebEngineDownloadRequestE::DownloadState as Ds, QWebEnginePageE::WebAction as A};
 
 type Act = fn(&Browser);
 impl Browser {
@@ -33,7 +33,7 @@ impl Browser {
         menu_row_action(m, &menu_search(bind!(me, | | { m2.close(); me.later(0, |b| b.palette()); })));
         let sub = || QMenu::new_Widget(*m); let tip = |t: &'static str| Tile { tip: t, ..Tile::default() }; let on_web = |t: &'static str| Tile { tip: t, enabled: w, ..Tile::default() };
         let r = MenuTiles::new(m); self.tile(&r, "plus", "Nowa karta", |b| { b.new_tab_here(); }, tip("Nowa karta (Ctrl+T)")); self.tile(&r, "window", "Nowe okno", |b| { b.new_window(false); }, tip("Nowe okno (Ctrl+N)")); self.tile(&r, "private", "Prywatne", |b| { b.new_window(true); }, tip("Nowe okno prywatne (Ctrl+Shift+N)"));
-        self.tile(&r, "download", "Pobrane", |b| b.show_downloads(), tip("Pobrane pliki (Ctrl+Shift+Y)")); self.tile(&r, "gear", "Ustawienia", |b| b.open_settings(""), tip("Ustawienia (Ctrl+,)")); self.tile(&r, "exit", "Zakończ", |b| b.quit_all(), tip("Zakończ Lunę")); menu_row_action(m, &r.w);
+        let dl = self.tile(&r, "download", "Pobrane", |b| b.show_downloads(), tip("Pobrane pliki (Ctrl+Shift+Y)")); self.tile(&r, "gear", "Ustawienia", |b| b.open_settings(""), tip("Ustawienia (Ctrl+,)")); self.tile(&r, "exit", "Zakończ", |b| b.quit_all(), tip("Zakończ Lunę")); menu_row_action(m, &r.w); self.menu_downloads(m, dl);
         let pins = self.pins();
         for (k, name) in tool_items().into_iter().filter(|(k, _)| !pins.contains(k) && !["gear", "split", "key", "reader", "star"].contains(&&k[..])) {   // ikony schowane z paska (podział, hasła i czytanie mają stałe miejsca niżej)
             match &k[..] {
@@ -82,11 +82,25 @@ impl Browser {
         // 4. luna
         menu_section(m, "Dostosuj Lunę"); let em = sub(); self.lazy(&em, |b, m| b.extensions_menu(m)); let pm = sub();
         for (k, name) in tool_items() { let a = pm.addAction(&name); a.setCheckable(true); a.setChecked(pins.contains(&k)); a.on_toggled(bind!(me, |on| me.set_pin(&k, on))); }
-        let (tm, hp) = (sub(), sub()); self.tools_menu(&tm, w); self.help_menu(&hp); let r = MenuTiles::new(m);
+        let tm = sub(); self.tools_menu(&tm, w); let r = MenuTiles::new(m);
         self.tile(&r, "grid", "Widgety", |b| b.open_market(), tip("Rynek Widgetów (Ctrl+Shift+E)")); self.tile(&r, "puzzle", "Rozszerzenia", |_| {}, menu("Rozszerzenia", em)); self.tile(&r, "eye", "Kompaktowy", |b| b.toggle_compact(), Tile { checked: Some(self.store.settings.get("compact").truthy()), ..tip("Tryb kompaktowy – pasek adresu schowany (Ctrl+Shift+F)") });
-        self.tile(&r, "pin", "Ikony paska", |_| {}, menu("Ikony na pasku – co ma być widoczne obok adresu", pm)); self.tile(&r, "tools", "Narzędzia", |_| {}, menu("Więcej narzędzi", tm)); self.tile(&r, "help", "Pomoc", |_| {}, menu("Pomoc, przewodnik, skróty, O Lunie", hp)); let snd = f("ui_sounds");
+        self.tile(&r, "pin", "Ikony paska", |_| {}, menu("Ikony na pasku – co ma być widoczne obok adresu", pm)); self.tile(&r, "tools", "Narzędzia", |_| {}, menu("Więcej narzędzi", tm)); let snd = f("ui_sounds");
         self.tile(&r, if snd { "volume" } else { "mute" }, if snd { "Dźwięki" } else { "Wyciszone" }, |b| b.toggle_sounds(), Tile { checked: Some(snd), ..tip(if snd { "Dźwięki interfejsu – kliknij, aby wyciszyć (głośność: Ustawienia → Wygląd)" } else { "Dźwięki interfejsu – kliknij, aby włączyć (głośność: Ustawienia → Wygląd)" }) });
-        menu_row_action(m, &r.w); round_submenus(m);
+        menu_row_action(m, &r.w); let hp = m.addMenu_Icon_s(&glyph("help"), "Pomoc i skróty"); self.help_menu(&hp); round_submenus(m);
+    }
+    /// Trwające pobierania pod pierwszym rzędem kafelków (najwyżej 3); pasek, prędkość i czas zmieniają się, gdy menu jest otwarte.
+    fn menu_downloads(&self, m: &QMenu, tile: QToolButton) {
+        let Some(dm) = downloads() else { return }; let act: Vec<_> = dm.items().into_iter().filter(|r| r.state() == Ds::DownloadInProgress).collect(); if act.is_empty() { return; }
+        let rows: Vec<_> = act.iter().take(3).map(|r| { let (me, m2) = (self, *m); let w = MenuDownload::new(bind!(me, | | { m2.close(); me.later(0, |b| b.show_downloads()); })); menu_row_action(m, &w.w); (*r, w) }).collect();
+        let fill = Rc::new(move || {
+            let (mut tot, mut got) = (0, 0);
+            for (r, w) in &rows {
+                if !alive(w.w.0) || !living(r.0) { continue; } let (t, g) = (r.totalBytes(), r.receivedBytes()); let k = (t > 0).then(|| g as f64 / t as f64); if t > 0 { tot += t; got += g; }
+                match r.state() { Ds::DownloadInProgress => w.set(&r.downloadFileName(), k, &download_text(g, t, dm.speed(r))), Ds::DownloadCompleted => w.set(&r.downloadFileName(), Some(1.0), "Gotowe"), _ => w.set(&r.downloadFileName(), k, "Przerwane") }
+            }
+            if alive(tile.0) { tile.setIcon(&download_icon(Some(if tot > 0 { got as f64 / tot as f64 } else { 0.05 }), false)); }
+        });
+        fill(); let t = QTimer::new_Object(&tile); t.on_timeout(move || fill()); t.start_i(300);
     }
     /// „Karty z innych urządzeń”: z synchronizacji i z połączonych urządzeń.
     fn other_devices(&self, m: &QMenu) {

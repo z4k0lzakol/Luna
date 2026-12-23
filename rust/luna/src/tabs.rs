@@ -111,11 +111,12 @@ impl Browser {
     pub fn on_tab_changed(&self, i: i64) {
         let prev = self.s.prev.borrow().as_ref().and_then(|w| w.up()).filter(|p| self.has(p)); let old = self.s.preview.borrow().clone(); if let Some(p) = old { p.w.hide(); }
         if let Some(p) = &prev { p.last_active.set(now()); self.snap(p); if self.saving() && self.tab(i).is_some_and(|t| t != *p) { for v in p.views() { safe_js(&v.w, PAUSE_VIDEO_JS); } } }   // na baterii film w opuszczonej karcie się zatrzymuje
+        let cross = match (&prev, self.tab(i)) { (Some(p), Some(t)) => p.on_home() != (t.on_home() && t.pending.borrow().is_empty()), _ => false }; if cross { self.view_change(false); }
         if let Some(t) = self.tab(i) {
             self.ui.stack.setCurrentIndex(i); if prev.as_ref() != Some(&t) { *self.s.before_last.borrow_mut() = prev.as_ref().map_or_else(W::none, |p| p.weak()); } *self.s.prev.borrow_mut() = Some(t.weak());
             if t.asleep.get() || !t.pending.borrow().is_empty() { t.wake(); self.decorate(&t); } t.last_active.set(now());
         }
-        if self.parts.get().is_none() { return; } self.sync_address(); self.refresh_close_icons(); self.update_sidebars_soon(); self.slot.hide(); self.tabs_changed(); let ai = self.ai(); if ai.w.isVisible() { ai.update_ctx(); }
+        if self.parts.get().is_none() { return; } if cross { self.view_change(true); } self.sync_address(); self.refresh_close_icons(); self.update_sidebars_soon(); self.slot.hide(); self.tabs_changed(); let ai = self.ai(); if ai.w.isVisible() { ai.update_ctx(); }
     }
     pub fn on_tab_moved(&self, a: i64, z: i64) { let s = self.ui.stack; let w = s.widget(a); s.removeWidget(w); s.insertWidget(z, w); s.setCurrentIndex(self.bar().currentIndex()); self.tabs_changed(); }
     pub fn decorate(&self, t: &Tab) {

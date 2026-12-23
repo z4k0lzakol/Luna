@@ -70,3 +70,13 @@ pub fn human_size(n: f64) -> String {
     for u in ["MB", "GB"] { if n < 1024.0 || u == "GB" { return format!("{n:.1} {u}").replace('.', ","); } n /= 1024.0; }
     String::new()
 }
+/// Czas do końca słownie: „8 s”, „3 min”, „1 godz. 20 min”.
+pub fn left_text(s: f64) -> String {
+    let s = s.ceil().max(1.0) as i64; if s < 60 { return format!("{s} s"); } let m = (s + 30) / 60; if m < 60 { return format!("{m} min"); }
+    if m % 60 == 0 { format!("{} godz.", m / 60) } else { format!("{} godz. {} min", m / 60, m % 60) }
+}
+/// Opis trwającego pobierania: „12,0 MB z 40,0 MB  ·  3,2 MB/s  ·  zostało 9 s”; `speed` w bajtach na sekundę (0 – nieznana).
+pub fn download_text(got: i64, total: i64, speed: f64) -> String {
+    let g = human_size(got as f64); let mut v = vec![if g.is_empty() { "zaczynam…".to_owned() } else if total > 0 { format!("{g} z {}", human_size(total as f64)) } else { g }];
+    if speed >= 1.0 { v.push(format!("{}/s", human_size(speed))); if total > got && got > 0 { let s = (total - got) as f64 / speed; if s < 172800.0 { v.push(format!("zostało {}", left_text(s))); } } } v.join("  ·  ")
+}

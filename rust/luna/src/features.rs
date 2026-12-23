@@ -53,6 +53,14 @@ impl Browser {
     /// Panele boczne zawsze na tle Luny (gwiazdy / czerń) – także obok stron WWW.
     pub fn update_page_bg(&self) { self.ui.bg.set_page_color(None, None); }
     pub fn update_sidebars_soon(&self) { self.ui.sb_t.start_i(40); }
+    /// Przejście ekran główny ↔ strona. Przed zmianą: obraz obecnego widoku kładzie się na wierzch. Po zmianie: panele boczne
+    /// od razu dostają docelowy układ (bez przeskoku o ich szerokość), a obraz miękko znika – silnik ma czas narysować stronę.
+    pub fn view_change(&self, done: bool) {
+        if self.parts.get().is_none() || !self.s.laid.get() || !self.w.isVisible() { return; }
+        if done { self.update_sidebars(None); if let Some(c) = &*self.s.cover.borrow() { c.go(); } return; }
+        if !feature_on("animations") || self.s.cover.borrow().as_ref().is_some_and(|c| c.waiting()) { return; }
+        let bf = self.ui.bg.w; let pm = bf.grab(); let old = self.s.cover.replace(None); if let Some(c) = old { c.drop_now(); } if !pm.isNull() { *self.s.cover.borrow_mut() = Some(FadeCover::new(&bf, &pm)); }
+    }
 
     // --- tryb skupienia: bez paska kart, paneli i powiadomień komunikatorów; cichy dźwięk na koniec ---
     pub fn focusing(&self) -> bool { self.s.focus_until.get() > now() }
@@ -134,11 +142,11 @@ impl Browser {
         let on = self.web().is_some_and(|v| { let h = host_of(&v.url()); !h.is_empty() && self.store.items().iter().any(|b| host_of(&b.get("url").s()) == h) }); self.ui.star.setIcon(&glyph(if on { "starfill" } else { "star" }));
     }
     pub fn toggle_assistant(&self) {
-        if !self.feature("assistant") { return; } let (p, o) = (self.ai(), self.apps()); let show = !p.w.isVisible(); if show && o.w.isVisible() { o.w.hide(); self.ui.apps.setIcon(&glyph("chat")); }   // jeden panel boczny naraz
+        if !self.feature("assistant") { return; } let (p, o) = (self.ai(), self.apps()); let show = !p.w.isVisible(); if show && o.w.isVisible() { return self.switch_side_panel("assistant", 1); }   // jeden panel boczny naraz
         self.slide(0, show); self.ui.ai.setIcon(&glyph(if show { "assistantfill" } else { "assistant" })); if show { p.ensure(); } self.update_sidebars_soon();
     }
     pub fn toggle_webapps(&self) {
-        if !self.feature("webapps") { return; } let (p, o) = (self.apps(), self.ai()); let show = !p.w.isVisible(); if show && o.w.isVisible() { o.w.hide(); self.ui.ai.setIcon(&glyph("assistant")); }
+        if !self.feature("webapps") { return; } let (p, o) = (self.apps(), self.ai()); let show = !p.w.isVisible(); if show && o.w.isVisible() { return self.switch_side_panel("webapps", 0); }
         self.slide(1, show); self.ui.apps.setIcon(&glyph(if show { "chatfill" } else { "chat" })); if show { p.ensure(); } self.update_sidebars_soon();
     }
     pub fn side_w(&self) -> i64 { ((self.w.width() as f64 * 0.27) as i64).clamp(320, 440) }   // jak w filmie: ~27% szerokości okna
@@ -153,6 +161,7 @@ impl Browser {
     fn slide(&self, i: usize, show: bool) {
         let p = if i == 0 { self.ai() } else { self.apps() }.w; let old = self.s.slide_tw.borrow()[i].clone(); if let Some(t) = old { t.stop(true); }
         let tgt = self.side_w(); if !self.s.laid.get() || !self.w.isVisible() || p.isVisible() == show || !feature_on("animations") { p.setVisible(show); p.setFixedWidth(tgt); return; }
+        if self.cur().is_some_and(|t| t.on_home()) { return self.slide_home(i, p, show, tgt); }
         let bf = &self.ui.bg; let full = bf.w.width(); let mut cover = QWidget::null();
         let (g, pm, x0, x1) = if show { p.setFixedWidth(tgt); p.show(); bf.w.layout().activate(); let (g, pm) = (p.geometry(), p.grab()); cover = bg_patch(bf, &g); let x = g.x(); (g, pm, full, x) }   // w miejscu panelu tło, a nad nim wjeżdża obraz panelu
             else { let (g, pm) = (p.geometry(), p.grab()); p.hide(); let x = g.x(); (g, pm, x, full) };
@@ -160,6 +169,21 @@ impl Browser {
         let (y, me) = (g.y(), self); let done: Rc<dyn Fn()> = Rc::new(bind!(me, | | { lab.deleteLater(); if !cover.is_null() { cover.deleteLater(); } me.update_sidebars_soon(); }));
         let t = Tween::new(&self.w, move |k| lab.move_i_i((x0 as f64 + (x1 - x0) as f64 * k) as i64, y), 300, Some(done)); let old = self.s.slide_tw.borrow_mut()[i].replace(t.clone()); if let Some(o) = old { o.w.deleteLater(); }
         t.start(); ui_sound(if show { "panel_open" } else { "panel_close" }, 0.6, 0);
+    }
+    /// To samo nad ekranem głównym: on nie jest stroną WWW, więc może zwężać się w każdej klatce – zegar, wyszukiwarka i kafelki
+    /// płyną razem z panelem (zamiast przeskoczyć od razu na nowe miejsce).
+    fn slide_home(&self, i: usize, p: QWidget, show: bool, tgt: i64) {
+        let bf = self.ui.bg.w; let body = QHBoxLayout(bf.layout().0); let room = move |x: i64| body.setContentsMargins(0, 0, x, 0); let me = self;
+        let (mv, done): (QWidget, Rc<dyn Fn()>) = if show {   // na czas ruchu panel jest poza układem okna; miejsce robi mu margines
+            p.setFixedWidth(tgt); body.removeWidget(p); p.setGeometry_i_i_i_i(bf.width(), 0, tgt, bf.height()); p.show(); p.raise_();
+            (p, Rc::new(bind!(me, | | { room(0); body.insertWidget(4 + i as i64, p); me.update_sidebars_soon(); })))
+        } else {
+            let (g, pm) = (p.geometry(), p.grab()); p.hide(); room(tgt); let l = QLabel::new_Widget(bf); l.setPixmap(&pm); l.setAttribute_WidgetAttribute_b(Qt::WidgetAttribute::WA_TransparentForMouseEvents, true); l.setGeometry(&g); l.show(); l.raise_();
+            (QWidget(l.0), Rc::new(bind!(me, | | { l.deleteLater(); room(0); me.update_sidebars_soon(); })))
+        };
+        self.update_sidebars(None);   // panele z widgetami zwijają się lub rozwijają w tym samym czasie
+        let t = Tween::new(&self.w, move |k| { let x = (tgt as f64 * if show { k } else { 1.0 - k }).round() as i64; room(x); mv.setGeometry_i_i_i_i(bf.width() - x, 0, tgt, bf.height()); }, 300, Some(done));
+        let old = self.s.slide_tw.borrow_mut()[i].replace(t.clone()); if let Some(o) = old { o.w.deleteLater(); } t.start(); ui_sound(if show { "panel_open" } else { "panel_close" }, 0.6, 0);
     }
     /// Link logowania usługi AI (np. claude.ai/magic-link z e-maila) → otwiera się w panelu AI, nie w karcie, żeby to panel był
     /// zalogowany. true – link przejęty.

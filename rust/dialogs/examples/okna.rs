@@ -77,7 +77,7 @@ impl WebProfile for Prof {
 fn dfolder() -> String { home().replace('/', "\\") + "\\Downloads" }
 impl Downloads for Dl {
     fn folder(&self) -> String { dfolder() }
-    fn items(&self) -> Vec<DownloadInfo> { self.l.borrow().iter().map(|x| DownloadInfo { name: x.at(0).s(), path: format!("{}\\{}", dfolder().replace('/', "\\"), x.at(0).s()), state: x.at(1).i(), total: x.at(2).i(), received: x.at(3).i() }).collect() }
+    fn items(&self) -> Vec<DownloadInfo> { self.l.borrow().iter().map(|x| DownloadInfo { name: x.at(0).s(), path: format!("{}\\{}", dfolder().replace('/', "\\"), x.at(0).s()), state: x.at(1).i(), total: x.at(2).i(), received: x.at(3).i(), ..DownloadInfo::default() }).collect() }
     fn cancel(&self, i: usize) { log(list!["anuluj", self.l.borrow().at(i as i64).at(0)]) }
     fn changed(&self) -> &Signal<()> { &self.ch }
 }

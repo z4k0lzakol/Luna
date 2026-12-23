@@ -217,7 +217,7 @@ impl Browser {
         drop_submenus(m); m.clear(); let Some(dm) = downloads() else { return };
         for r in dm.items().into_iter().take(8) {
             let (st, tot, got) = (r.state(), r.totalBytes(), r.receivedBytes());
-            let info = match st { Ds::DownloadInProgress => if tot > 0 { format!("{}%", got * 100 / tot) } else { format!("{} KB", got / 1024) }, Ds::DownloadCompleted => "gotowe".into(), Ds::DownloadCancelled => "anulowane".into(), Ds::DownloadInterrupted => "przerwane".into(), _ => String::new() };
+            let info = match st { Ds::DownloadInProgress => if tot > 0 { format!("{}%  ·  {}", got * 100 / tot, download_text(got, tot, dm.speed(&r))) } else { download_text(got, tot, dm.speed(&r)) }, Ds::DownloadCompleted => "gotowe".into(), Ds::DownloadCancelled => "anulowane".into(), Ds::DownloadInterrupted => "przerwane".into(), _ => String::new() };
             let sm = m.addMenu_Icon_s(&glyph("download"), &format!("{}   ·   {info}", cut(&r.downloadFileName(), 40))); let p = dm.path(&r); let p2 = p.clone(); self.act(&sm, "external", "Otwórz", "", st == Ds::DownloadCompleted, move |_| open_file(&p));
             self.act(&sm, "folder", "Pokaż w folderze", "", true, move |_| show_in_folder(&p2)); if st == Ds::DownloadInProgress { self.act(&sm, "close", "Anuluj", "", true, move |_| r.cancel()); }
         }

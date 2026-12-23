@@ -78,6 +78,11 @@ impl HomePage {
         let recent = QListWidget::new(); recent.setObjectName(b"recent");
         recent.setIconSize(&QSize::new_i_i(38, 38)); QListView(recent.0).setSpacing(6);
         lay.addWidget_Widget_i(recent, 2); recent.hide();
+        grid.viewport().setMouseTracking(true); grid.viewport().installEventFilter(w);   // rączka tylko nad kafelkiem
+        w.set_eventFilter(move |o, e| {
+            if alive(grid.0) && o.0 == grid.viewport().0 && e.type_() == 5 {   /* MouseMove */ if grid.itemAt(&QMouseEvent(e.0).position().toPoint()).is_null() { grid.viewport().unsetCursor(); } else { hand(&grid.viewport()); } }
+            w.base_eventFilter(o, e)
+        });
         grid.viewport().setAutoFillBackground(false); recent.viewport().setAutoFillBackground(false);
 
         let me = HomePage::make(w, Signal::new(), store.clone(), headbox, clock, date, single(&w), search, count, grid, recent, seg_btns,

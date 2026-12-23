@@ -118,15 +118,20 @@ impl Tab {
     }
     /// Strona z zapytaniem POST (np. obraz do Google Lens).
     pub fn load_request(&self, req: &QWebEngineHttpRequest) {
-        self.pending.borrow_mut().clear(); let v = self.ensure_main(); v.w.load_WebEngineHttpRequest(req); self.w.setCurrentWidget(v.w); self.sidebars_soon();
+        self.pending.borrow_mut().clear(); let v = self.ensure_main(); v.w.load_WebEngineHttpRequest(req); self.swap(&v.w); self.sidebars_soon();
     }
     /// Przyjmuje gotową stronę z innej karty (bez przeładowania).
     pub fn adopt_view(&self, v: &WebView) {
         v.set_owner(Some(TabLink::new(self))); self.set_main(Some(v.clone())); self.w.addWidget(v.w); self.w.setCurrentWidget(v.w);
         if let Some(b) = self.browser() { b.on_title(self, &v.w.title()); b.on_icon(self, &v.icon()); }
     }
-    pub fn show_home(&self) { self.w.setCurrentWidget(self.home.w); self.sidebars_soon(); }
-    pub fn show_web(&self) { if let Some(w) = self.web_widget() { self.w.setCurrentWidget(w); } }
+    pub fn show_home(&self) { self.swap(&self.home.w); self.sidebars_soon(); }
+    pub fn show_web(&self) { if let Some(w) = self.web_widget() { self.swap(&w); } }
+    /// Zmiana widoku karty; przejście ekran główny ↔ strona bez przeskoku układu okna.
+    fn swap(&self, to: &QWidget) {
+        let b = if (to.0 == self.home.w.0) != self.on_home() { self.browser() } else { None };
+        if let Some(b) = &b { b.view_change(self, false); } self.w.setCurrentWidget(*to); if let Some(b) = &b { b.view_change(self, true); }
+    }
     pub fn on_home(&self) -> bool { self.w.currentWidget().0 == self.home.w.0 }
 
     /// Zabiera główną stronę z zamykanej karty (`_remember_closed`): widok bez rodzica i bez właściciela, gotowy do uśpienia

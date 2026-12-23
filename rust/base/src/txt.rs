@@ -71,8 +71,10 @@ QFrame#optcard:hover { border:1px solid #333333; }
 QLabel#tileicon { background:#1f1f1f; border-radius:10px; }
 QLabel#emptyicon { background:#161616; border:1px solid #262626; border-radius:28px; }
 QLabel#seclabel { color:#7d7d7d; font-size:11px; font-weight:600; letter-spacing:1px; }
-QLabel#menusec { color:#7d7d7d; font-size:11px; font-weight:700; letter-spacing:1.3px; padding:10px 12px 4px 12px; }
-QFrame#menusearchrow { background:#1b1b1b; border:1px solid #2d2d2d; border-radius:18px; margin:2px 2px 8px 2px; }
+QLabel#menusec { color:#7d7d7d; font-size:11px; font-weight:700; letter-spacing:1.3px; padding:12px 10px 4px 6px; }
+QFrame#menusearchrow { background:#1b1b1b; border:1px solid #2d2d2d; border-radius:12px; margin:0px 0px 6px 0px; }
+QFrame#menudl { background:#161616; border:1px solid #262626; border-radius:12px; margin:2px 0px 2px 0px; }
+QFrame#menudl:hover { background:#1a1a1a; border:1px solid #3a3a3a; }
 QFrame#menusearchrow:hover { border:1px solid #4a4a4a; background:#1e1e1e; }
 QSizeGrip { background:transparent; width:16px; height:16px; }
 QRadioButton { background:transparent; spacing:8px; }
@@ -210,8 +212,8 @@ QFrame#tabpop { background:#121212; border:1px solid #2c2c2c; }
 QToolButton#logo { background:transparent; border-radius:8px; padding:0; }
 QToolButton#logo:hover { background:#1f1f1f; }
 QLabel#privchip { background:#2b1f3d; color:#d9c7ff; border-radius:10px; font-size:11px; font-weight:600; }
-QMenu#burger { background:#121212; border:1px solid #262626; border-radius:16px; padding:10px; min-width:470px; }
-QMenu#burger::item { padding:6px 28px 6px 10px; border-radius:8px; color:#e6e6e6; }
+QMenu#burger { background:#121212; border:1px solid #262626; border-radius:16px; padding:10px; min-width:470px; menu-scrollable:1; }
+QMenu#burger::item { padding:6px 12px 6px 10px; border-radius:8px; color:#e6e6e6; }
 QMenu#burger::item:selected { background:#1f1f1f; color:#ffffff; }
 QMenu#burger::separator { height:1px; background:#222222; margin:6px 8px; }
 QMenu#lunasub { background:#121212; border:1px solid #262626; border-radius:14px; padding:8px; }

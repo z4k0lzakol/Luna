@@ -159,3 +159,23 @@ pub fn soft_reveal(widgets: &[QWidget], delay: i64, gap: i64, ms: i64, pops: f64
 mod t { use super::*;
     #[test] fn podzial() { assert_eq!(split_plan(&[1000]), None); assert_eq!(split_plan(&[500, 501]), Some((vec![1000, 1], vec![500, 501]))); assert_eq!(split_plan(&[300, 500, 201]), Some((vec![375, 625, 1], vec![333, 333, 335]))); }
 }
+
+class! {
+    /// Obraz widoku leżący na wierzchu, który po `go()` miękko znika (przejście między widokami bez przeskoku).
+    pub struct FadeCover(QWidget) { pm: QPixmap, a: Cell<f64>, started: Cell<bool> }
+}
+impl FadeCover {
+    pub fn new(parent: &QWidget, pm: &QPixmap) -> FadeCover {
+        let w = sub_widget("FadeCover", *parent); w.setAttribute(Qt::WidgetAttribute::WA_TransparentForMouseEvents); w.setGeometry(&parent.rect());
+        let me = FadeCover::make(w, pm.clone(), Cell::new(1.0), Cell::new(false));
+        w.set_paintEvent(bind!(me, |_e| { let p = crate::Pt::on(&me.w); p.setOpacity(me.a.get()); p.drawPixmap_i_i_Pixmap(0, 0, &me.pm); })); w.show(); w.raise_(); me
+    }
+    /// Zmiana widoku jeszcze trwa.
+    pub fn waiting(&self) -> bool { alive(self.w.0) && !self.started.get() }
+    pub fn drop_now(&self) { if alive(self.w.0) { self.w.hide(); self.w.deleteLater(); } }
+    pub fn go(&self) {
+        if !self.waiting() { return; } self.started.set(true); self.w.raise_(); let me = self.weak();
+        single_shot(50, move || { let Some(me) = me.up() else { return }; if !alive(me.w.0) { return; } let m = me.weak(); let m2 = m.clone();   // chwila na pierwszą klatkę strony
+            let t = Tween::new(&me.w, move |k| if let Some(c) = m.up() { c.a.set(1.0 - k); c.w.update(); }, 170, Some(Rc::new(move || if let Some(c) = m2.up() { c.drop_now(); }))); set_attr(&me.w, "_fade", t.clone()); t.start(); });
+    }
+}
