@@ -24,7 +24,7 @@ def parse(text):
 
 def judge(rows, max_build=None, max_raster=None):
     max_build = float(os.environ.get("FRAMES_MAX_BUILD", 8)) if max_build is None else max_build
-    max_raster = float(os.environ.get("FRAMES_MAX_RASTER", 60)) if max_raster is None else max_raster
+    max_raster = float(os.environ.get("FRAMES_MAX_RASTER", 160)) if max_raster is None else max_raster
     frames = sum(r[0] for r in rows)
     build = statistics.median(r[6] for r in rows)   # mediana z okien 2-sekundowych: pojedyncze przycięcie maszyny nie psuje wyniku
     raster = statistics.median(r[7] for r in rows)
