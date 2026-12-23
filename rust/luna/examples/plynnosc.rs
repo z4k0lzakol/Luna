@@ -7,6 +7,8 @@ fn klatki(ms: u64, mut f: impl FnMut(u64)) -> Vec<f64> {
     let t = Instant::now(); let mut v = vec![]; let mut n = 0;
     while t.elapsed() < Duration::from_millis(ms) { let k = Instant::now(); f(n); testy::flush(); QCoreApplication::processEvents(); let d = k.elapsed().as_secs_f64() * 1000.0; if d > 0.7 { v.push(d); } n += 1; std::thread::sleep(Duration::from_micros(500)); } v
 }
+/// Klatki razem z samym kliknięciem (pierwsza klatka).
+fn klik(ms: u64, f: impl FnOnce()) -> Vec<f64> { let mut f = Some(f); klatki(ms, move |_| if let Some(f) = f.take() { f() }) }
 fn wypisz(co: &str, mut v: Vec<f64>) {
     v.sort_by(f64::total_cmp); if v.is_empty() { println!("{co:34} bez pracy"); return; } let q = |x: f64| v[((v.len() - 1) as f64 * x) as usize]; let (wolne, zle) = (v.iter().filter(|x| **x > 8.3).count(), v.iter().filter(|x| **x > 16.7).count());
     println!("{co:34} klatek {:4}  średnia {:5.1}  mediana {:5.1}  95% {:5.1}  najgorsza {:6.1}  >8 ms: {wolne:3}  >16 ms: {zle:3}", v.len(), v.iter().sum::<f64>() / v.len() as f64, q(0.5), q(0.95), v[v.len() - 1]);
@@ -22,16 +24,16 @@ fn go() {
     let b = luna_app::start::open_main(); if std::env::var("QT_QPA_PLATFORM").is_ok_and(|p| p == "windows") { b.w.showNormal(); b.w.move_i_i(0, 0); b.w.lower(); } b.w.resize_i_i(1536, 816); klatki(2500, |_| {}); let h = b.host(); println!("okno {}×{} skala {} ekran {} ms/klatkę, widżetów z lewej {} z prawej {}", b.w.width(), b.w.height(), b.w.dpr(), frame_ms(), h.left.frames().len(), h.right.frames().len());
     let dom = b.cur().unwrap(); for s in [&h.left, &h.right] { s.set_user_collapsed(true); } b.update_sidebars(None); klatki(700, |_| {});
     wypisz("spoczynek", klatki(1500, |_| {}));
-    for (co, c) in [("panel widgetów: wysuwanie", false), ("panel widgetów: chowanie", true)] { h.left.set_user_collapsed(c); b.update_sidebars(Some("left")); wypisz(co, klatki(900, |_| {})); }
+    for (co, c) in [("panel widgetów: wysuwanie", false), ("panel widgetów: chowanie", true)] { wypisz(co, klik(900, || { h.left.set_user_collapsed(c); b.update_sidebars(Some("left")); })); }
     for s in [&h.left, &h.right] { s.set_user_collapsed(false); } b.update_sidebars(None); klatki(700, |_| {});
-    for (co, i) in [("komunikatory", 1), ("asystent", 0)] { for r in ["otwieranie", "zamykanie"] { if i == 1 { b.toggle_webapps() } else { b.toggle_assistant() } wypisz(&format!("{co}: {r}"), klatki(700, |_| {})); } klatki(500, |_| {}); }
-    if let Some(f) = h.left.frames().into_iter().chain(h.right.frames()).max_by_key(|f| f.w.height()) { for r in ["zwijanie", "rozwijanie"] { f.toggle(); wypisz(&format!("widget {}: {r}", f.wid), klatki(500, |_| {})); } }
+    for (co, i) in [("komunikatory", 1), ("asystent", 0)] { for r in ["otwieranie", "zamykanie"] { wypisz(&format!("{co}: {r}"), klik(700, || if i == 1 { b.toggle_webapps() } else { b.toggle_assistant() })); } klatki(500, |_| {}); }
+    if let Some(f) = h.left.frames().into_iter().chain(h.right.frames()).max_by_key(|f| f.w.height()) { for r in ["zwijanie", "rozwijanie"] { wypisz(&format!("widget {}: {r}", f.wid), klik(500, || f.toggle())); } }
     let sb = h.right.scroll.w.vbar(); let a1 = FluidAnimation::new(&sb, "value", &sb); a1.set_duration(600); a1.set_start(0i64); a1.set_end(sb.maximum()); a1.start(); wypisz(&format!("przewijanie widgetów ({} px)", sb.maximum()), klatki(700, |_| {})); sb.setValue(0);
     b.new_tab(NewTab { activate: true, ..Default::default() }).go(&u); klatki(1500, |_| {}); let s = b.cur().unwrap();
-    b.activate(&dom); wypisz("strona → ekran główny", klatki(900, |_| {})); b.activate(&s); wypisz("ekran główny → strona", klatki(900, |_| {}));
-    b.toggle_webapps(); wypisz("komunikatory przy stronie", klatki(700, |_| {})); b.toggle_webapps(); wypisz("komunikatory przy stronie: koniec", klatki(700, |_| {}));
-    b.new_tab(NewTab { activate: true, ..Default::default() }); wypisz("nowa karta", klatki(900, |_| {}));
-    b.show_burger(); wypisz("menu Luny", klatki(500, |_| {})); b.ui.burger_m.close(); klatki(300, |_| {});
+    wypisz("strona → ekran główny", klik(900, || { b.activate(&dom); })); wypisz("ekran główny → strona", klik(900, || { b.activate(&s); }));
+    wypisz("komunikatory przy stronie", klik(700, || b.toggle_webapps())); wypisz("komunikatory przy stronie: koniec", klik(700, || b.toggle_webapps()));
+    wypisz("nowa karta", klik(900, || { b.new_tab(NewTab { activate: true, ..Default::default() }); }));
+    wypisz("menu Luny", klik(500, || b.show_burger())); b.ui.burger_m.close(); klatki(300, |_| {});
     let w = b.w; wypisz("zmiana rozmiaru okna", klatki(800, |n| if n % 4 == 0 { w.resize_i_i(1536 - (n as i64 % 200), 816) })); klatki(500, |_| {});
     b.w.close(); klatki(500, |_| {});
 }
