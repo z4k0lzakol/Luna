@@ -1,6 +1,6 @@
 //! Zakreślenia i notatki na stronach: zapis tekstu z kontekstem (prefiks/sufiks), odtwarzane po powrocie na stronę.
 use crate::*;
-use luna_base::{data_file, frozen_data, json_dumps, load_json, now, sync_touch, txt, write_text};
+use luna_base::{data_file, frozen_data, good_highlights, json_dumps, load_json, now, sync_touch, text_bytes, txt, write_file};
 use luna_core::*;
 use std::cell::RefCell;
 
@@ -12,13 +12,13 @@ impl Highlights {
     pub fn key(url: &str) -> String { Self::key_by(url, clean_url) }
     pub fn data() -> Dict {
         if let Some(d) = DATA.with(|d| d.borrow().clone()) { return d; }
-        let d = load_json(&data_file(".luna_zakreslenia.json"), Dict::new(), true).d(); DATA.with(|x| *x.borrow_mut() = Some(d.clone())); d
+        let d = good_highlights(&load_json(&data_file(".luna_zakreslenia.json"), Dict::new(), true).d()); DATA.with(|x| *x.borrow_mut() = Some(d.clone())); d
     }
     /// `Highlights._data = d` (dane z synchronizacji); zapis osobno.
     pub fn set_data(d: Dict) { let old = DATA.with(|x| x.borrow_mut().replace(d)); drop(old); }
     pub fn save() {
         if frozen_data() { return; }
-        let (f, tmp) = (data_file(".luna_zakreslenia.json"), data_file(".luna_zakreslenia.tmp")); let _ = write_text(&tmp, &json_dumps(&Self::data().into(), None)).and_then(|_| std::fs::rename(&tmp, &f)); sync_touch();
+        let (f, tmp) = (data_file(".luna_zakreslenia.json"), data_file(".luna_zakreslenia.tmp")); let _ = write_file(&f, text_bytes(&json_dumps(&Self::data().into(), None)).as_bytes(), &tmp); sync_touch();
     }
     pub fn for_url(url: &str) -> List {
         let d = Self::data(); let (new, old) = (Self::key(url), Self::key_by(url, clean_url_old));

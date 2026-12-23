@@ -2,7 +2,7 @@
 //! Luna Link. Każdy komputer zapisuje własny zaszyfrowany plik w folderze synchronizowanym przez OneDrive / Dysk Google /
 //! Dropbox, a czyta pliki pozostałych; ten sam ładunek idzie przez Luna Link w sieci domowej.
 use crate::{bookmarks::Bookmarks, crypto::{backup_decrypt, backup_encrypt}, http::hex, link::Peer, util::{now_i, os_text, random, v_int, write_replace}, vault::vault};
-use luna_base::{json_dumps, load_failed, load_failed_discard, txt};
+use luna_base::{good_highlights, good_rows, good_settings, json_dumps, load_failed, load_failed_discard, txt};
 use luna_core::{Dict, List, Signal, V, dict};
 use std::{cell::{Cell, RefCell}, collections::HashSet, fs, path::PathBuf, rc::Rc, time::UNIX_EPOCH};
 
@@ -70,7 +70,8 @@ impl Sync {
                 // pierwszy raz widziana pusta (albo domyślna) kolekcja nie jest „nowsza” – świeża instalacja nie może przy
                 // pierwszej synchronizacji nadpisać zakładek i kafelków na drugim urządzeniu
                 let fresh = s.is_empty() && (!val.truthy() || (&*k == "tiles" && val == txt::DEFAULTS()));
-                s = dict! {"hash" => h, "mtime" => if fresh { 0 } else { now_i() }}; state.set(&k, &s);
+                s = dict! {"hash" => h, "mtime" => if fresh { 0 } else { now_i().max(v_int(&s.get("mtime")).saturating_add(1)) }};   // + 1: po danych z urządzenia z zegarem w przyszłości zmiana zrobiona tutaj i tak jest nowsza
+                state.set(&k, &s);
             }
             out.set(&k, s.get("mtime"));
         }
@@ -95,7 +96,7 @@ impl Sync {
     // --- dane z innych komputerów ---
     pub fn read_all(&self) {
         if !self.enabled() { return; }
-        let seen = self.cfg().sub("seen"); let me = self.cfg().get("device").s(); let Ok(dir) = fs::read_dir(self.folder()) else { return };
+        self.error.borrow_mut().clear(); let seen = self.cfg().sub("seen"); let me = self.cfg().get("device").s(); let Ok(dir) = fs::read_dir(self.folder()) else { return };
         for e in dir.flatten() {
             let f = e.file_name().to_string_lossy().into_owned(); if !f.ends_with(".lunasync") || f.starts_with(&me) { continue; }
             let mt = fs::metadata(e.path()).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map_or(0, |d| d.as_nanos() as i64);
@@ -130,7 +131,7 @@ impl Sync {
             if only.is_some_and(|o| !o.contains(&&*k)) || !local.has(&k) { continue; }
             let mine = local.get(&k); if std::mem::discriminant(&mine) != std::mem::discriminant(&val) { continue; }
             let mut val = clean(&k, &val); let (lt, mut rt) = (v_int(&state.get(&k).get("mtime")), v_int(&mts.get(&k)));
-            if first && &*k != "settings" && lt != 0 && rt != 0 && mine.truthy() && val.truthy() { val = Self::union(&k, &mine, &val); rt = lt.max(rt).max(now_i()) + 1; } else if rt <= lt { continue; }   // obie strony mają własne dane → suma
+            if first && &*k != "settings" && lt != 0 && rt != 0 && mine.truthy() && val.truthy() { val = Self::union(&k, &mine, &val); rt = lt.max(rt).max(now_i()) + 1; } else if rt < lt || rt == 0 || rt == lt && Self::hash(&val) <= Self::hash(&mine) { continue; }   // obie strony mają własne dane → suma; zmiany w tej samej sekundzie: obie wybierają tę samą wersję (większy skrót)
             match &*k {
                 "tiles" => self.host.set_tiles(val.l()),
                 "bookmarks" => { Bookmarks::set_items(val.l()); Bookmarks::save(); }
@@ -151,7 +152,8 @@ impl Sync {
     // --- Luna Link ---
     /// Odpowiedź na ładunek innego urządzenia (`_exchange`): scala go i zwraca własny.
     pub fn exchange(&self, payload: &Dict) -> Dict {
-        let (only, pw) = link_sync_parts(&self.host.settings()); if payload.get("cols").truthy() || payload.get("logins").truthy() { self.merge(payload, pw, Some(only)); } self.link_payload()
+        let (only, pw) = link_sync_parts(&self.host.settings()); if payload.get("cols").truthy() || payload.get("logins").truthy() { self.merge(payload, pw, Some(only)); }
+        let o = self.link_payload(); self.host.save_quiet(); o   // czasy zmian od razu na dysk: po awarii stara lista dostałaby nowy czas i wygrała z nowszą
     }
     /// Ładunek do wysłania przez Luna Link, według przełączników.
     pub fn link_payload(&self) -> Dict { let st = self.host.settings(); let (only, pw) = link_sync_parts(&st); let o = self.payload(pw, Some(only)); if !link_feature(&st, "tabs") { o.set("tabs", List::new()); } o }
@@ -160,7 +162,10 @@ impl Sync {
 }
 /// Wpisy, które dalsze moduły czytają bez sprawdzania, muszą być słownikami z adresem.
 fn clean(k: &str, v: &V) -> V {
-    match k { "tiles" | "bookmarks" | "readlater" => v.l().iter().filter(|x| x.get("url").str().is_some()).collect::<List>().into(), "addresses" => v.l().iter().filter(|x| x.dict().is_some()).collect::<List>().into(), _ => v.clone() }
+    match k {   // zepsute wpisy z innego urządzenia nie mogą trafić do danych
+        "tiles" => good_rows(&v.l(), &["name"]).into(), "bookmarks" => good_rows(&v.l(), &["title"]).into(), "readlater" => good_rows(&v.l(), &["title", "id"]).into(),
+        "highlights" => good_highlights(&v.d()).into(), "settings" => { let d = v.d().copy(); good_settings(&d); d.into() }
+        "addresses" => v.l().iter().filter(|x| x.dict().is_some()).collect::<List>().into(), _ => v.clone() }
 }
 fn sorted(v: &V) -> V { match v { V::Dict(d) => { let mut i = d.items(); i.sort_by(|a, b| a.0.cmp(&b.0)); i.into_iter().map(|(k, v)| (k, sorted(&v))).collect::<Dict>().into() } V::List(l) => l.iter().map(|x| sorted(&x)).collect::<List>().into(), x => x.clone() } }
 /// `str.title()`

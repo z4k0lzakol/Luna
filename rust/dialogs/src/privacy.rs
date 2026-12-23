@@ -79,8 +79,10 @@ fn containers(l: &QVBoxLayout, st: luna_base::Store, b: Br, dw: QWidget) {
         let Some(c) = sel() else { return }; let id = c.get("id").s();
         if !question(&dw, "Luna", &format!("Usunąć kontener „{}”? Jego karty przejdą do zwykłego profilu, a zapisane w nim logowania zostaną usunięte.", c.get("name").s())) { return; }
         b.containers().retain(|x| !x.dict().is_some_and(|x| x.same(&c))); st.save_soon();
-        for t in b.tabs() { if b.tab_info(&t).container == id { b.reopen_in(&t, ""); } }
+        for w in windows_of(&b) { for t in w.tabs() { if w.tab_info(&t).container == id { w.reopen_in(&t, ""); } } }
         if let Some(p) = hook!(pop_container).and_then(|f| f(&id)) { p.delete_cookies(); p.clear_cache(); }
+        // pamięć stron (localStorage, IndexedDB – też logowania) silnik trzyma otwartą: folder znika przy następnym starcie
+        st.settings.sublist("containers_gone").push(&id[..]); st.save_soon();
         fill();
     };
     button_row(l, vec![("Nowy kontener…", Box::new(new)), ("Zmień nazwę…", Box::new(rename)), ("Usuń", Box::new(delete))]);

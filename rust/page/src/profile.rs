@@ -40,7 +40,8 @@ pub fn pop_container(container: &str) -> Option<QWebEngineProfile> { CONTAINERS.
 pub fn drop_private_profile() { if let Some(p) = pop_container(txt::PRIVATE) { delete_when_unused(p) } }
 fn delete_when_unused(p: QWebEngineProfile) {
     if !living(p.0) { return; }
-    if !luna_pages().iter().any(|x| x.w.profile() == p) { p.deleteLater(); return; }
+    // profil z pobranymi plikami zostaje (należą do niego wpisy na liście, a trwające pobieranie by się przerwało)
+    if !luna_pages().iter().any(|x| x.w.profile() == p) { if !downloads().is_some_and(|d| d.items().iter().any(|r| r.parent().0 == p.0)) { p.deleteLater(); } return; }
     single_shot(500, move || delete_when_unused(p));
 }
 /// Wszystkie istniejące profile: główny i kontenery.

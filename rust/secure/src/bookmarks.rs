@@ -1,6 +1,6 @@
 //! Zakładki (~/.luna_zakladki.json) i plik zakładek HTML zgodny z innymi przeglądarkami.
 use crate::util::{now_i, write_replace};
-use luna_base::{data_file, frozen_data, json_dumps, load_json, sync_touch, txt::HOME_FOLDER};
+use luna_base::{data_file, frozen_data, good_rows, json_dumps, load_json, sync_touch, txt::HOME_FOLDER};
 use luna_core::{Dict, List, V, dict};
 use std::{cell::RefCell, collections::{HashMap, HashSet}, path::PathBuf};
 
@@ -11,7 +11,7 @@ pub struct Bookmarks;
 impl Bookmarks {
     pub fn items() -> List {
         if let Some(l) = ITEMS.with(|i| i.borrow().clone()) { return l; }
-        let l = load_json(&bookmarks_path(), List::new(), true).l(); l.retain(|b| b.get("url").str().is_some()); Self::set_items(l.clone()); l
+        let l = good_rows(&load_json(&bookmarks_path(), List::new(), true).l(), &["title"]); Self::set_items(l.clone()); l
     }
     /// Podmienia listę w pamięci (synchronizacja); zapis – `save()`.
     pub fn set_items(l: List) { ITEMS.with(|i| *i.borrow_mut() = Some(l)); }

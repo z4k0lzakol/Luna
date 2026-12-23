@@ -1,9 +1,11 @@
 //! Całe okno Luny: te same kroki co tests/okno.py (oryginał); całość uruchamia tests/porownaj.sh.
 //!     okno KROKI.json KATALOG_WYNIKÓW PORT     (USERPROFILE i HOME → katalog tymczasowy)
 //!     okno wycieki N                            – otwieranie i zamykanie okien, liczba widżetów na końcu ma być stała
+//!     okno agent OPCJE.json                    – okno sterowane liniami JSON (agent/mod.rs, tests/zlozone.py)
 //! Flagi silnika tylko w QTWEBENGINE_CHROMIUM_FLAGS (Qt czyta środowisko C, nie `std::env`).
 use luna_app::{ext::testy, prelude::*};
 use std::io::Write;
+mod agent;
 
 thread_local! { static OUT: RefCell<PathBuf> = RefCell::default(); static ZAP: RefCell<Vec<V>> = RefCell::default(); static ODP: RefCell<Vec<List>> = RefCell::default(); static PORT: RefCell<String> = RefCell::default(); static NR: Cell<i64> = const { Cell::new(0) }; static OKNO: RefCell<Option<W<Browser>>> = RefCell::default(); }
 trait Lst { fn lst(self) -> List; }
@@ -14,18 +16,21 @@ fn bez(s: &str) -> String { let p = port(); if p.is_empty() { s.into() } else { 
 fn url(s: &str) -> String { s.replace("{P}", &port()) }
 fn pump(f: impl Fn() -> bool, ms: u64) { let t = Instant::now(); while t.elapsed() < Duration::from_millis(ms) && f() { testy::flush(); QCoreApplication::processEvents(); std::thread::sleep(Duration::from_millis(1)); } }
 fn wait(ms: u64) { pump(|| true, ms); }
+/// Obraz dopiero w spoczynku: żadna animacja nie trwa od 150 ms (kolejne kafelki ruszają co 55 ms).
+fn spokoj() { let (t, ost) = (Instant::now(), Cell::new(Instant::now())); pump(|| { if luna_ui::hires_count() > 0 { ost.set(Instant::now()); } ost.get().elapsed().as_millis() < 150 && t.elapsed().as_secs() < 6 }, 7000); }
+fn listy_gotowe() { let t = Instant::now(); pump(|| t.elapsed().as_millis() < 2500 || luna_app::shield().is_some_and(|s| !s.state.get().is_empty()), 60000); }   // listy filtrów: próba pobrania skończona, więc stan blokady jest ustalony
 fn zapisz(x: &QWidget, n: &str) { let f = OUT.with(|o| o.borrow().join(format!("{:03}_{n}.png", NR.with(|n| n.get())))); x.grab().save_s_s(&f.to_string_lossy(), "PNG"); }
 fn js(s: String) -> V { json_loads(&s).unwrap_or_default() }
 fn popup() -> QWidget { let p = testy::popup(); if alive(p.0) { p } else { testy::modal() } }
 fn pilnuj(ost: &Cell<(P, i32)>) {   // menu i okna modalne: opis, obraz, wybór z listy odpowiedzi (domyślnie zamknięcie)
     let x = popup(); if !alive(x.0) || !x.isVisible() { return ost.set((std::ptr::null_mut(), 0)); } let (p, n) = ost.get(); if p != x.0 { return ost.set((x.0, 0)); } if n + 1 < 6 { return ost.set((p, n + 1)); } ost.set((p, 0));
-    let o = ODP.with(|o| { let mut o = o.borrow_mut(); if o.is_empty() { list!["zamknij"] } else { o.remove(0) } }); let k = ZAP.with(|z| z.borrow().len()); let menu = x.inherits("QMenu"); let co = o.at(0).s();
+    let o = ODP.with(|o| { let mut o = o.borrow_mut(); if o.is_empty() { list!["zamknij"] } else { o.remove(0) } }); testy::steady(&x); let k = ZAP.with(|z| z.borrow().len()); let menu = x.inherits("QMenu"); let co = o.at(0).s();
     if co != "cicho" { zap(if menu { list!["menu", x.width(), x.height(), js(testy::menu(&QMenu(x.0)))] } else { list!["okno", testy::title(&x), x.width(), x.height(), js(testy::tree(&x))] }); zapisz(&x, &format!("p{k}")); }
     single_shot(0, move || odpowiedz(x, &o));   // osobno: wybór może otworzyć następne okno, a zegar musi dalej działać
 }
 fn odpowiedz(x: QWidget, o: &List) {
     let co = o.at(0).s(); let wpis = list![o.clone(), V::Null]; zap(wpis.clone());
-    let r: V = match &co[..] { "wybierz" => testy::choose(&x, &o.strs()[1..].join("\0")).into(), "wpisz" => testy::type_text(&x, &o.at(1).s()).into(), "guzik" => testy::press(&x, &o.at(1).s()).into(), "zamknij" => { if x.inherits("QDialog") { QDialog(x.0).reject(); } else { x.close(); } V::Null } _ => V::Null }; wpis.set(1, r);
+    let r: V = match &co[..] { "wybierz" => testy::choose(&x, &o.strs()[1..].join("\0")).into(), "wpisz" => testy::type_text(&x, &o.at(1).s()).into(), "guzik" => testy::press(&x, &o.at(1).s()).into(), "zaznacz" => testy::select(&x, &o.at(1).s()).into(), "sejf" => { if let Some(v) = luna_secure::vault::vault() { v.data().set(&o.at(1).s(), json_loads(&json_dumps(&o.at(2), None)).unwrap()); } V::Null } "zamknij" => { if x.inherits("QDialog") { QDialog(x.0).reject(); } else { x.close(); } V::Null } _ => V::Null }; wpis.set(1, r);
 }
 /// Okna w kolejności otwierania (Qt podaje je w przypadkowej).
 fn okna() -> Vec<Browser> {
@@ -51,14 +56,14 @@ fn krok(s: &List) {
     match &s.at(0).s()[..] {
         "skrot" => zap(list!["skrót", testy::shortcut(&w.w, &a(0).s())]), "guzik" => { let r = testy::press(&w.w, &a(0).s()); zap(list!["guzik", r]) } "adres" => { w.ui.address.setText(&url(&a(0).s())); w.ui.address.setModified(true); testy::emit(&w.ui.address, c"returnPressed", None); }
         "idz" => t(0).go(&url(&a(1).s())), "nowa" => { let o = a(1); w.new_tab(NewTab { lazy_url: url(&a(0).s()), container: o.get("container").s(), ws: o.get("ws").str().map(|s| s.to_string()), group: o.get("group").s(), title: o.get("title").s(), activate: o.get("activate") != V::Bool(false) }); }
-        "karta" => w.activate(&t(0)), "zamknij" => w.close_tab(&t(0), true), "przypnij" => w.pin_tab(&t(0), a(1).truthy()), "uspij" => w.sleep_now(&t(0)), "przesun" => w.ui.bar.w.moveTab(a(0).i(), a(1).i()), "przestrzen" => w.switch_ws(&a(0).s()),
+        "karta" => w.activate(&t(0)), "zamknij" => w.close_tab(&t(0), true), "przypnij" => w.pin_tab(&t(0), a(1).truthy()), "uspij" => w.sleep_now(&t(0)), "przesun" => w.ui.bar.w.moveTab(a(0).i(), a(1).i()), "przestrzen" => w.switch_ws(&a(0).s()), "usun_przestrzen" => w.delete_ws(), "pek" => w.show_keychain(),
         "menu_karty" => { let r = w.ui.bar.w.tabRect(a(0).i()).center(); testy::emit(&w.ui.bar.w, c"customContextMenuRequested", Some((r.x(), r.y()))); } "menu_plus" => testy::emit(&w.ui.plus, c"customContextMenuRequested", Some((3, 3))),
         "menu_strony" => { let d = a(0); let pt = d.get("pt").l(); let m = PageMenu { link: d.get("link").s(), media_url: d.get("media_url").s(), sel: d.get("sel").s(), edit: d.get("edit").truthy(), miss: d.get("miss").s(), sugg: d.get("sugg").l().strs(), image: d.get("image").truthy(), video: d.get("video").truthy(), pt: if pt.is_empty() { (50, 60) } else { (pt.at(0).i(), pt.at(1).i()) }, ..Default::default() };
             if let Some(v) = w.web() { w.page_context_menu(&v, &m, &a(1).s(), &w.w.mapToGlobal(&QPoint::new_i_i(300, 200))); } }
         "funkcja" => { w.store.settings.sub("features").set(&a(0).s(), a(1)); w.store.features_changed.emit(()); } "ustaw" => w.store.settings.set(&a(0).s(), a(1)), "paleta" => w.palette_go(&a(0).s()), "ustawienia" => w.open_settings(&a(0).s()),
         "upusc" => w.split_drop(&t(0), &t(1), a(2).i(), a(3).truthy()), "na_strone" => w.drop_tab_on_view(&t(0).main().expect("strona"), Some(t(1))), "z_boku" => w.split_with_tab(&t(0), &t(1)), "wyciagnij" => w.ui.bar.drag_out.emit(a(0).i()), "na_logo" => w.drop_tab_later(&key(t(0))), "na_przestrzen" => w.drop_tab_on_ws(&key(t(0))),
         "mysz" => { let x = match &a(0).s()[..] { "okno" => *w.w, "bar" => *w.ui.bar.w, "pasek" => QWidget(w.ui.strip.w.0), "adres" => QWidget(w.ui.address.0), "tło" => QWidget(w.ui.bg.w.0), _ => QWidget(w.ui.plus.0) }; for c in a(1).s().chars() { mysz(&x, c, a(2).f(), a(3).f(), a(4).int().unwrap_or(1), a(5).int().unwrap_or(0)); } }
-        "rozmiar" => w.w.resize_i_i(a(0).i(), a(1).i()), "przelacz_okno" => { let o = okna()[a(0).i() as usize].weak(); OKNO.with(|x| *x.borrow_mut() = Some(o)); } "zamknij_okno" => { w.w.close(); } "link" => w.open_url_new_tab(&url(&a(0).s()), &a(1).s()), "ai" => w.ai_ask(&a(0).s(), &a(1).s()),
+        "rozmiar" => w.w.resize_i_i(a(0).i(), a(1).i()), "przelacz_okno" => { let l = okna(); let o = l[a(0).i() as usize % l.len()].weak(); OKNO.with(|x| *x.borrow_mut() = Some(o)); } "zamknij_okno" => if okna().len() > 1 { w.w.close(); }, "link" => w.open_url_new_tab(&url(&a(0).s()), &a(1).s()), "ai" => w.ai_ask(&a(0).s(), &a(1).s()),
         "skroty" => zap(testy::shortcuts(&w.w).split('\n').collect::<Vec<_>>().into_iter().map(|x| x.to_owned()).lst()), "formularz" => { if let Some(v) = w.web() { let d = a(0).d(); d.set("origin", v.url().splitn(4, '/').take(3).collect::<Vec<_>>().join("/")); TabBrowser::on_form(&w, &v, &d); } } "js" => { if let Some(v) = w.web() { v.page.w.runJavaScript_s_cb(&a(0).s(), |_| {}); } } "czekaj" => wait(a(0).i() as u64), "paleta_lista" => zap(w.palette_commands().iter().map(|e| list![bez(&e.1), bez(&e.2)]).lst()), k => panic!("nieznany krok {k}"),
     }
 }
@@ -70,17 +75,18 @@ fn wycieki(n: i64) {   // przestrzeń na rozgrzewkę: pierwsze okna tworzą rzec
     let half = l.len() / 2; println!("WYCIEKI: {}", if l[half..].iter().all(|x| *x == l[half]) { "brak" } else { "SĄ" }); main.w.close(); wait(500);
 }
 fn go() {
-    let a: Vec<String> = std::env::args().collect(); assert!(paths().base_home.to_string_lossy().contains("Temp"), "tylko tymczasowy katalog domowy");
+    let a: Vec<String> = std::env::args().collect(); assert!(paths().base_home.to_string_lossy().contains("Temp"), "tylko tymczasowy katalog domowy"); assert!(std::env::var("USERNAME").is_ok_and(|u| u.starts_with("test")), "USERNAME=test… – osobny kanał, nie ten z otwartej Luny");
     ab::register_schemes(); let app = app_new(&a[..1]); testy::setup(9); let _l = match acquire_profile(&[], "") { Acquired::Locked(l) => l, _ => panic!("profil zajęty") };
     install_crash_log(); migrate_old_data(); load_local_fonts(); QCoreApplication::setApplicationName("Luna"); QGuiApplication::setWindowIcon(&app_icon()); luna_app::hooks::install(); app.setStyleSheet(&full_style());
+    if a[1] == "agent" { return agent::start(&json_loads(&std::fs::read_to_string(&a[2]).unwrap()).unwrap()); }
     if a[1] == "wycieki" { return wycieki(a[2].parse().unwrap_or(8)); }
     OUT.with(|o| *o.borrow_mut() = PathBuf::from(&a[2])); let _ = std::fs::create_dir_all(&a[2]); PORT.with(|p| *p.borrow_mut() = a[3].clone()); let d = json_loads(&std::fs::read_to_string(&a[1]).unwrap()).unwrap();
     drop(luna_app::start::open_main()); let list: luna_base::Windows = Rc::new(|| windows().into_iter().map(|b| Rc::new(b) as Rc<dyn LunaWindow>).collect()); let _srv = listen_for_instances(&app, list);
-    let mut log = std::fs::File::create(Path::new(&a[2]).join("stan.txt")).unwrap(); let z = QTimer::new(); let ost = Cell::new((std::ptr::null_mut(), 0)); z.on_timeout(move || pilnuj(&ost)); z.start_i(25); gotowe(1500); let czas = Instant::now();
+    let mut log = std::fs::File::create(Path::new(&a[2]).join("stan.txt")).unwrap(); let z = QTimer::new(); let ost = Cell::new((std::ptr::null_mut(), 0)); z.on_timeout(move || pilnuj(&ost)); z.start_i(25); listy_gotowe(); gotowe(1500); let czas = Instant::now();
     for s in std::iter::once(V::from(list!["start"])).chain(d.get("kroki").l().iter()) {
         let s = s.l(); let o = s.at(-1); let o = if o.get("odp") == V::Null { V::Null } else { o }; let s: List = if o == V::Null { s } else { s.iter().take(s.len() - 1).collect() }; ODP.with(|x| *x.borrow_mut() = o.get("odp").l().iter().map(|x| x.l()).collect());
-        if s.at(0).s() != "start" { krok(&s); } if okna().is_empty() && windows().is_empty() { break; } gotowe(o.get("ms").int().unwrap_or(450) as u64);
-        let n = list![NR.with(|n| n.get())]; for x in s.iter() { n.push(x); } let _ = writeln!(log, "{}\n{}", json_dumps(&n.into(), None), stan()); if !o.get("bez_obrazu").truthy() { zapisz(&w().w, "okno"); } NR.with(|n| n.set(n.get() + 1));
+        if s.at(0).s() != "start" { krok(&s); } if okna().is_empty() && windows().is_empty() { break; } gotowe(o.get("ms").int().or(d.get("ms").int()).unwrap_or(450) as u64); spokoj();
+        let n = list![NR.with(|n| n.get())]; for x in s.iter() { n.push(x); } let _ = writeln!(log, "{}\n{}", json_dumps(&n.into(), None), stan()); if !o.get("bez_obrazu").truthy() && NR.with(|n| n.get()) % d.get("co_ile").int().unwrap_or(1) == 0 { zapisz(&w().w, "okno"); } NR.with(|n| n.set(n.get() + 1));
     }
     println!("kroków {}, czas {} s", NR.with(|n| n.get()), czas.elapsed().as_secs()); z.stop(); if d.get("koniec") == "awaria" { w().store.save_settings(); wait(300); std::process::exit(0); }
     for b in okna().iter().filter(|b| !b.primary) { b.w.close(); } for b in okna() { b.w.close(); } wait(800); println!("koniec");

@@ -32,7 +32,7 @@ pub(crate) fn page_passwords(dlg: &SettingsDialog) -> SmoothScroll {
         let label = format!("Klucz uwierzytelniania dwuskładnikowego dla {}\n(tekstowy klucz z ustawień 2FA strony albo adres otpauth://… z kodu QR;\npuste pole usuwa klucz):", host(&x));
         let Some(key) = get_text(&dw, "Klucz 2FA", &label, &x.get("totp").s()) else { return }; let key = strip(&key);
         if !key.is_empty() && totp_code(key, None).is_none() { QMessageBox::warning(dw, "Klucz 2FA", "To nie wygląda na poprawny klucz 2FA (Base32 albo otpauth://…)."); return; }
-        x.set("totp", key); x.set("ts", now() as i64); if let Some(v) = vault() { v.save(); } f();   // nowszy wpis – klucz trafi też na inne komputery
+        x.set("totp", key); if let Some(v) = vault() { x.set("ts", v.stamp(&x.get("origin").s(), &x.get("user").s())); v.save(); } f();   // nowszy wpis – klucz trafi też na inne komputery
         if let Some((c, left)) = totp_code(key, None).filter(|_| !key.is_empty()) {
             let (a, z) = c.split_at(c.len().min(3)); QMessageBox::information(dw, "Klucz 2FA", &format!("Zapisano. Bieżący kod: {a} {z} (ważny {left} s).\nKod znajdziesz w menu klucza na pasku i Luna zaproponuje jego wpisanie."));
         }

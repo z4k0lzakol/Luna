@@ -76,6 +76,12 @@ E void* l_popup() { return reg(QApplication::activePopupWidget()); }
 E void* l_modal() { return reg(QApplication::activeModalWidget()); }
 E int l_children(void* o) { return int(((QObject*)o)->findChildren<QObject*>().size()); }
 E int l_widgets() { return int(QApplication::allWidgets().size()); }
+E void l_steady(void* w) {   // przed zrzutem: zużycie pamięci i nazwa domu testowego zależą od przebiegu, więc zastępuje je stały tekst
+    auto* r = (QWidget*)w; static const QRegularExpression mb("\\d+ MB"), dom("dom_[a-z]{2}"); auto z = [](QString s) { return s.replace(mb, "0 MB").replace(dom, "dom_xx"); };
+    for (auto* l : r->findChildren<QLabel*>()) { QString t = l->text(), n = z(t); if (n != t) l->setText(n); }
+    for (auto* t : r->findChildren<QTreeWidget*>()) for (int i = 0; i < t->topLevelItemCount(); i++) { auto* x = t->topLevelItem(i); for (int k = 0; k < x->columnCount(); k++) { QString s = x->text(k), n = z(s); if (n != s) x->setText(k, n); } }
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::LayoutRequest);
+}
 E void l_flush() { QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete); }
 E void l_key(void* w, int key, int mods, const char* t, size_t n) { for (auto k : {QEvent::ShortcutOverride, QEvent::KeyPress, QEvent::KeyRelease}) { QKeyEvent e(k, key, Qt::KeyboardModifiers(mods), u(t, n)); QCoreApplication::sendEvent((QObject*)w, &e); } }
 E void* l_get_item_text(void* parent, const char* t, size_t tn, const char* l, size_t ln, const char* v, size_t vn) {   // z wpisywaniem własnej nazwy
@@ -96,8 +102,12 @@ E void* l_shortcuts(void* w) { QStringList l; for (auto* s : ((QWidget*)w)->find
 E int l_shortcut(void* w, const char* k, size_t n) { for (auto* s : ((QWidget*)w)->findChildren<QShortcut*>()) if (s->isEnabled() && s->key() == QKeySequence(u(k, n))) { emit s->activated(); return 1; } return 0; }
 E int l_press(void* w, const char* k, size_t n) {   // widoczny przycisk o podpowiedzi albo tekście zaczynającym się od podanego
     auto* r = (QWidget*)w; const QString t = u(k, n);
-    for (auto* b : r->findChildren<QAbstractButton*>()) if (b->isVisibleTo(r) && (b->toolTip().startsWith(t) || b->text().startsWith(t)) && b->isEnabled()) {
+    for (int cale : {1, 0}) for (auto* b : r->findChildren<QAbstractButton*>()) if (b->isVisibleTo(r) && (cale ? b->text() == t : b->toolTip().startsWith(t) || b->text().startsWith(t)) && b->isEnabled()) {   // najpierw cały napis
         auto* q = qobject_cast<QToolButton*>(b); if (q && q->menu() && q->popupMode() == QToolButton::InstantPopup && q->objectName() != "burgerbtn" && q->toolTip() != "Menu Luny") q->showMenu(); else b->click(); return 1; }
+    return 0;
+}
+E int l_select(void* w, const char* k, size_t n) {   // zaznacza na widocznej liście wiersz zawierający podany tekst
+    for (auto* l : ((QWidget*)w)->findChildren<QListWidget*>()) if (l->isVisibleTo((QWidget*)w)) for (int i = 0; i < l->count(); i++) if (l->item(i)->text().contains(u(k, n))) { l->setCurrentRow(i); return 1; }
     return 0;
 }
 E int l_choose(void* m, const char* k, size_t n) {   // ścieżka pozycji menu rozdzielona znakiem 0
@@ -117,8 +127,8 @@ E int l_type(void* w, const char* k, size_t n) {
 }
 E void* l_title(void* w) { return new QString(((QWidget*)w)->windowTitle()); }
 E int l_loading(void* p) { return ((QWebEnginePage*)p)->isLoading(); }
-E void l_emit(void* o, const char* name, int x, int y) {   // sygnał bez argumentów albo z punktem (x >= 0)
-    if (x < 0) QMetaObject::invokeMethod((QObject*)o, name, Qt::DirectConnection); else QMetaObject::invokeMethod((QObject*)o, name, Qt::DirectConnection, Q_ARG(QPoint, QPoint(x, y)));
+E void l_emit(void* o, const char* name, int x, int y) {   // sygnał bez argumentów albo z punktem (x = INT_MIN: bez punktu; karta przewinięta poza pasek ma x < 0)
+    if (x == INT_MIN) QMetaObject::invokeMethod((QObject*)o, name, Qt::DirectConnection); else QMetaObject::invokeMethod((QObject*)o, name, Qt::DirectConnection, Q_ARG(QPoint, QPoint(x, y)));
 }
 E void l_context(void* w, int x, int y) { QContextMenuEvent e(QContextMenuEvent::Mouse, {x, y}, ((QWidget*)w)->mapToGlobal(QPoint(x, y))); QCoreApplication::sendEvent((QObject*)w, &e); }
 E void l_mouse(void* w, int type, double x, double y, int b, int mods) {

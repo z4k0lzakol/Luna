@@ -23,6 +23,7 @@ def bez_godz(d, nr):
     def idz(l):
         for e in l:
             if isinstance(e, list) and len(e) == 10 and isinstance(e[6], str) and GODZ.match(e[6]): e[6] = "GODZINA"; yield e[2:6]
+    for k in ("shield_days", "privacy_report_at"): d["ust"].pop(k, None)   # zegar co minutę: moment, nie krok
     m = MASKI.setdefault(nr, []); m += list(idz(d["elementy"]))
     for q in d["popupy"]:
         if isinstance(q, list) and len(q) > 4 and isinstance(q[4], list): list(idz(q[4]))

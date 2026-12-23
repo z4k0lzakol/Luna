@@ -74,7 +74,7 @@ impl Browser {
         let cb = QGuiApplication::clipboard(); match &j.image { Some(p) => cb.setPixmap(p), None => cb.setText(&j.text) }
         if !ok { return self.notice().info(&format!("Nie znalazłem pola czatu – zaloguj się w panelu AI. {}", if j.image.is_some() { "Obraz jest w schowku (Ctrl+V)." } else { "Treść strony jest w schowku (Ctrl+V)." }), 8000, "assistant"); }
         if !j.v.exists() { return; } j.v.w.setFocus(); j.v.page.w.triggerAction(A::Paste); if j.image.is_some() { return self.notice().info("Obraz wklejony do czatu – dopisz pytanie i wyślij.", 5000, "assistant"); }
-        if j.submit { let v = j.v.clone(); single_shot(700, move || press_enter(&v.w)); } let j = j.clone(); single_shot(2000, move || { let c = QGuiApplication::clipboard(); if c.text() == j.text { c.setText(&j.old); } });   // przywróć schowek
+        if j.submit { let v = j.v.clone(); let nr = serial(v.w.0); single_shot(700, move || if serial(v.w.0) == nr { press_enter(&v.w) }); } let j = j.clone(); single_shot(2000, move || { let c = QGuiApplication::clipboard(); if c.text() == j.text { c.setText(&j.old); } });   // przywróć schowek
     }
 
     // --- menu prawego przycisku na stronie ---

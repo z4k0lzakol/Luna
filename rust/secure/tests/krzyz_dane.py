@@ -154,9 +154,9 @@ vf = P.Vault.PATH; v = P.Vault(); v.put("https://a.pl", "ja", "sztuczne-ą"); v.
 eq("sejf Python→Rust", rs("vault_open"), {"data": v.data, "error": ""})
 d = rs("vault", "put", "https://b.pl", "ty", "z Rusta 😀"); v = P.Vault(); eq("sejf Rust→Python", v.data, d); eq("sejf bez błędu", v.error, "")
 d = rs("vault", "remove", "https://a.pl", "ja"); v = P.Vault(); eq("usunięcie w Rust", (v.data, "https://a.pl\nja" in v.data["deleted"]), (d, True))
-for i in range(300):   # scalanie haseł
-    logs = lambda: [{"origin": f"https://{R.randint(1, 4)}.pl", "user": R.choice("ab"), "pw": secrets.token_hex(3), "ts": R.randint(1, 9)} for _ in range(R.randint(0, 5))]
-    dele = lambda: {f"https://{R.randint(1, 4)}.pl\n{R.choice('ab')}": R.randint(1, 9) for _ in range(R.randint(0, 3))}
+for i in range(300):   # scalanie haseł (usunięcie w tej samej sekundzie co zapis: Rust świadomie inaczej niż luna.py, sprawdza zgodnosc.rs)
+    logs = lambda: [{"origin": f"https://{R.randint(1, 4)}.pl", "user": R.choice("ab"), "pw": secrets.token_hex(3), "ts": 2 * R.randint(1, 9)} for _ in range(R.randint(0, 5))]
+    dele = lambda: {f"https://{R.randint(1, 4)}.pl\n{R.choice('ab')}": 2 * R.randint(0, 9) + 1 for _ in range(R.randint(0, 3))}
     mine = {"logins": logs(), "never": [], "ddg": "", "deleted": dele()}; v.data = copy.deepcopy(mine); v.save(); rs("vault_open"); rl, rd = logs(), dele()
     v._emit = None; P.VAULT[:] = [v]; P.SyncManager._merge_logins(copy.deepcopy(rl), dict(rd)); eq("scalanie haseł", rs("vault", "merge", rl, rd), v.data)
 vf.write_bytes(b"uszkodzony plik"); r = rs("vault_open"); eq("uszkodzony sejf – komunikat", (r["error"], r["data"]["logins"]), ("Nie udało się odczytać zapisanych haseł (inne konto Windows albo uszkodzony plik).", []))
@@ -212,7 +212,7 @@ rl = RL(); P.ReadLater.get = classmethod(lambda c: rl); P.Highlights.save = clas
 fold = HOME / "chmura"; (fold / "Luna-sync").mkdir(parents=True); clock = [1_900_000_000]; P.LOAD_FAILED.clear()
 u = lambda: {"title": R.choice("AB"), "url": f"https://{R.randint(1, 6)}.pl" + R.choice(("", "/")), "folder": ""}
 def world(dev):
-    return {"settings": {"zoom_sites": {"a": 1.1}, "engine": "Brave", "sync": {"on": True, "folder": str(fold), "device": dev, "name": dev, **R.choice(({}, {"met": []}, {"met": ["obcy"]}, {"state": {"tiles": {"hash": "x", "mtime": 5}}}))}}, "tiles": R.choice(([], [u() for _ in range(2)], copy.deepcopy(P.DEFAULTS))), "bookmarks": [u() for _ in range(R.randint(0, 3))], "highlights": R.choice(({}, {"k": [1]})), "readlater": [u() for _ in range(R.randint(0, 2))]}
+    return {"settings": {"zoom_sites": {"a": 1.1}, "engine": "Brave", "sync": {"on": True, "folder": str(fold), "device": dev, "name": dev, **R.choice(({}, {"met": []}, {"met": ["obcy"]}, {"state": {"tiles": {"hash": "x", "mtime": 5}}}))}}, "tiles": R.choice(([], [u() for _ in range(2)], copy.deepcopy(P.DEFAULTS))), "bookmarks": [u() for _ in range(R.randint(0, 3))], "highlights": R.choice(({}, {"k": [1]})), "readlater": [{**u(), "id": f"i{j}"} for j in range(R.randint(0, 2))]}
 def norm(d):
     d = copy.deepcopy(d)
     def near(x):
@@ -220,7 +220,7 @@ def norm(d):
         return [near(y) for y in x] if isinstance(x, list) else x
     return near(d)
 for i in range(300):
-    w = world("aaaa"); remote = {"v": 1, "device": R.choice(("bbbb", "obcy", "")), "name": "B", "t": 5, "cols": {"tiles": [u()], "bookmarks": [u(), u()], "highlights": {"z": [2]}, "readlater": [u()], "addresses": [{"a": R.randint(1, 3)}], "settings": {"zoom_sites": {"b": 2.0}, "engine": "Google", "obce": 1}, "nieznane": [1]},
+    w = world("aaaa"); remote = {"v": 1, "device": R.choice(("bbbb", "obcy", "")), "name": "B", "t": 5, "cols": {"tiles": [u()], "bookmarks": [u(), u()], "highlights": {"z": [2]}, "readlater": [{**u(), "id": "z"}], "addresses": [{"a": R.randint(1, 3)}], "settings": {"zoom_sites": {"b": 2.0}, "engine": "Google", "obce": 1}, "nieznane": [1]},
               "mtime": {k: R.choice((0, 3, 10 ** 10)) for k in ("tiles", "bookmarks", "highlights", "readlater", "addresses", "settings")}, "logins": [], "deleted": {}}
     if R.random() < .2: remote["cols"][R.choice(("tiles", "highlights", "settings"))] = R.choice((None, 5, "x"))
     v = P.Vault(); v.data.update(logins=[], deleted={}, addresses=R.choice(([], [{"a": 1}])), sync_pw="haslo-sync"); v.save(); P.VAULT[:] = [v]; rs("vault_open")

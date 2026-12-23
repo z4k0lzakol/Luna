@@ -50,7 +50,7 @@ impl Browser {
         if u.is_empty() { u = self.s.last_user.borrow().get(&o).cloned().unwrap_or_default(); } let x = v.find(&o, &u); let key = (o.clone(), u.clone(), p.clone());
         if v.is_never(&o) || x.as_ref().is_some_and(|x| x.get("pw") == p[..]) || self.s.pw_pending.borrow().as_ref() == Some(&key) { return; } *self.s.pw_pending.borrow_mut() = Some(key);
         let t = format!("{} hasło dla {}{}?", if x.is_some() { "Zaktualizować" } else { "Zapisać" }, QUrl::new_s(&o).host(), if u.is_empty() { String::new() } else { format!(" ({u})") }); let (v2, o2) = (v.clone(), o.clone());
-        self.notice().ask(&t, vec![("Zapisz".into(), self.act_fn(move |b| { v.put(&o, &u, &p); b.notice().info("Hasło zapisane – zaszyfrowane na tym komputerze.", 6000, "key"); }), true), ("Nie teraz".into(), None, false), ("Nigdy dla tej strony".into(), Some(Rc::new(move || v2.set_never(&o2, true))), false)], "key");
+        self.notice().ask(&t, vec![("Zapisz".into(), self.act_fn(move |b| { v.put(&o, &u, &p); let e = v.error.borrow().clone(); b.notice().info(if e.is_empty() { "Hasło zapisane – zaszyfrowane na tym komputerze." } else { &e }, 6000, "key"); }), true), ("Nie teraz".into(), None, false), ("Nigdy dla tej strony".into(), Some(Rc::new(move || v2.set_never(&o2, true))), false)], "key");
     }
     pub fn show_keychain(&self) { let d = KeychainDialog::new(self.w); d.d.exec(); d.w.deleteLater(); }
     /// Jedno konto dla tej strony – wypełniamy od razu (tylko ta sama domena i protokół).

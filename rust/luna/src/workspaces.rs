@@ -6,7 +6,7 @@ fn on_tab(t: &Tab, f: impl Fn(&Browser, &Tab) + 'static) -> impl Fn(&Browser) + 
 fn main_name(n: &str) -> &str { if n.is_empty() { "Główny" } else { n } }
 
 impl Browser {
-    pub fn ws_list(&self) -> List { let l = self.store.settings.setdefault("workspaces", list!["Ogólna"]).l(); if l.is_empty() { l.push("Ogólna"); } l }
+    pub fn ws_list(&self) -> List { let l = self.store.settings.setdefault("workspaces", list!["Ogólna"]).l(); if l.iter().any(|x| x.str().is_none_or(str::is_empty)) { l.retain(|x| x.str().is_some_and(|s| !s.is_empty())); } if l.is_empty() { l.push("Ogólna"); } l }
     pub fn workspaces(&self) -> Vec<String> { self.ws_list().strs() }
     pub fn switch_ws(&self, name: &str) {
         if name == self.ws() { return; } if let Some(c) = self.cur() { let k = c.ws.borrow().clone(); self.s.ws_last.borrow_mut().insert(k, c.weak()); }
@@ -31,7 +31,7 @@ impl Browser {
     pub fn delete_ws(&self) {
         let l = self.ws_list(); if l.len() <= 1 { return; } let gone = self.ws(); let mine: Vec<Tab> = self.tabs().into_iter().filter(|t| *t.ws.borrow() == gone).collect();
         if QMessageBox::question(self.w, "Luna", &format!("Usunąć przestrzeń „{gone}” i zamknąć jej karty ({})?", mine.len())) != QMessageBoxE::StandardButton::Yes { return; }
-        l.retain(|w| *w != gone[..]); for w in windows() { if w != *self { w.adopt_orphans(); } } self.switch_ws(&l.at(0).s());   // karty z innych okien przechodzą do pierwszej przestrzeni
+        l.retain(|w| *w != gone[..]); for w in windows() { if w != *self { w.adopt_orphans(); } } self.switch_ws(&l.at(0).s()); if mine.len() as i64 == self.ui.stack.count() { self.new_tab_here(); }   // wyłączone przestrzenie: to były wszystkie karty – okno nie zostaje puste; karty z innych okien przechodzą do pierwszej przestrzeni
         for t in mine { let i = self.nr(&t); if i >= 0 { self.drop_tab(&t, i); } } self.ui.stack.setCurrentIndex(self.bar().currentIndex()); self.tabs_changed();
     }
     /// Karty z przestrzeni, której już nie ma na liście (usunięta w innym oknie albo na innym komputerze).
@@ -57,7 +57,7 @@ impl Browser {
         p.style().unpolish(p); p.style().polish(p);
     }
     pub fn toggle_tab_popup(&self) {
-        let (p, tp) = (self.ui.tab_popup, self.panel()); if self.feature("vertical_tabs") { return tp.w.setVisible(!tp.w.isVisible()); }   // panel przypięty: logo zwija / rozwija panel
+        let (p, tp) = (self.ui.tab_popup, self.panel()); if self.feature("vertical_tabs") { tp.w.setVisible(!tp.w.isVisible()); if tp.w.isVisible() { tp.rebuild(); } return; }   // panel przypięty: logo zwija / rozwija panel
         if p.isVisible() { return p.hide(); } *self.s.popup_from.borrow_mut() = self.cur().map_or_else(W::none, |t| t.weak()); tp.rebuild(); p.resize_i_i(322, 560.min(260.max(self.w.height() - 140)));
         let b = self.ui.logo; p.move_(&b.mapToGlobal(&QPoint::new_i_i(0, b.height() + 6))); p.show(); tp.tree.setFocus();
     }
