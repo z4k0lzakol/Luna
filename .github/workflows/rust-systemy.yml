@@ -12,6 +12,11 @@ on:
         description: 'Komputer dla macOS (gdy brakuje Maców z procesorem Apple, próba na Intelu: macos-15-intel)'
         default: macos-latest
   workflow_call:
+    inputs:
+      bez_maca:
+        description: 'Tylko Linux'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -22,9 +27,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { os: ubuntu-22.04, name: Linux, qt: gcc_64 }
-          - { os: "${{ inputs.mac || 'macos-latest' }}", name: macOS, qt: macos }
+        include: >-
+          ${{ fromJSON(inputs.bez_maca && '[{"os":"ubuntu-22.04","name":"Linux","qt":"gcc_64"}]'
+          || format('[{{"os":"ubuntu-22.04","name":"Linux","qt":"gcc_64"}},{{"os":"{0}","name":"macOS","qt":"macos"}}]', inputs.mac || 'macos-latest')) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     env:

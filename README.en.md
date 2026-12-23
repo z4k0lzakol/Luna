@@ -168,7 +168,7 @@ The connection is encrypted (TLS with pinned certificates), off by default, and 
 |---|---|---|
 | **Windows 10 / 11** | `Luna-Windows.zip` | Unzip it (right-click → **Extract All**) and run `Luna.exe`. Luna will offer to install itself: a Start menu and desktop shortcut, and uninstalling from Windows Settings. There's also a classic installer, `Luna-Windows-Setup.exe`. |
 | **Linux** (x86_64) | [`Luna-Linux-x86_64.AppImage`](https://github.com/z4k0lzakol/Luna/releases/latest/download/Luna-Linux-x86_64.AppImage) | Make it executable (`chmod +x`) and double-click to run. A `.tar.gz` archive is also available. |
-| **macOS** 13 and newer (Apple M1 and newer) | [`Luna-macOS-arm64.dmg`](https://github.com/z4k0lzakol/Luna/releases/latest/download/Luna-macOS-arm64.dmg) | Easiest with one command in Terminal (below). Or open the .dmg, drag Luna into Applications and the first time allow it in **System Settings → Privacy & Security → Open Anyway**. |
+| **macOS** (Apple M1 and newer), 1.0.20 | [`Luna-macOS-arm64.dmg`](https://github.com/z4k0lzakol/Luna/releases/download/v1.0.20/Luna-macOS-arm64.dmg) | Easiest with one command in Terminal (below). Or open the .dmg, drag Luna into Applications and the first time allow it in **System Settings → Privacy & Security → Open Anyway**. |
 | **Android** 7 and newer (preview) | `Luna-Android.apk` | Download it on your phone and open it – Android will ask you to allow installing apps from outside the Play Store. |
 
 **Windows without warnings.** Install **[Luna Web Browser from the Microsoft Store](https://apps.microsoft.com/detail/9N8CKGTBW088)** – signed by Microsoft and updated by the Store. The same from the command line:
@@ -187,7 +187,7 @@ irm https://raw.githubusercontent.com/z4k0lzakol/Luna/main/packaging/install-win
 
 With the files from GitHub, Windows may show “Windows protected your PC” on first launch (click **More info → Run anyway**).
 
-**macOS without the warning.** Luna isn't signed by Apple yet, so macOS blocks a .dmg downloaded in a browser with ““Luna” Not Opened”. The easiest way is one command in Terminal – it downloads the latest version, copies it into Applications and opens it without the warning:
+**macOS without the warning.** Luna isn't signed by Apple yet, so macOS blocks a .dmg downloaded in a browser with ““Luna” Not Opened”. The easiest way is one command in Terminal – it downloads version 1.0.20, copies it into Applications and opens it without the warning:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/z4k0lzakol/Luna/main/packaging/install-mac.sh | bash
@@ -197,7 +197,7 @@ If you prefer the .dmg: after the first attempt to open it, go to **System Setti
 
 On first launch a **tour** opens: it brings over your bookmarks, history and passwords from Chrome, Edge, Brave, Opera or Vivaldi and helps you set up the look, widgets and AI. Luna downloads and installs new versions by itself; on Android it downloads them and opens the install prompt.
 
-**Linux and macOS.** From version 1.1.1 the new Luna, written in Rust, also runs on Linux and macOS. It replaces version 1.0.20 and keeps your data. On Linux and Mac it is checked by automated tests, so if something doesn't work, choose **Pomoc → Zgłoś problem** (Help → Report a problem) in Luna.
+**Linux and macOS.** From version 1.1.1 the new Luna, written in Rust, also runs on Linux, where it replaces version 1.0.20 and keeps your data. It is checked there by automated tests, so if something doesn't work, choose **Pomoc → Zgłoś problem** (Help → Report a problem) in Luna. On macOS, version [1.0.20](https://github.com/z4k0lzakol/Luna/releases/tag/v1.0.20) stays for now – it keeps working but gets no updates, including security fixes.
 
 <details>
 <summary><b>Running from source (for developers)</b></summary>

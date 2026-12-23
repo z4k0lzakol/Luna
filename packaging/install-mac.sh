@@ -7,7 +7,10 @@
 # nie dostaje, a na wszelki wypadek skrypt i tak go zdejmuje (xattr). Nic poza tym nie zmienia w systemie.
 set -euo pipefail
 
-URL="https://github.com/z4k0lzakol/Luna/releases/latest/download/Luna-macOS-arm64.dmg"
+# Od wersji 1.1.0 nowa Luna działa na Windows i Linuksie; tu instaluje się ostatnia wersja na macOS.
+echo "Uwaga: Luna 1.0.20 to na razie ostatnia wersja na macOS – nie dostaje aktualizacji."
+
+URL="https://github.com/z4k0lzakol/Luna/releases/download/v1.0.20/Luna-macOS-arm64.dmg"
 
 if [ "$(uname -s)" != "Darwin" ]; then
   echo "Ten skrypt jest tylko dla macOS."; exit 1
