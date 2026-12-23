@@ -80,14 +80,23 @@ jobs:
         # testowy folder domowy nie ma pęku kluczy: bez niego macOS pokazuje okno z pytaniem i sejf haseł czeka bez końca
         run: |
           cat > "$RUNNER_TEMP/pek.sh" <<'KONIEC'
+          # wskazuje testowy pęk kluczy w ustawieniach folderu domowego danego testu
           pek() {
             [ "$RUNNER_OS" = macOS ] || return 0
-            local k="$HOME/Library/Keychains/login.keychain-db"; mkdir -p "$HOME/Library/Keychains" "$HOME/Library/Preferences"
-            [ -e "$k" ] || security create-keychain -p test "$k"
-            security list-keychains -d user -s "$k"; security default-keychain -d user -s "$k"
-            security set-keychain-settings "$k"; security unlock-keychain -p test "$k"; security default-keychain -d user
+            local k="$RUNNER_TEMP/luna-test.keychain-db"; mkdir -p "$HOME/Library/Preferences" "$HOME/Library/Keychains"
+            security list-keychains -d user -s "$k" || echo "pęk: lista"; security default-keychain -d user -s "$k" || echo "pęk: domyślny"
+            security unlock-keychain -p test "$k" || echo "pęk: otwarcie"; security default-keychain -d user || true
           }
           KONIEC
+          if [ "$RUNNER_OS" = macOS ]; then
+            k="$RUNNER_TEMP/luna-test.keychain-db"
+            security create-keychain -p test "$k"; security set-keychain-settings "$k"; security unlock-keychain -p test "$k"
+            ( export HOME="$RUNNER_TEMP/dom-pek"; mkdir -p "$HOME"; . "$RUNNER_TEMP/pek.sh"; pek
+              security add-generic-password -a proba -s Luna-proba -w tajne; [ "$(security find-generic-password -a proba -s Luna-proba -w)" = tajne ] && echo "Pęk kluczy działa." )
+            # co 15 s obraz ekranu: widać okno systemu, na którym test ewentualnie stanął
+            mkdir -p "$RUNNER_TEMP/ekran"
+            nohup bash -c 'for i in $(seq 100 340); do screencapture -x -t jpg "$RUNNER_TEMP/ekran/$i.jpg"; sleep 15; done' >/dev/null 2>&1 &
+          fi
       - name: Testy jednostkowe
         timeout-minutes: 20
         working-directory: rust
@@ -189,6 +198,12 @@ jobs:
           kill -0 $PL || { echo "::error::Luna zamknęła się w trakcie pracy"; cat "$RUNNER_TEMP/siec.txt"; exit 1; }
           pkill -f "$L" || true; ls "$HOME/.luna_adblock/lists" "$HOME/.luna_fonty" || { grep -v "js:" "$RUNNER_TEMP/siec.txt" | tail -20; echo "::error::Pobieranie przez HTTPS nie działa"; exit 1; }
           export HOME="$D"; echo "Gotowe pliki i aktualizacja z 1.0.20 działają."
+      - uses: actions/upload-artifact@v4
+        if: ${{ failure() && runner.os == 'macOS' }}
+        with:
+          name: ekran-macOS
+          path: ${{ runner.temp }}/ekran
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
           name: Luna-${{ matrix.name }}

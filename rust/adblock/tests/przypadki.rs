@@ -63,5 +63,5 @@ impl Drop for Tmp { fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.0
 /// Prawdziwy Qt WebEngine: examples/klej.rs (cargo test buduje przykłady przed testami).
 #[test] fn polaczenie_z_qt() {
     let me = std::env::current_exe().unwrap(); let exe = me.ancestors().map(|p| p.join("examples").join(if cfg!(windows) { "klej.exe" } else { "klej" })).find(|p| p.is_file()).expect("brak examples/klej – uruchom: cargo test -p luna-adblock"); let t = Tmp::new("klej");
-    let o = std::process::Command::new(exe).arg(&t.0).env("QT_QPA_PLATFORM", "offscreen").output().unwrap(); let s = String::from_utf8_lossy(&o.stdout); println!("{s}"); assert!(o.status.success(), "{s}");
+    let o = std::process::Command::new(exe).arg(&t.0).env("QT_QPA_PLATFORM", "offscreen").output().unwrap(); let s = String::from_utf8_lossy(&o.stdout); println!("{s}"); assert!(o.status.success(), "{}\n{s}\n{}", o.status, String::from_utf8_lossy(&o.stderr));
 }
