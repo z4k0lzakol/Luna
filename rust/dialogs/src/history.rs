@@ -15,6 +15,9 @@ fn day_label(t: f64) -> String {
     let n = format!("{} {}", p[2], MONTHS[(p[1] - 1).clamp(0, 11) as usize]); if p[0] != luna_base::civil_from_days(now).0 { format!("{n} {}", p[0]) } else { n }
 }
 fn hour(t: f64) -> String { if t == 0.0 { return String::new(); } let p = parts(t); format!("{:02}:{:02}", p[3], p[4]) }
+/// Podpis miniatury: tytuł skrócony do szerokości obrazka i zawsze widoczna data pod nim.
+fn cell_width(g: &QListWidget) -> i64 { let w = g.viewport().width(); (w - 18) / ((w + 239) / 240).max(1) }
+fn caption(g: &QListWidget, it: &QListWidgetItem) { let w = (cell_width(g) - 24).clamp(80, 208); it.setText(&format!("{}\n{}", g.fontMetrics().elidedText(&V::from(it.data(UserRole + 1)).s(), Qt::TextElideMode::ElideRight, w), V::from(it.data(UserRole + 2)).s())); }
 impl HistoryDialog {
     pub fn new(b: &Br) -> HistoryDialog {
         let d = LunaDialog::new(b.window(), "Historia", "history", DlgOpts { size: (860, 660), ..DlgOpts::default() }); let (w, store) = (d.w, b.store()); let search = glass_in("Szukaj w historii (tytuł lub adres)…"); search.setClearButtonEnabled(true); d.head_widget(&search, true);
@@ -22,7 +25,7 @@ impl HistoryDialog {
         let thumbs = store.feature("history_thumbs"); gb.setVisible(thumbs); gb.setChecked(thumbs && store.settings.get("history_grid").b_or(true)); d.head_widget(&gb, false);
         let count = lbl("", "muted2"); d.body.addWidget(count); let list = row_list(true); let grid = QListWidget::new(); grid.setObjectName(b"thumbgrid"); grid.setViewMode(QListViewE::ViewMode::IconMode);
         let wide = Cell::new(0);   // kolumny wypełniają całą szerokość; miniatury zmniejszają się razem z nimi
-        let fit = move || { let w = grid.viewport().width(); let cell = (w - 18) / ((w + 239) / 240).max(1); let iw = (cell - 24).clamp(80, 208); let ih = iw * 130 / 208; if wide.replace(cell) != cell { grid.setIconSize(&QSize::new_i_i(iw, ih)); grid.setGridSize(&QSize::new_i_i(cell, ih + 56)); } };
+        let fit = move || { let cell = cell_width(&grid); let iw = (cell - 24).clamp(80, 208); let ih = iw * 130 / 208; if wide.replace(cell) != cell { grid.setIconSize(&QSize::new_i_i(iw, ih)); grid.setGridSize(&QSize::new_i_i(cell, ih + 56)); for i in 0..grid.count() { caption(&grid, &grid.item(i)); } } };
         fit(); grid.set_resizeEvent(move |e| { fit(); grid.base_resizeEvent(e); }); grid.setWordWrap(true); grid.setResizeMode(QListViewE::ResizeMode::Adjust); grid.setMovement(QListViewE::Movement::Static); grid.setUniformItemSizes(true);
         grid.setSelectionMode(QAbstractItemViewE::SelectionMode::ExtendedSelection); grid.setVerticalScrollMode(QAbstractItemViewE::ScrollMode::ScrollPerPixel); grid.setFrameShape(QFrameE::Shape::NoFrame); grid.viewport().setAutoFillBackground(false);
         let views = QStackedWidget::new(); views.setObjectName(b"clear"); for l in [list, grid] { let h = QWidget::new(); h.setObjectName(b"clear"); let v = QVBoxLayout::new_Widget(h); v.setContentsMargins(0, 0, 8, 0); v.addWidget(l); gutter(&l, &v, 8); views.addWidget(h); } views.setCurrentIndex(gb.isChecked() as i64); d.panel(&views, "history", "", "").layout().setContentsMargins(8, 8, 0, 8); let t = QTimer::new_Object(w); t.setSingleShot(true);
@@ -47,8 +50,9 @@ impl HistoryDialog {
             let title = if name.is_empty() { host_of(&url) } else { name };
             if grid {
                 if shown < 300 {
-                    let long = title.chars().count() > 30; let cut: String = title.chars().take(30).collect(); let time = hour(t);
-                    let it = QListWidgetItem::new_Icon_s(&self.thumb(&url), &format!("{cut}{}\n{}{}{time}", if long { "…" } else { "" }, day_label(t), if time.is_empty() { "" } else { ", " })); it.setData(UserRole, &url[..].into()); it.setToolTip(&url); self.grid.addItem(it);
+                    let time = hour(t); let it = QListWidgetItem::new_Icon_s(&self.thumb(&url), "");
+                    it.setData(UserRole + 1, &title[..].into()); it.setData(UserRole + 2, &format!("{}{}{time}", day_label(t), if time.is_empty() { "" } else { ", " })[..].into());
+                    it.setData(UserRole, &url[..].into()); it.setToolTip(&url); caption(&self.grid, &it); self.grid.addItem(it);
                 }
                 shown += 1; continue;
             }
