@@ -13,7 +13,7 @@ fn preview(kind: &str, dpr: f64) -> QIcon {
     let g = QRadialGradient::new_PointF_f(&pf(w / 2.0, h * 0.3), 500.0); g.setColorAt(0.0, &rgba(26, 26, 26, 255)); g.setColorAt(1.0, &rgba(14, 14, 14, 255)); p.no_pen(); p.setBrush(&grad(&g)); p.drawRoundedRect(&rf(0.0, 0.0, w, h), 34.0, 34.0);
     let look = MoonLook { kind: kind.into(), ..moon_look() }; let low = kind == "above"; let y = if low { 176.0 } else { 118.0 };
     draw_moon(&p, &look, &MoonPlace { w, h, head_top: y, head_bottom: y + 104.0, tiles_bottom: y + 238.0 }, k, SystemTime::now());
-    let f = QFont::new_s("Inter"); f.setPixelSize(104); f.setWeight(300); p.setFont(&f); p.pen("#f1f1f1"); p.drawText_RectF_i_s(&rf(0.0, y, w, 104.0), 0x84, "14:09");
+    let f = QFont::new_s("Inter, Segoe UI, Noto Sans"); f.setPixelSize(104); f.setWeight(300); p.setFont(&f); p.pen("#f1f1f1"); p.drawText_RectF_i_s(&rf(0.0, y, w, 104.0), 0x84, "14:09");
     p.no_pen(); p.setBrush(&QBrush::new_Color(&col("#2b2b2b"))); p.drawRoundedRect(&rf(w / 2.0 - 220.0, y + 126.0, 440.0, 44.0), 22.0, 22.0); for i in 0..4 { p.drawRoundedRect(&rf(w / 2.0 - 146.0 + i as f64 * 80.0, y + 190.0, 52.0, 48.0), 14.0, 14.0); }
     drop(p); QIcon::new_Pixmap(&pm)
 }

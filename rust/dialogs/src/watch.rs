@@ -22,7 +22,7 @@ impl WatchView {
     fn set(&self, x: Option<Watch>, busy: bool) { *self.it.borrow_mut() = x; self.busy.set(busy); self.w.update(); }
     fn paint(&self) {
         let it = self.it.borrow(); let Some(x) = it.as_ref() else { return }; let p = Pt::aa(&self.w); let w = self.w.width() as f64;
-        let text = |s: &str, x: f64, y: f64, w: f64, px: i64, wt: i64, c: &str, al: i64| { let f = QFont::new_s("Inter"); f.setPixelSize(px); f.setWeight(wt); p.setFont(&f); p.pen(c); let s = p.fontMetrics().elidedText(s, Qt::TextElideMode::ElideRight, w as i64); p.drawText_RectF_i_s(&rf(x, y, w + 2.0, px as f64 + 8.0), al, &s); };
+        let text = |s: &str, x: f64, y: f64, w: f64, px: i64, wt: i64, c: &str, al: i64| { let f = QFont::new_s("Inter, Segoe UI, Noto Sans"); f.setPixelSize(px); f.setWeight(wt); p.setFont(&f); p.pen(c); let s = p.fontMetrics().elidedText(s, Qt::TextElideMode::ElideRight, w as i64); p.drawText_RectF_i_s(&rf(x, y, w + 2.0, px as f64 + 8.0), al, &s); };
         p.no_pen(); p.brush("#141416"); p.drawRoundedRect(&rf(0.0, 0.0, w, 176.0), 12.0, 12.0);
         let nums: Vec<(i64, f64)> = x.hist.iter().filter_map(|(t, s)| number(s).map(|n| (*t, n))).collect(); let chart = nums.len() >= 2 && nums.len() * 2 > x.hist.len(); let cut = if chart && w > 520.0 { w * 0.52 } else { w - 18.0 };
         text(x.value(), 18.0, 14.0, cut - 26.0, 21, 500, "#f2f2f4", 0x81);

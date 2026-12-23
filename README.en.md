@@ -89,13 +89,19 @@
 - Recently closed tabs come back with their history (Ctrl+Shift+T), and the home screen brings them back in one click.
 - A clear error page (no internet, wrong address, certificate problem) with “Try again” and “Back”; after a tab crash one click brings the page back, and after a Luna crash – your tabs and an error log (kept on your computer).
 - Download progress, speed and time left in Luna's menu.
+- Text rescue: a longer forum post or form entry survives a refresh, a page error or a closed tab. Luna keeps it encrypted on your computer for a day and offers to bring it back.
+- The Shelf (**Ctrl+Shift+H**): drag an image, text, link or file to the side of the window, then drop it on another page.
+- Watched page fragments: right-click a price, a date or a rating, and Luna checks it in the background every few hours and tells you when it changes.
 - Searchable settings and gentle window animations that you can turn off.
 - On Windows: a taskbar jump list (New tab, New private window), download progress on the icon and a notification when a download finishes.
+- Your year in Luna: a slideshow and a poster made of Moons, where every day has its real phase. A summary of the whole year or a chosen month.
+- An optional Moon on the home screen: behind the clock, on the horizon or above the clock, in tonight's real phase (Settings → Appearance).
 
 **Privacy and security**
 - Ad and tracker blocking (uBlock Origin lists, EasyList, Polish filters), including YouTube ads and pop-ups. When YouTube makes you wait for a video to start after an ad is blocked, Luna immediately reloads it in ad-free mode (it starts in about 5 s instead of 11 s), and videos opened from the address bar or a bookmark play on their own.
 - Skipping sponsored segments on YouTube (SponsorBlock).
 - A keychain encrypted on your computer: passwords, 2FA codes, payment cards (without the CVC code), addresses and forms. Luna asks before saving anything and then helps you fill it in; you can view and delete saved entries in one window.
+- The Luna lock (off by default): a PIN, a lock made of Moon phases, or Windows Hello with a fingerprint or face. Turn it on in Settings → Lock; it comes with a recovery code and locking after inactivity.
 - A copied password disappears from the clipboard after 5 minutes, and text typed in a private tab isn't sent out for suggestions.
 - Warnings about fake login pages (lookalikes of banks and other services).
 - Hide any element on a page with a right-click.
@@ -224,6 +230,8 @@ Everything lives in your user folder (e.g. `C:\Users\<you>`), in files and folde
 - `.luna_ustawienia.json` – settings, widgets, tab session,
 - `.luna.json`, `.luna_historia.json`, `.luna_zakladki.json` – tiles, history, bookmarks,
 - `.luna_hasla.bin` – passwords, cards, addresses and forms encrypted by Windows (on Linux and macOS they are kept in the system keychain),
+- `.luna_teksty.bin` and `.luna_blokada.bin` – rescued texts and lock settings, also encrypted,
+- `.luna_polka.json`, `.luna_obserwowane.json`, `.luna_rok.json` – the Shelf (its images are in the `.luna_polka` folder), watched page fragments and the numbers for “Your year in Luna”,
 - `.luna_profile` – the browser profile (website logins, cookies),
 - `.luna_profile_uzytkownikow\<name>` – additional profiles.
 

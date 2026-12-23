@@ -49,7 +49,8 @@ fn read_retry(p: &Path) -> io::Result<String> {
     }
     unreachable!()
 }
-fn same_type(a: &V, b: &V) -> bool { matches!((a, b), (V::List(_), V::List(_)) | (V::Dict(_), V::Dict(_))) }
+/// Bez wartości domyślnej (Null) pasuje każda lista i każdy słownik.
+fn same_type(a: &V, b: &V) -> bool { matches!((a, b), (V::List(_) | V::Dict(_), V::Null) | (V::List(_), V::List(_)) | (V::Dict(_), V::Dict(_))) }
 /// Plik JSON albo wartość domyślna (lista albo słownik). keep: przy każdym starcie zostaje kopia ostatniej dobrej wersji (.kopia) –
 /// gdy plik okaże się uszkodzony (np. po zaniku zasilania), Luna wraca do niej zamiast do ustawień domyślnych.
 pub fn load_json(path: &Path, default: impl Into<V>, keep: bool) -> V {

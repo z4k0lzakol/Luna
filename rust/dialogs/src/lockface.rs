@@ -87,14 +87,14 @@ impl LockFace {
         if self.solid.get() { p.no_pen(); p.setBrush(&brush("#050506")); p.drawRoundedRect(&rf(0.0, 0.0, w, h), 11.0, 11.0); }
         let mut hits = vec![]; let way = self.way.get(); let dpr = self.w.dpr(); let mid = w / 2.0;
         if w < 200.0 || h < 150.0 { self.moon(&p, mid, h / 2.0, w.min(h) * 0.5, 180.0, dpr); *self.hits.borrow_mut() = hits; return; }
-        if self.done.get() { let d = (w.min(h) * 0.5).min(190.0); self.moon(&p, mid, h / 2.0 - 34.0, d, 180.0, dpr); let f = QFont::new_s("Inter"); f.setPixelSize(20); f.setWeight(600); p.setFont(&f); p.pen("#f1f1f1"); p.drawText_RectF_i_s(&rf(0.0, h / 2.0 + d / 2.0 - 12.0, w, 32.0), CENTER, &self.title.borrow()); return self.hits.borrow_mut().clear(); }
+        if self.done.get() { let d = (w.min(h) * 0.5).min(190.0); self.moon(&p, mid, h / 2.0 - 34.0, d, 180.0, dpr); let f = QFont::new_s("Inter, Segoe UI, Noto Sans"); f.setPixelSize(20); f.setWeight(600); p.setFont(&f); p.pen("#f1f1f1"); p.drawText_RectF_i_s(&rf(0.0, h / 2.0 + d / 2.0 - 12.0, w, 32.0), CENTER, &self.title.borrow()); return self.hits.borrow_mut().clear(); }
         let keys = way == Way::Pin && h >= 430.0 && w >= 250.0; let ring = way == Way::Moon && w >= 250.0 && h >= 380.0;
         // wysokości w skali 1; przy małym oknie wszystko się zmniejsza
         let (disc, body) = match way { Way::Pin if keys => (132.0, 292.0), Way::Moon if ring => (366.0, 0.0), Way::Hello => (190.0, 62.0), Way::Code => (150.0, 66.0), _ => (120.0, 0.0) };
         let picks = self.want.get() == 0 && matches!(way, Way::Pin | Way::Moon); let need = disc + 24.0 + 30.0 + 22.0 + if matches!(way, Way::Pin | Way::Moon) { 40.0 } else { 14.0 } + body + if picks { 54.0 } else { 0.0 };
         let foot = if self.ways.borrow().len() > 1 || self.lost.get() || way == Way::Code && !self.ways.borrow().is_empty() { 52.0 } else { 0.0 }; let k = ((h - foot - 30.0) / need).min((w - 24.0) / 390.0).clamp(0.45, 1.0);
         let mut y = ((h - foot - need * k) / 2.0).max(12.0); let dx = self.shake.get();
-        let font = |px: f64, weight: i64| { let f = QFont::new_s("Inter"); f.setPixelSize(px.round().max(9.0) as i64); f.setWeight(weight); p.setFont(&f); };
+        let font = |px: f64, weight: i64| { let f = QFont::new_s("Inter, Segoe UI, Noto Sans"); f.setPixelSize(px.round().max(9.0) as i64); f.setWeight(weight); p.setFont(&f); };
         let text = |t: &str, y: f64, px: f64, weight: i64, c: &str| { font(px, weight); p.pen(c); p.drawText_RectF_i_s(&rf(8.0, y, w - 16.0, px * 1.5), CENTER, t); };
 
         if ring { self.ring(&p, mid + dx, y + disc * k / 2.0, k, dpr, &mut hits); } else { self.moon(&p, mid, y + disc * k / 2.0, disc * k * 0.94, 180.0, dpr); }

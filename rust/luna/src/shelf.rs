@@ -25,7 +25,7 @@ struct Data { items: RefCell<Vec<Item>>, changed: Signal, next: Cell<i64> }
 thread_local! { static DATA: OnceCell<Rc<Data>> = const { OnceCell::new() }; }
 fn data() -> Rc<Data> {
     DATA.with(|d| d.get_or_init(|| {
-        let v: Vec<Item> = load_json(&file(), V::Null, true).l().iter().filter_map(|x| x.dict()).filter_map(|x| { let kind = match &x.get("k").s()[..] { "text" => Kind::Text, "link" => Kind::Link, "image" => Kind::Image, "file" => Kind::File, _ => return None };
+        let v: Vec<Item> = load_json(&file(), List::new(), true).l().iter().filter_map(|x| x.dict()).filter_map(|x| { let kind = match &x.get("k").s()[..] { "text" => Kind::Text, "link" => Kind::Link, "image" => Kind::Image, "file" => Kind::File, _ => return None };
             Some(Item { id: x.get("id").i(), kind, text: x.get("text").s(), title: x.get("title").s(), from: x.get("from").s(), file: x.get("file").s(), ts: x.get("ts").i() }) }).collect();
         let next = v.iter().map(|x| x.id).max().unwrap_or(0) + 1; Rc::new(Data { items: RefCell::new(v), changed: Signal::new(), next: Cell::new(next) })
     }).clone())
@@ -128,7 +128,7 @@ impl Shelf {
     // --- rysowanie ---
     fn fit_scroll(&self) { let need = self.len() as f64 * (CARD.1 + GAP) + TOP + 6.0 - self.w.height() as f64; self.scroll.set(self.scroll.get().clamp(0.0, need.max(0.0))); }
     fn paint(&self) {
-        let p = Pt::aa(&self.w); let (w, h) = (self.w.width() as f64, self.w.height() as f64); let over = self.over.get(); let font = |px: i64, wt: i64| { let f = QFont::new_s("Inter"); f.setPixelSize(px); f.setWeight(wt); p.setFont(&f); };
+        let p = Pt::aa(&self.w); let (w, h) = (self.w.width() as f64, self.w.height() as f64); let over = self.over.get(); let font = |px: i64, wt: i64| { let f = QFont::new_s("Inter, Segoe UI, Noto Sans"); f.setPixelSize(px); f.setWeight(wt); p.setFont(&f); };
         p.setPen_Pen(&pen(&col(if over { "#efe9d8" } else { "#2f2f34" }), if over { 1.6 } else { 1.0 })); p.brush(if over { "#1a1a1d" } else { "#131315" }); p.drawRoundedRect(&rf(1.0, 1.0, w - 2.0, h - 2.0), 14.0, 14.0);
         font(12, 600); p.pen("#d8d8dc"); p.drawText_RectF_i_s(&rf(14.0, 0.0, w - 40.0, TOP - 4.0), 0x81, "Półka"); let x = self.on_x.get() && self.hot.get() < 0; p.setPen_Pen(&round_pen(&col(if x { "#ffffff" } else { "#8a8a90" }), 1.5)); for (a, b, c, d) in [(-4.0, -4.0, 4.0, 4.0), (4.0, -4.0, -4.0, 4.0)] { p.polyline(&[(w - 20.0 + a, 17.0 + b), (w - 20.0 + c, 17.0 + d)]); }
         let d = data(); let l = d.items.borrow();

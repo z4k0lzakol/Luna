@@ -1,8 +1,11 @@
 //! Zawartość kopii zapasowej: zebranie danych i przywrócenie ich na dysk (szyfrowanie – `crypto::backup_encrypt`).
 use crate::{bookmarks::{Bookmarks, bookmarks_path}, util::{b64, unb64}, vault::vault};
-use luna_base::{data_file, data_path, hist_path, icons_dir, recent_path, set_frozen_data, settings_path, write_json};
+use luna_base::{data_file, data_path, hist_path, icons_dir, load_json, recent_path, set_frozen_data, settings_path, write_json, year_log};
 use luna_core::{Dict, List, V, dict, qt::QDateTime};
 use std::fs;
+
+/// Pliki „Roku w Lunie” i obserwowanych fragmentów stron.
+const YEAR: &str = ".luna_rok.json"; const WATCHED: &str = ".luna_obserwowane.json";
 
 /// Dane, które trzyma wyższy pakiet (Store, zakreślenia, „Do przeczytania”). `settings` z zapisaną już sesją kart.
 pub struct BackupParts { pub items: List, pub recent: List, pub history: List, pub settings: Dict, pub highlights: Dict, pub readlater: List }
@@ -12,9 +15,11 @@ pub fn backup_payload(p: &BackupParts) -> V {
     for f in fs::read_dir(icons_dir()).into_iter().flatten().flatten() {
         if f.metadata().is_ok_and(|m| m.is_file() && m.len() < 256 * 1024) && let Ok(b) = fs::read(f.path()) { icons.set(&f.file_name().to_string_lossy(), b64(&b)); }
     }
+    year_log().save(); let year = load_json(&data_file(YEAR), V::Null, true);
     let created = QDateTime::currentDateTime().toString_s("yyyy-MM-ddTHH:mm:ss");
     dict! {"v" => 1, "created" => created, "items" => &p.items, "recent" => &p.recent, "history" => &p.history, "settings" => &p.settings, "vault" => vault().map(|v| v.data()),
-        "icons" => icons, "bookmarks" => Bookmarks::items(), "highlights" => &p.highlights, "readlater" => &p.readlater}.into()
+        "icons" => icons, "bookmarks" => Bookmarks::items(), "highlights" => &p.highlights, "readlater" => &p.readlater,
+        "year" => year, "watched" => load_json(&data_file(WATCHED), V::Null, true)}.into()
 }
 /// Tekst pytania przed przywróceniem.
 pub fn restore_question(d: &V) -> String {
@@ -33,6 +38,8 @@ pub fn apply_backup(d: &V) {
     if d.get("bookmarks").list().is_some() { write_json(&bookmarks_path(), d.get("bookmarks")); }
     if d.get("highlights").dict().is_some() { write_json(&data_file(".luna_zakreslenia.json"), d.get("highlights")); }
     if d.get("readlater").list().is_some() { write_json(&data_file(".luna_do_przeczytania.json"), d.get("readlater")); }
+    if d.get("year").dict().is_some() { write_json(&data_file(YEAR), d.get("year")); }
+    if d.get("watched").list().is_some() { write_json(&data_file(WATCHED), d.get("watched")); }
     let icons = icons_dir(); let _ = fs::create_dir_all(&icons);
     for (n, v) in d.get("icons").d().items() {
         // tylko proste nazwy plików (bez ścieżek)

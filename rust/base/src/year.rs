@@ -21,7 +21,7 @@ pub struct Recap { /** Dni z Luną: (dzień, otwarte strony). */ pub days: Vec<(
 
 pub struct YearLog { d: Dict, dirty: Cell<bool>, on: Cell<bool>, shield: Cell<i64> }
 thread_local! { static INST: OnceCell<Rc<YearLog>> = const { OnceCell::new() }; }
-pub fn year_log() -> Rc<YearLog> { INST.with(|i| i.get_or_init(|| Rc::new(YearLog::of(load_json(&data_file(".luna_rok.json"), V::Null, true).d()))).clone()) }
+pub fn year_log() -> Rc<YearLog> { INST.with(|i| i.get_or_init(|| Rc::new(YearLog::of(load_json(&data_file(".luna_rok.json"), Dict::new(), true).d()))).clone()) }
 fn add(d: &Dict, k: &str, n: i64) { d.set(k, d.get(k).i() + n); }
 /// Czy to strona wyników którejś wyszukiwarki.
 fn is_search(url: &str) -> bool {

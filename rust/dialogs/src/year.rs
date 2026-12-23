@@ -35,6 +35,7 @@ impl YearStory {
     }
     /// Od razu gotowy obraz slajdu (testy i zrzuty).
     #[doc(hidden)] pub fn settle(&self) { self.ms.set(MOVE_MS); self.paused.set(true); self.from.set(None); self.w.update(); }
+    #[doc(hidden)] pub fn test_images(&self) -> (QPixmap, QPixmap) { let s = self.show.borrow().clone(); (slide_image(&s, self.i.get()), poster_image(&s)) }
     fn moving(&self) -> bool { self.ms.get() < MOVE_MS }
     fn tick(&self) {
         let dt = self.last.replace(Some(Instant::now())).map_or(16.0, |t| t.elapsed().as_secs_f64() * 1000.0).min(120.0); let was = self.moving(); if self.paused.get() && !was { return; } if !was && !self.w.window().isActiveWindow() { return; }   // Luna w tle: pokaz czeka
@@ -67,7 +68,11 @@ impl YearStory {
     fn choose(&self) {
         let was = self.paused.replace(true); let m = QMenu::new_Widget(self.w); let cur = self.show.borrow().p; let me = self.clone();
         for p in year_periods(&self.b) { let a = m.addAction(&if p.month == 0 { format!("Cały rok {}", p.year) } else { format!("{} {}", big(MONTHS[p.month as usize - 1]), p.year) }); a.setCheckable(true); a.setChecked(p == cur); a.on_triggered(bind!(me, |_c| { *me.show.borrow_mut() = Rc::new(Show::new(&me.b, p)); me.go(0, false); })); }
+        m.addSeparator(); let me2 = self.clone(); m.addAction_Icon_s(&glyph("trash"), "Usuń dane podsumowania…").on_triggered(bind!(me2, |_c| me2.wipe()));
         let (x, y, w, _) = self.card(); m.exec_Point(&self.w.mapToGlobal(&QPoint::new_i_i((x + 40.0 * w / W) as i64, (y + 132.0 * w / W) as i64))); m.deleteLater(); if alive(self.w.0) { self.paused.set(was); }
+    }
+    fn wipe(&self) {
+        if luna_confirm(self.w, "Usunąć dane podsumowania?", "Znikną policzone minuty, pory dnia, domeny, wyszukiwania i pobrania. Historia, zakładki i sam licznik otwartych stron w kolejnych dniach zostają. Tej operacji nie można cofnąć.", "Usuń", "trash") { year_log().clear(); self.close(); self.b.notice().info("Dane podsumowania usunięte.", 3500, "trash"); }
     }
     pub fn close(&self) { self.t.stop(); let b = self.back.get(); self.w.hide(); self.w.deleteLater(); if alive(b.0) { b.setFocus(); } }
 

@@ -106,3 +106,9 @@ fn strs(v: &V) -> Vec<String> { v.l().strs() }
     let t = zablokuj(&f, 900); assert!(write_file(&f, b"x", &tmp).is_err()); t.join().unwrap(); assert_eq!(std::fs::read(&f).unwrap(), b"nowe");
     assert!(write_file(&f, b"x", &d.join("nie ma/a.tmp")).is_err()); assert_eq!(std::fs::read(&f).unwrap(), b"nowe");
 }
+/// Dane zapisane przez Lunę wczytują się po ponownym uruchomieniu, także gdy wartość domyślna jest pusta.
+#[test] fn dane_po_ponownym_starcie() {
+    let p = std::env::temp_dir().join(format!("luna_start_{}.json", std::process::id())); let l = List::new(); l.push(dict! {"a" => 1}); write_json(&p, l);
+    assert_eq!(load_json(&p, List::new(), false).l().len(), 1); assert_eq!(load_json(&p, V::Null, false).l().len(), 1); assert!(p.is_file());
+    assert_eq!(load_json(&p, Dict::new(), false).d().len(), 0); let bad = p.with_file_name(format!("{}.uszkodzony", p.file_name().unwrap().to_string_lossy())); assert!(bad.is_file() && !p.is_file()); let _ = std::fs::remove_file(bad);
+}

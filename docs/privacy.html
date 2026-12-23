@@ -29,7 +29,7 @@
 
 <article>
 <h1>Polityka prywatności</h1>
-<p class="meta">Obowiązuje od 14 listopada 2026 r. (aktualizacja 6 grudnia 2026 r.: połączone urządzenia, aktualizacje na telefonie) · dotyczy programu Luna i strony z4k0lzakol.github.io/Luna</p>
+<p class="meta">Obowiązuje od 14 listopada 2026 r. (aktualizacja 23 grudnia 2026 r.: Blokada Luny, Ratunek tekstu, Półka, obserwowane fragmenty stron i Rok w Lunie) · dotyczy programu Luna i strony z4k0lzakol.github.io/Luna</p>
 
 <div class="box hi" id="skrot">
 <p><b>W skrócie:</b> Luna działa w całości na Twoim komputerze. Nie ma kont, własnych serwerów, reklam ani analityki.
@@ -50,9 +50,12 @@ własnych polityk prywatności.</p>
   <li>kafelki, zakładki, historię przeglądania, listę „Do przeczytania”, zakreślenia i notatki, ustawienia i sesję kart;</li>
   <li>profil przeglądarki: ciasteczka, logowania do stron, pamięć podręczną, uprawnienia stron;</li>
   <li>zapisane hasła, kody 2FA, adresy, a za Twoją zgodą także karty płatnicze (bez kodu CVC) i dane formularzy – <b>zaszyfrowane</b> mechanizmem systemu (Windows DPAPI; na Linuksie i macOS – pęk kluczy systemu), dostępne tylko dla Twojego konta;</li>
+  <li>dłuższe teksty wpisywane na stronach (Ratunek tekstu) – <b>zaszyfrowane</b>, usuwane po 24 godzinach; hasła, dane kart i okna prywatne są pomijane;</li>
+  <li>rzeczy odłożone na Półkę, adresy obserwowanych stron z zapisanymi wartościami oraz liczby do „Roku w Lunie”: dni, minuty i pory używania Luny, domeny odwiedzonych stron, liczbę stron, wyszukiwań i pobrań. Na plakacie i zapisanych slajdach nie ma nazw stron, a plik powstaje dopiero, gdy klikniesz „Zapisz”;</li>
+  <li>ustawienia Blokady Luny – <b>zaszyfrowane</b>; zamiast PIN-u i wzoru z faz Księżyca Luna trzyma tylko ich skróty, a odcisk palca i twarz sprawdza Windows Hello – Luna dostaje jedynie odpowiedź „tak” albo „nie”;</li>
   <li>dziennik błędów programu (<code>.luna_bledy.log</code>) – tylko lokalnie, nigdzie nie jest wysyłany.</li>
 </ul>
-<p>Historię, ciasteczka, pamięć podręczną, hasła, karty, adresy i formularze usuniesz w menu Luny (Usuń dane przeglądania, Ctrl+Shift+Del), pojedyncze wpisy – w oknie Pęk kluczy, a wszystkie dane – kasując te pliki. Profile Luny mają osobne dane w
+<p>Historię, ciasteczka, pamięć podręczną, hasła, karty, adresy i formularze usuniesz w menu Luny (Usuń dane przeglądania, Ctrl+Shift+Del), pojedyncze wpisy – w oknie Pęk kluczy, odłożone rzeczy, zachowane teksty i obserwowane strony – w ich oknach, dane podsumowania – w menu pokazu „Rok w Lunie”, a wszystkie dane – kasując te pliki. Profile Luny mają osobne dane w
 folderze <code>.luna_profile_uzytkownikow</code>.</p>
 
 <h2 id="uslugi">Połączenia z usługami zewnętrznymi</h2>
@@ -74,7 +77,8 @@ Poza tym niektóre funkcje Luny korzystają z usług zewnętrznych:</p>
 <tr><td>Blokada reklam</td><td>serwery list filtrów (GitHub, EasyList i inne)</td><td>zwykłe pobranie pliku listy</td><td>co kilka dni</td></tr>
 <tr><td>Słowniki pisowni, czcionki</td><td>serwery Google</td><td>zwykłe pobranie plików</td><td>jednorazowo</td></tr>
 <tr><td>Aktualizacje</td><td>GitHub</td><td>zwykłe sprawdzenie numeru najnowszej wersji i – gdy jest nowsza – pobranie pliku wydania (bez danych o Tobie)</td><td>po starcie i co 12 godzin; wyłączysz w Ustawieniach → Funkcje. Luna ze Sklepu Microsoft nie sprawdza GitHuba – aktualizuje ją Sklep</td></tr>
-<tr><td>Połączone urządzenia</td><td>brak – Twoje sparowane urządzenia z Luną</td><td>strony, pliki, zakładki, karty i schowek, które wyślesz lub zsynchronizujesz – bezpośrednio między urządzeniami w tej samej sieci lokalnej, szyfrowane (TLS); nic nie trafia do serwerów Autora ani innych firm</td><td>domyślnie wyłączone; włączasz i wyłączasz każdą funkcję w Ustawieniach → Połączone urządzenia (na telefonie: Menu → Urządzenia)</td></tr>
+<tr><td>Obserwowanie fragmentów stron</td><td>strona, którą obserwujesz</td><td>to samo co przy zwykłym otwarciu strony (adres IP, ciasteczka tej strony)</td><td>co kilka godzin, gdy Luna jest uruchomiona i masz coś na liście; wyłączysz w Ustawienia → Funkcje</td></tr>
+  <tr><td>Połączone urządzenia</td><td>brak – Twoje sparowane urządzenia z Luną</td><td>strony, pliki, zakładki, karty i schowek, które wyślesz lub zsynchronizujesz – bezpośrednio między urządzeniami w tej samej sieci lokalnej, szyfrowane (TLS); nic nie trafia do serwerów Autora ani innych firm</td><td>domyślnie wyłączone; włączasz i wyłączasz każdą funkcję w Ustawieniach → Połączone urządzenia (na telefonie: Menu → Urządzenia)</td></tr>
 </table></div>
 <p>Te usługi działają według własnych regulaminów i polityk prywatności. Luna nie dodaje do zapytań żadnych identyfikatorów
 użytkownika.</p>

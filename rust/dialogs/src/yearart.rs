@@ -47,7 +47,7 @@ impl Show {
 }
 
 // --- drobne narzędzia ---
-pub fn font(p: &QPainter, px: f64, weight: i64, serif: bool) { let f = QFont::new_s(if serif { "Playfair Display" } else { "Inter" }); f.setPixelSize(px.round().max(1.0) as i64); f.setWeight(weight); if px >= 90.0 && !serif { f.setLetterSpacing(1, -px * 0.03); } p.setFont(&f); }
+pub fn font(p: &QPainter, px: f64, weight: i64, serif: bool) { let f = QFont::new_s(if serif { "Playfair Display, Georgia, Noto Serif" } else { "Inter, Segoe UI, Noto Sans" }); f.setPixelSize(px.round().max(1.0) as i64); f.setWeight(weight); if px >= 90.0 && !serif { f.setLetterSpacing(1, -px * 0.03); } p.setFont(&f); }
 fn ease(x: f64) -> f64 { let x = x.clamp(0.0, 1.0); 1.0 - (1.0 - x).powi(3) }
 fn both(x: f64) -> f64 { let x = x.clamp(0.0, 1.0); if x < 0.5 { 4.0 * x * x * x } else { 1.0 - (-2.0 * x + 2.0).powi(3) / 2.0 } }
 fn mix(a: f64, b: f64, k: f64) -> f64 { a + (b - a) * k }
@@ -64,7 +64,7 @@ impl Ink<'_> {
     /// Napis na środku; za długi jest zmniejszany do szerokości karty.
     #[allow(clippy::too_many_arguments)] fn mid(&self, s: &str, y: f64, px: f64, wt: i64, serif: bool, c: &str, from: f64) { font(self.p, px, wt, serif); let w = self.p.fontMetrics().horizontalAdvance(s) as f64; let px = if w > W - 130.0 { px * (W - 130.0) / w } else { px }; self.text(s, 0.0, y, W, px * 1.4, px, wt, serif, c, 0x84, from); }
     fn wrap(&self, s: &str, y: f64, px: f64, c: &str, from: f64) { self.text(s, 110.0, y, W - 220.0, px * 4.6, px, 400, false, c, 0x24 | 0x1000, from); }
-    fn kicker(&self, s: &str, y: f64, from: f64) { let e = self.e(from, 620.0); if e <= 0.0 { return; } self.alpha(e); let f = QFont::new_s("Inter"); f.setPixelSize(30); f.setWeight(600); f.setLetterSpacing(1, 6.0); self.p.setFont(&f); self.p.pen_(SOFT); self.p.drawText_RectF_i_s(&rf(0.0, y + (1.0 - e) * 24.0, W, 44.0), 0x84, &s.to_uppercase()); }
+    fn kicker(&self, s: &str, y: f64, from: f64) { let e = self.e(from, 620.0); if e <= 0.0 { return; } self.alpha(e); let f = QFont::new_s("Inter, Segoe UI, Noto Sans"); f.setPixelSize(30); f.setWeight(600); f.setLetterSpacing(1, 6.0); self.p.setFont(&f); self.p.pen_(SOFT); self.p.drawText_RectF_i_s(&rf(0.0, y + (1.0 - e) * 24.0, W, 44.0), 0x84, &s.to_uppercase()); }
     /// Liczba, która dolicza do wartości.
     fn count(&self, n: i64, y: f64, px: f64, from: f64) { let k = ease((self.t - from) / 1150.0); self.mid(&thousands((n as f64 * k).round() as i64), y, px, 300, false, "#fbf8ef", from); }
     fn moon(&self, x: f64, y: f64, d: f64, angle: f64, a: f64) { if a <= 0.01 { return; } self.alpha(a); disc(self.p, x, y, d, angle, self.scale); }

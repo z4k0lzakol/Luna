@@ -89,13 +89,19 @@
 - Ostatnio zamknięte karty wracają z historią (Ctrl+Shift+T), a ekran główny pokazuje je jednym kliknięciem.
 - Czytelna strona błędu (brak internetu, zły adres, problem z certyfikatem) z „Spróbuj ponownie” i „Wróć”; po awarii karty jedno kliknięcie przywraca stronę, a po awarii Luny – karty i dziennik błędów (zostaje na komputerze).
 - Postęp, prędkość i pozostały czas pobierania w menu Luny.
+- Ratunek tekstu: dłuższy wpis na forum czy w formularzu nie przepada po odświeżeniu, błędzie strony albo zamknięciu karty. Luna trzyma go zaszyfrowanego na komputerze przez dobę i proponuje przywrócenie.
+- Półka (**Ctrl+Shift+H**): przeciągnij na bok okna obraz, tekst, link albo plik, a potem wyjmij go na innej stronie.
+- Obserwowanie fragmentów stron: wskaż cenę, termin albo ocenę prawym przyciskiem myszy, a Luna sprawdzi je w tle co kilka godzin i da znać o zmianie.
 - Ustawienia z wyszukiwarką i łagodne animacje okien, które możesz wyłączyć.
 - Na Windows: lista skoków na pasku zadań (Nowa karta, Nowe okno prywatne), postęp pobierania na ikonie i powiadomienie o pobranym pliku.
+- Rok w Lunie: pokaz slajdów i plakat z Księżycami, na którym każdy dzień ma swoją prawdziwą fazę. Podsumowanie całego roku albo wybranego miesiąca.
+- Księżyc na ekranie głównym do wyboru: za zegarem, na horyzoncie albo nad zegarem, w prawdziwej fazie z dzisiejszej nocy (Ustawienia → Wygląd).
 
 **Prywatność i bezpieczeństwo**
 - Blokada reklam i śledzenia (listy uBlock Origin, EasyList, polskie filtry), także reklam na YouTube i wyskakujących okien. Gdy YouTube po zablokowaniu reklamy każe czekać na start filmu, Luna od razu wczytuje go ponownie w trybie bez reklam (start po ok. 5 s zamiast 11 s), a filmy otwarte z paska adresu czy zakładki uruchamiają się same.
 - Pomijanie sponsorowanych wstawek na YouTube (SponsorBlock).
 - Pęk kluczy szyfrowany na Twoim komputerze: hasła, kody 2FA, karty płatnicze (bez kodu CVC), adresy i formularze. Luna pyta, czy zapisać dane, a potem pomaga je wypełnić; zapisane wpisy obejrzysz i usuniesz w jednym oknie.
+- Blokada Luny (domyślnie wyłączona): PIN, zamek z faz Księżyca albo Windows Hello z odciskiem palca lub twarzą. Włączysz ją w Ustawienia → Blokada; do tego kod awaryjny i blokowanie po bezczynności.
 - Skopiowane hasło znika ze schowka po 5 minutach, a tekst wpisywany w karcie prywatnej nie jest wysyłany po podpowiedzi.
 - Ostrzeżenie przed fałszywymi stronami logowania (podróbki banków i serwisów).
 - Ukrywanie dowolnego elementu strony prawym przyciskiem myszy.
@@ -224,6 +230,8 @@ Wszystko jest w Twoim folderze użytkownika (np. `C:\Users\<Ty>`), w plikach i f
 - `.luna_ustawienia.json` – ustawienia, widgety, sesja kart,
 - `.luna.json`, `.luna_historia.json`, `.luna_zakladki.json` – kafelki, historia, zakładki,
 - `.luna_hasla.bin` – hasła, karty, adresy i formularze zaszyfrowane przez Windows (na Linuksie i macOS przechowuje je pęk kluczy systemu),
+- `.luna_teksty.bin` i `.luna_blokada.bin` – zachowane teksty i ustawienia blokady, też zaszyfrowane,
+- `.luna_polka.json`, `.luna_obserwowane.json`, `.luna_rok.json` – Półka (jej obrazy leżą w folderze `.luna_polka`), obserwowane fragmenty stron i liczby do „Roku w Lunie”,
 - `.luna_profile` – profil przeglądarki (logowania do stron, ciasteczka),
 - `.luna_profile_uzytkownikow\<nazwa>` – dodatkowe profile.
 
