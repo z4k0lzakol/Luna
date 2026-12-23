@@ -60,6 +60,8 @@ pub trait TabBrowser: HomeBrowser + PageBrowser {
     fn on_sponsor_skipped(&self, v: &WebView, d: &Dict);
     fn on_pw(&self, d: &Dict);
     fn on_form(&self, v: &WebView, d: &Dict);
+    /// `on_draft(strona, dane)`: tekst wpisywany na stronie (ratunek tekstu).
+    fn on_draft(&self, v: &WebView, d: &Dict);
     fn on_reader(&self, v: &WebView, d: &Dict);
     /// `peek(adres, kontener)`: podgląd linku.
     fn peek(&self, url: &str, container: &str);

@@ -103,6 +103,7 @@ fn setup_profile(p: &QWebEngineProfile, base: Option<&Path>) {
         ("luna-formularze", txt::FORM_JS, APP_WORLD, DocumentReady)] {
         let s = QWebEngineScript::new(); s.setName(name); s.setSourceCode(&with_key(src)); s.setWorldId(world); s.setInjectionPoint(point); s.setRunsOnSubFrames(name == "luna-formularze"); p.scripts().insert(&s);   // pola karty często są w ramce operatora płatności
     }
+    draft_script(p);
 }
 
 // --- pamięć: błyskawiczne „Wstecz” (back-forward cache) jako przełącznik; usypianie kart przy braku RAM ---

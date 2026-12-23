@@ -72,7 +72,8 @@ fn render(mip: &Mip, n: usize, angle: f64, tint: [f64; 3], glow: bool) -> Vec<u8
         }
         let c: [u8; 3] = std::array::from_fn(|i| (c[i] * tint[i] * 255.0 + 0.5).clamp(0.0, 255.0) as u8); px.copy_from_slice(&[c[2], c[1], c[0], c[0].max(c[1]).max(c[2])]);
     };
-    let mut o = vec![0u8; n * n * 4]; let th = std::thread::available_parallelism().map_or(2, |x| x.get()).clamp(1, 6); let per = n.div_ceil(th);
+    let mut o = vec![0u8; n * n * 4]; if n < 160 { for (y, line) in o.chunks_exact_mut(n * 4).enumerate() { row(y, line); } return o; }   // mały obraz: szybciej bez wątków
+    let th = std::thread::available_parallelism().map_or(2, |x| x.get()).clamp(1, 6); let per = n.div_ceil(th);
     std::thread::scope(|sc| for (i, part) in o.chunks_mut(per * n * 4).enumerate() { let row = &row; sc.spawn(move || for (j, line) in part.chunks_exact_mut(n * 4).enumerate() { row(i * per + j, line); }); }); o
 }
 
@@ -85,7 +86,13 @@ fn picture(px: f64, angle: i64, tint: usize, glow: bool) -> Option<QPixmap> {
     let d = (px * 1.12).min(MAX_PX); let n = (d / DISC).ceil() as usize;
     let b = MIPS.with(|m| { let m = m.get_or_init(mips); let k = m.iter().rposition(|x| x.0 as f64 >= d).unwrap_or(0); m.get(k).map(|m| render(m, n, angle as f64, TINTS[tint].2, glow)) })?;
     let pm = QPixmap::fromImage(&QImage::from_data(&b, n as i32, n as i32, n as i32 * 4, QImageE::Format::Format_ARGB32_Premultiplied));
-    READY.with(|c| { let mut c = c.borrow_mut(); if c.len() > 5 { c.remove(0); } c.push(Ready { px: d, angle, tint, glow, pm: pm.clone() }); }); Some(pm)
+    READY.with(|c| { let mut c = c.borrow_mut(); let big = |r: &Ready| r.px > 420.0; let me = d > 420.0; if c.iter().filter(|r| big(r) == me).count() >= if me { 6 } else { 90 } && let Some(i) = c.iter().position(|r| big(r) == me) { c.remove(i); } c.push(Ready { px: d, angle, tint, glow, pm: pm.clone() }); }); Some(pm)
+}
+
+/// Sam Księżyc o średnicy `d` i środku (cx, cy); `scale` – piksele ekranu na jednostkę rysowania. Używany przez blokadę i „Rok w Lunie”.
+pub fn draw_disc(p: &Pt, (cx, cy): (f64, f64), d: f64, angle: f64, scale: f64, glow: bool) {
+    let Some(pm) = picture(d * scale, angle.round() as i64 % 360, 0, glow) else { return }; let s = d / DISC;
+    p.setRenderHint(QPainterE::RenderHint::SmoothPixmapTransform); p.drawPixmap_RectF_Pixmap_RectF(&rf(cx - s / 2.0, cy - s / 2.0, s, s), &pm, &QRectF::new_Rect(&pm.rect()));
 }
 
 /// Miejsce na ekranie głównym: ramka, góra i dół zegara z datą, dół kafelków.

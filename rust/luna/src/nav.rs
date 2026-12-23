@@ -33,7 +33,7 @@ impl Browser {
         if !v.exists() { return; } let cur = self.is_cur(t); let main = t.main().as_ref() == Some(v);
         if cur && t.web().as_ref() == Some(v) { self.update_shield(); self.update_page_bg(); if ok { self.offer_translation(v); } else if !self.ui.address.hasFocus() { self.sync_address(); } }   // strona błędu: adres zostaje widoczny (literówkę można poprawić)
         else if cur && !t.sides().is_empty() { self.update_page_bg(); }   // inna strona podziału – jej kolor ma swój panel boczny
-        if !ok { return; } if t.scroll_sync.get() && !t.sides().is_empty() { scroll_sync(&v.w, true); } let sch = v.w.url().scheme(); let web = sch == "http" || sch == "https";
+        self.drafts_loaded(v, ok); if !ok { return; } if t.scroll_sync.get() && !t.sides().is_empty() { scroll_sync(&v.w, true); } let sch = v.w.url().scheme(); let web = sch == "http" || sch == "https";
         if web || sch == "file" {
             apply_highlights(v); self.apply_site_zoom(v); self.on_view_url(v, &v.w.url(), true); if !addresses().is_empty() { self.offer_address(v); }
             if web {

@@ -13,7 +13,7 @@ thread_local! { static PAGES: RefCell<Vec<Page>> = RefCell::new(built_in()); }
 fn built_in() -> Vec<Page> {
     let f = |id: &str, t: &str, f: fn(&SettingsDialog) -> SmoothScroll| -> Page { (id.into(), t.into(), Rc::new(f)) };
     let mut v = vec![f("features", "Funkcje", pages::page_features), f("look", "Wygląd", pages::page_look), f("keys", "Skróty", pages::page_keys), f("tabs", "Karty i przestrzenie", pages::page_tabs),
-        f("privacy", "Prywatność", privacy::page_privacy), f("passwords", "Hasła i aliasy", passwords::page_passwords)];
+        f("privacy", "Prywatność", privacy::page_privacy), f("passwords", "Hasła i aliasy", passwords::page_passwords), f("lock", "Blokada", crate::lockpage::page_lock)];
     sort(&mut v); v
 }
 fn sort(v: &mut [Page]) { let o = txt::_ORDER().l().strs(); v.sort_by_key(|p| o.iter().position(|x| *x == p.0).unwrap_or(o.len())); }

@@ -17,6 +17,8 @@ class! {
         /// Karta, adres albo formularz wysłany na stronie ({"k": "card"|"addr"|"form", …}) i wejście w pole do wypełnienia ({"k": "focus", …});
         /// zawsze z "origin". Zawiera numer karty – nie zapisywać do dziennika.
         pub form_event: Signal<Dict>,
+        /// Ratunek tekstu: {"k": "put"|"gone"|"sent", "key": pole, "label", "text"}.
+        pub draft_event: Signal<Dict>,
         /// Tryb czytania: {"state": "on"|"off"|"none", "prefs": {…}}.
         pub reader_state: Signal<Dict>,
         /// YouTube: pominięty fragment sponsorowany {"c": kategoria, "d": sekundy}.
@@ -34,7 +36,7 @@ fn status_name(s: i64) -> &'static str { match s { 0 => "NormalTerminationStatus
 impl LunaPage {
     pub fn new(profile: &QWebEngineProfile, parent: impl Ptr<QObject>) -> LunaPage {
         let w = new_page(profile, parent); track(&w);
-        let me = LunaPage::make(w, Signal::new(), Signal::new(), Signal::new(), Signal::new(), Signal::new(), RefCell::new(None), Cell::new((0, None, false))); register_page(&me);
+        let me = LunaPage::make(w, Signal::new(), Signal::new(), Signal::new(), Signal::new(), Signal::new(), Signal::new(), RefCell::new(None), Cell::new((0, None, false))); register_page(&me);
         on_dialog(&w, bind!(me => false, |closed| me.dialog(closed)));
         w.on_fullScreenRequested(bind!(me, |r| fullscreen_requested(&me, &r)));
         w.on_loadingChanged(bind!(me, |i| me.loading_changed(&i)));
@@ -101,6 +103,7 @@ impl LunaPage {
         else if let Some(x) = body.strip_prefix("reader:") { if let Some(d) = json(x) { self.reader_state.emit(d); } }
         else if let Some(x) = body.strip_prefix("peek:") { let u = strip(x); if u.starts_with("http://") || u.starts_with("https://") { self.peek_requested.emit(u.into()); } }
         else if let Some(x) = body.strip_prefix("form:") { if let Some(d) = json(x) { d.set("origin", origin_of(&self.w.url().toString())); self.form_event.emit(d); } }
+        else if let Some(x) = body.strip_prefix("draft:") { if let Some(d) = json(x) { self.draft_event.emit(d); } }
         else if let Some(x) = body.strip_prefix("sb:") { if let Some(d) = json(x) { self.sb_skipped.emit(d); } }
         else if let Some(x) = body.strip_prefix("scroll:") {   // wspólne przewijanie stron podziału ekranu
             let Some(r) = py_to_float(&x.into()) else { return };

@@ -81,4 +81,6 @@ pub fn city_details(c: &Dict) -> String {
 
 /// Odmiana po liczebniku: 1 karta, 2–4 karty, 5 kart, 12 kart, 22 karty.
 pub fn odm<'a>(n: i64, one: &'a str, few: &'a str, many: &'a str) -> &'a str { if n == 1 { one } else if (2..=4).contains(&n.rem_euclid(10)) && !(12..=14).contains(&n.rem_euclid(100)) { few } else { many } }
+/// „przed chwilą”, „5 min temu”, „3 godz. temu”, „2 dni temu”.
+pub fn ago(sec: i64) -> String { match sec { ..60 => "przed chwilą".into(), ..3600 => format!("{} min temu", sec / 60), ..86400 => format!("{} godz. temu", sec / 3600), _ => { let d = sec / 86400; format!("{d} {} temu", odm(d, "dzień", "dni", "dni")) } } }
 pub fn plural(n: i64) -> &'static str { odm(n, "aplikacja", "aplikacje", "aplikacji") }

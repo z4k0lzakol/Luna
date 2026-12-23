@@ -175,6 +175,7 @@ impl TabBrowser for Okno {
         let (Some(n), Some(v), (o, u, p)) = (get_attr::<NoticeBar>(&self.w, "notice"), luna_secure::vault(), (d.get("origin").s(), d.get("u").s(), d.get("p").s())) else { return log(list!["hasło", d]) }; if self.private() || p.is_empty() { return; }
         n.ask(&format!("Zapisać hasło dla {}?", host_of(&o)), vec![("Zapisz".into(), Some(Rc::new(move || v.put(&o, &u, &p))), true), ("Nie teraz".into(), None, false)], "key");
     }
+    fn on_draft(&self, _: &WebView, _: &Dict) {}
     fn on_form(&self, v: &WebView, d: &Dict) { match get_attr::<NoticeBar>(&self.w, "notice") { Some(n) => luna_tabs::on_form(self, &n, v, d), None => log(list!["formularz", d.get("k"), d.get("t")]) } }
     fn on_reader(&self, _: &WebView, d: &Dict) { log(list!["czytanie", d]); } fn peek(&self, u: &str, c: &str) { log(list!["podgląd", bez(u), c]); }
     fn sync_address(&self) { log(list!["pasek"]); } fn update_sidebars_soon(&self) {} fn update_page_bg(&self) { log(list!["tło"]); }

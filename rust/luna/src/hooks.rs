@@ -35,7 +35,7 @@ impl TabBrowser for Browser {
     fn split_candidates(&self, t: &Tab) -> Vec<(Tab, String)> { B::split_candidates(self, t) } fn split_drop(&self, a: &Tab, t: &Tab, z: i64, v: bool) { B::split_drop(self, a, t, z, v) }
     fn on_title(&self, t: &Tab, s: &str) { B::on_title(self, t, s) } fn on_icon(&self, t: &Tab, i: &QIcon) { B::on_icon(self, t, i) } fn on_url(&self, t: &Tab, u: &QUrl) { B::on_url(self, t, u) } fn on_view_url(&self, v: &WebView, u: &QUrl) { B::on_view_url(self, v, u, false) }
     fn on_load_started(&self, t: &Tab, v: &WebView) { B::on_load_started(self, t, v) } fn on_loaded(&self, t: &Tab, ok: bool, v: &WebView) { B::on_loaded(self, t, ok, v) } fn audio_changed(&self) { self.audio.emit(()) }
-    fn on_sponsor_skipped(&self, v: &WebView, d: &Dict) { B::on_sponsor_skipped(self, v, d) } fn on_pw(&self, d: &Dict) { B::on_pw(self, d) } fn on_form(&self, v: &WebView, d: &Dict) { luna_tabs::on_form(self, &self.ui.notice, v, d) } fn on_reader(&self, v: &WebView, d: &Dict) { B::on_reader(self, v, d) }
+    fn on_sponsor_skipped(&self, v: &WebView, d: &Dict) { B::on_sponsor_skipped(self, v, d) } fn on_pw(&self, d: &Dict) { B::on_pw(self, d) } fn on_form(&self, v: &WebView, d: &Dict) { luna_tabs::on_form(self, &self.ui.notice, v, d) } fn on_draft(&self, v: &WebView, d: &Dict) { B::on_draft(self, v, d) } fn on_reader(&self, v: &WebView, d: &Dict) { B::on_reader(self, v, d) }
     fn peek(&self, u: &str, c: &str) { B::peek(self, u, c) } fn sync_address(&self) { B::sync_address(self) } fn update_sidebars_soon(&self) { B::update_sidebars_soon(self) } fn view_change(&self, t: &Tab, done: bool) { if self.is_cur(t) { B::view_change(self, done); } } fn update_page_bg(&self) { B::update_page_bg(self) } fn split_focus_changed(&self, t: &Tab) { if self.is_cur(t) { B::sync_address(self); B::update_page_bg(self); } }
     fn container_color(&self, id: &str) -> Option<String> { B::container_color(self, id) } fn container_name(&self, id: &str) -> String { B::container_name(self, id) } fn group_dialog(&self, t: Option<&Tab>) { B::group_dialog(self, t) }
     fn container_menu(&self, p: &QPoint) { B::container_menu(self, p, None) } fn group_menu(&self, g: &str, p: &QPoint) { B::group_menu(self, g, p) } fn tab_menu(&self, t: &Tab, p: &QPoint) { B::tab_menu(self, t, p) }
@@ -106,6 +106,7 @@ pub fn install() {
         }));
     });
     home_hooks(|h| put(&h.add_dialog, Rc::new(|w, have| { let l: Vec<String> = have.iter().cloned().collect(); let d = luna_widgets::AddDialog::new(*w, &l); let r = d.exec().then(|| d.chosen()); d.w.deleteLater(); r })));
+    lock_hooks(|h| { h.tabs.set(Some(|| windows().iter().filter(|b| !b.private).map(|b| b.tabs().len() as i64).sum())); h.audible.set(Some(|| windows().iter().any(|b| b.tabs().iter().any(|t| t.audible())))); });
     page_hooks(|h| { put(&h.notice, Rc::new(|w| window_of(w).map(|b| b.ui.notice.clone()))); put(&h.qr_pixmap, Rc::new(qr)); put(&h.notify_phones, Rc::new(phones)); });
     widget_hooks(|h| {
         put(&h.browser, Rc::new(|x| windows().into_iter().find(|b| b.parts.get().is_some_and(|p| p.host == *x)).map(|b| Rc::new(b) as Rc<dyn WidgetBrowser>))); put(&h.browser_windows, Rc::new(|| windows().iter().filter_map(|b| b.parts.get().map(|p| p.host.clone())).collect()));

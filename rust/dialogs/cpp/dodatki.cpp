@@ -1,5 +1,12 @@
 // Drobne dodatki do Qt dla ustawień i okien: okienka systemowe, zaznaczenie listy, schowek; na końcu pomoc dla testów.
 #include "most.h"
+#include <functional>
+#ifdef Q_OS_WIN
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
 static QString u(const char* s, size_t n) { return QString::fromUtf8(s, n); }
 E void* d_get_text(void* parent, const char* t, size_t tn, const char* l, size_t ln, const char* v, size_t vn, int hidden) {   // nullptr – anulowano
     bool ok = false; QString r = QInputDialog::getText((QWidget*)parent, u(t, tn), u(l, ln), hidden ? QLineEdit::Password : QLineEdit::Normal, u(v, vn), &ok); return ok ? new QString(r) : nullptr;
@@ -8,6 +15,53 @@ E void* d_file(void* parent, const char* t, size_t tn, const char* p, size_t pn,
     return new QString(save ? QFileDialog::getSaveFileName((QWidget*)parent, u(t, tn), u(p, pn), u(f, fn)) : QFileDialog::getOpenFileName((QWidget*)parent, u(t, tn), u(p, pn), u(f, fn)));
 }
 E size_t d_selected(void* list, void** out, size_t max) { auto v = ((QListWidget*)list)->selectedItems(); size_t n = qMin(max, (size_t)v.size()); for (size_t i = 0; i < n; i++) out[i] = v[i]; return n; }
+
+// --- blokada Luny (locker.rs) ---
+// Filtr całego programu. Zablokowana Luna: klawisze, skróty, mysz i upuszczanie działają tylko na ekranach blokady, a każde nowe okno zgłasza się do
+// zasłonięcia. Odblokowana: zapisuje chwilę ostatniego ruchu. Zgłoszenia: 1 – ruch po dłuższej przerwie, 2 – nowe okno, 3 – Windows zablokowany albo usypiany.
+static const char* LOCK_NAME = "lunalock";
+struct LockFilter : QObject, QAbstractNativeEventFilter {
+    bool locked = false, watch = false, sys = false; qint64 last = QDateTime::currentMSecsSinceEpoch(), limit = 0; std::function<void(int, QWidget*)> f;
+    static bool mine(QObject* o) { for (; o; o = o->parent()) if (o->objectName() == QLatin1String(LOCK_NAME)) return true; return false; }
+    bool eventFilter(QObject* o, QEvent* e) override {
+        auto t = e->type(); bool act = t == QEvent::KeyPress || t == QEvent::MouseButtonPress || t == QEvent::MouseMove || t == QEvent::Wheel || t == QEvent::TouchBegin || t == QEvent::TabletPress;
+        if (act && (watch || locked) && e->spontaneous()) { qint64 now = QDateTime::currentMSecsSinceEpoch(), was = last; last = now; if (!locked && limit && now - was > limit && f) { f(1, nullptr); if (locked) return true; } }
+        if (!locked) return false;
+        if (t == QEvent::Shortcut) return !mine(o);
+        if (!o->isWidgetType()) return false; auto* w = static_cast<QWidget*>(o);
+        if (t == QEvent::Show && w->isWindow()) { auto k = w->windowType(); QPointer<QWidget> p(w); QTimer::singleShot(0, this, [this, p, k] { if (!p || !locked) return; if (k == Qt::ToolTip || k == Qt::Popup) p->hide(); else if (f) f(2, p); }); return false; }
+        switch (t) {
+        case QEvent::KeyPress: if (!mine(w)) { auto* l = w->window()->findChild<QWidget*>("LockFace"); auto* m = QApplication::activeModalWidget(); if (!l && m) l = m->findChild<QWidget*>("LockFace"); if (l) { l->setFocus(); QCoreApplication::sendEvent(l, e); } return true; } return false;
+        case QEvent::KeyRelease: case QEvent::ShortcutOverride: case QEvent::InputMethod: case QEvent::DragEnter: case QEvent::DragMove: case QEvent::Drop: case QEvent::MouseButtonPress: case QEvent::MouseButtonDblClick: case QEvent::Wheel: case QEvent::ContextMenu: case QEvent::TouchBegin: return !mine(w);
+        default: return false;
+        }
+    }
+    bool nativeEventFilter(const QByteArray&, void* m, qintptr*) override {
+#ifdef Q_OS_WIN
+        auto* x = static_cast<MSG*>(m); if (sys && !locked && x && ((x->message == 0x02B1 && x->wParam == 7) || (x->message == WM_POWERBROADCAST && x->wParam == 4))) QTimer::singleShot(0, this, [this] { if (f) f(3, nullptr); });   // blokada komputera, usypianie
+#else
+        Q_UNUSED(m);
+#endif
+        return false;
+    }
+};
+static QPointer<LockFilter> LOCK;
+E void d_lock_install(void* d, CB cb, DR r) { if (LOCK) { if (r) r(d); return; } LOCK = new LockFilter; LOCK->setParent(qApp); LOCK->f = mk<int, QWidget*>(d, cb, r); qApp->installEventFilter(LOCK); qApp->installNativeEventFilter(LOCK); }
+E void d_lock_state(int locked, int watch, long long limit, int sys) {
+    if (!LOCK) return; if (watch && !LOCK->watch) LOCK->last = QDateTime::currentMSecsSinceEpoch(); LOCK->locked = locked; LOCK->watch = watch; LOCK->limit = limit; LOCK->sys = sys;
+#ifdef Q_OS_WIN
+    static QWidget* h = nullptr; if (sys && !h) { h = new QWidget; h->setObjectName("lunalock"); auto reg = (BOOL(WINAPI*)(HWND, DWORD))QLibrary::resolve("wtsapi32", "WTSRegisterSessionNotification"); if (reg) reg((HWND)h->winId(), 0); }   // ukryte okno dostaje wieść o blokadzie Windows
+#endif
+}
+E void* d_focus(void* w) { return reg(((QWidget*)w)->focusWidget()); }
+E void d_lock_touch() { if (LOCK) LOCK->last = QDateTime::currentMSecsSinceEpoch(); }
+E long long d_lock_idle() { return LOCK ? QDateTime::currentMSecsSinceEpoch() - LOCK->last : 0; }
+E void d_lock_test(long long ago) { if (LOCK) LOCK->last -= ago; }   // testy: „ostatni ruch był dawniej”
+// Zamyka menu i podpowiedzi, zwraca widoczne okna do zasłonięcia.
+E size_t d_lock_windows(void** out, size_t max) {
+    for (int i = 0; i < 20; i++) { auto* p = QApplication::activePopupWidget(); if (!p || !p->close()) break; }
+    size_t n = 0; for (auto* w : QApplication::topLevelWidgets()) if (w->isVisible() && w->windowType() != Qt::Popup && w->windowType() != Qt::ToolTip && n < max) out[n++] = reg(w); return n;
+}
 
 // --- tylko dla testów: zdarzenia przez kolejkę okna, tak samo jak QTest (sygnatury z qtestkey.h / qtestmouse.h) ---
 Q_GUI_EXPORT void qt_handleMouseEvent(QWindow* window, const QPointF& local, const QPointF& global, Qt::MouseButtons state, Qt::MouseButton button, QEvent::Type type, Qt::KeyboardModifiers mods, int timestamp);

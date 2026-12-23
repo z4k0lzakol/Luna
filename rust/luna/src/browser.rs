@@ -231,7 +231,7 @@ impl Browser {
             st.set("session", self.session_data()); self.save_geometry(); st.set("running", false);   // poprawne zamknięcie (brak pytania o przywrócenie kart)
             if let Some(s) = sync_opt() && s.sync.enabled() { s.sync.write(); }
         }
-        self.store.save_settings(); self.focus_others();
+        self.store.save_settings(); luna_secure::drafts().flush(); self.focus_others();
         if self.private && !windows().iter().any(|w| w.private && w != self && w.w.isVisible()) { drop_private_profile(); }   // ostatnie okno prywatne: ciasteczka i logowania znikają razem z nim
         self.w.base_closeEvent(e);
     }

@@ -68,13 +68,14 @@ impl SiteNotifications {
         let old = self.cb.replace(cb); drop(old); if !self.tray.isVisible() { self.tray.show(); }
     }
     /// Dymek systemu od samej Luny (np. koniec pobierania); kliknięcie wywołuje `on_click`.
-    pub fn toast(title: &str, text: &str, on_click: Option<Rc<dyn Fn()>>) { let s = Self::inst(); s.set(QWebEngineNotification::null(), on_click); s.tray.showMessage_s_s_Icon_i(title, text, &app_icon(), 6000); }
+    pub fn toast(title: &str, text: &str, on_click: Option<Rc<dyn Fn()>>) { let s = Self::inst(); let (title, text) = if luna_base::screen_locked() { ("Luna", title) } else { (title, text) };   // zablokowana Luna nie pokazuje treści
+        s.set(QWebEngineNotification::null(), on_click); s.tray.showMessage_s_s_Icon_i(title, text, &app_icon(), 6000); }
     /// Powiadomienie strony (podpięte do każdego profilu).
     pub fn present(n: QWebEngineNotification) {
         if held_by_focus() { n.deleteLater(); return; }   // tryb skupienia: powiadomienia stron czekają (strona i tak pokaże je u siebie)
         let s = Self::inst(); s.set(n, None); let host = n.origin().host(); let t = n.title();
         let m = n.message() + &if host.is_empty() { String::new() } else { format!("\n{host}") };
-        s.tray.showMessage_s_s_Icon_i(if t.is_empty() { &host } else { &t }, &m, &app_icon(), 8000); n.show();
+        if luna_base::screen_locked() { s.tray.showMessage_s_s_Icon_i("Luna", "Nowe powiadomienie – odblokuj Lunę, żeby je przeczytać.", &app_icon(), 8000); } else { s.tray.showMessage_s_s_Icon_i(if t.is_empty() { &host } else { &t }, &m, &app_icon(), 8000); } n.show();
     }
     fn clicked(&self) { let cb = self.cb.borrow().clone(); if let Some(f) = cb { f() } else { self.last.get().click() } }
 }

@@ -4,6 +4,7 @@
 //!     okno agent OPCJE.json                    – okno sterowane liniami JSON (agent/mod.rs, tests/zlozone.py)
 //! Flagi silnika tylko w QTWEBENGINE_CHROMIUM_FLAGS (Qt czyta środowisko C, nie `std::env`).
 use luna_app::{ext::testy, prelude::*};
+use luna_dialogs::{test_lock_face, test_lock_idle};
 use std::io::Write;
 mod agent;
 
@@ -30,7 +31,7 @@ fn pilnuj(ost: &Cell<(P, i32)>) {   // menu i okna modalne: opis, obraz, wybór 
 }
 fn odpowiedz(x: QWidget, o: &List) {
     let co = o.at(0).s(); let wpis = list![o.clone(), V::Null]; zap(wpis.clone());
-    let r: V = match &co[..] { "wybierz" => testy::choose(&x, &o.strs()[1..].join("\0")).into(), "wpisz" => testy::type_text(&x, &o.at(1).s()).into(), "guzik" => testy::press(&x, &o.at(1).s()).into(), "zaznacz" => testy::select(&x, &o.at(1).s()).into(), "sejf" => { if let Some(v) = luna_secure::vault::vault() { v.data().set(&o.at(1).s(), json_loads(&json_dumps(&o.at(2), None)).unwrap()); } V::Null } "zamknij" => { if x.inherits("QDialog") { QDialog(x.0).reject(); } else { x.close(); } V::Null } _ => V::Null }; wpis.set(1, r);
+    let r: V = match &co[..] { "wybierz" => testy::choose(&x, &o.strs()[1..].join("\0")).into(), "wpisz" => testy::type_text(&x, &o.at(1).s()).into(), "guzik" => testy::press(&x, &o.at(1).s()).into(), "tarcza" => { if let Some(f) = test_lock_face() { for c in o.at(1).s().chars() { testy::key(&f.w, if c == '\n' { 0x0100_0004 } else { c.to_ascii_uppercase() as i64 }, 0, &c.to_string()); } } V::Null } "zaznacz" => testy::select(&x, &o.at(1).s()).into(), "sejf" => { if let Some(v) = luna_secure::vault::vault() { v.data().set(&o.at(1).s(), json_loads(&json_dumps(&o.at(2), None)).unwrap()); } V::Null } "zamknij" => { if x.inherits("QDialog") { QDialog(x.0).reject(); } else { x.close(); } V::Null } _ => V::Null }; wpis.set(1, r);
 }
 /// Okna w kolejności otwierania (Qt podaje je w przypadkowej).
 fn okna() -> Vec<Browser> {
@@ -64,6 +65,10 @@ fn krok(s: &List) {
         "upusc" => w.split_drop(&t(0), &t(1), a(2).i(), a(3).truthy()), "na_strone" => w.drop_tab_on_view(&t(0).main().expect("strona"), Some(t(1))), "z_boku" => w.split_with_tab(&t(0), &t(1)), "wyciagnij" => w.ui.bar.drag_out.emit(a(0).i()), "na_logo" => w.drop_tab_later(&key(t(0))), "na_przestrzen" => w.drop_tab_on_ws(&key(t(0))),
         "mysz" => { let x = match &a(0).s()[..] { "okno" => *w.w, "bar" => *w.ui.bar.w, "pasek" => QWidget(w.ui.strip.w.0), "adres" => QWidget(w.ui.address.0), "tło" => QWidget(w.ui.bg.w.0), _ => QWidget(w.ui.plus.0) }; for c in a(1).s().chars() { mysz(&x, c, a(2).f(), a(3).f(), a(4).int().unwrap_or(1), a(5).int().unwrap_or(0)); } }
         "rozmiar" => w.w.resize_i_i(a(0).i(), a(1).i()), "przelacz_okno" => { let l = okna(); let o = l[a(0).i() as usize % l.len()].weak(); OKNO.with(|x| *x.borrow_mut() = Some(o)); } "zamknij_okno" => if okna().len() > 1 { w.w.close(); }, "link" => w.open_url_new_tab(&url(&a(0).s()), &a(1).s()), "ai" => w.ai_ask(&a(0).s(), &a(1).s()),
+        "blokada" => { let l = luna_lock(); let way = |s: &str| match s { "moon" => luna_secure::lock::Way::Moon, "code" => luna_secure::lock::Way::Code, _ => luna_secure::lock::Way::Pin };   // co, sposób, sekret
+            match &a(0).s()[..] { "ustaw" => { l.set_secret(way(&a(1).s()), &a(2).s()); l.set_on(true); lock_refresh(); } "hello" => { *luna_base::hello::TEST.lock().unwrap() = Some(match &a(1).s()[..] { "tak" => luna_base::Hello::Ok, "nie" => luna_base::Hello::No, _ => luna_base::Hello::Missing }); l.set_hello(true); }
+                "zablokuj" => { zap(lock_luna(a(1).truthy())); } "start" => lock_at_start(), "przerwa" => test_lock_idle(a(1).i()), "wpisz" => if let Some(f) = test_lock_face() { for c in a(1).s().chars() { testy::key(&f.w, c.to_ascii_uppercase() as i64, 0, &c.to_string()); } }, "klawisz" => testy::key(&w.w, a(1).i(), a(3).i(), &a(2).s()), "mysz" => if let Some(f) = test_lock_face() { for c in "du".chars() { mysz(&f.w, c, a(1).f(), a(2).f(), 1, 0); } }, _ => {} }
+            zap(list!["blokada", luna_base::screen_locked(), l.on(), l.tries_left()]) }
         "skroty" => zap(testy::shortcuts(&w.w).split('\n').collect::<Vec<_>>().into_iter().map(|x| x.to_owned()).lst()), "formularz" => { if let Some(v) = w.web() { let d = a(0).d(); d.set("origin", v.url().splitn(4, '/').take(3).collect::<Vec<_>>().join("/")); TabBrowser::on_form(&w, &v, &d); } } "js" => { if let Some(v) = w.web() { v.page.w.runJavaScript_s_cb(&a(0).s(), |_| {}); } } "czekaj" => wait(a(0).i() as u64), "paleta_lista" => zap(w.palette_commands().iter().map(|e| list![bez(&e.1), bez(&e.2)]).lst()), k => panic!("nieznany krok {k}"),
     }
 }
