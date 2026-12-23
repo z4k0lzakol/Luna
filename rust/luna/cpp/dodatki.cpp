@@ -134,10 +134,16 @@ E int l_loading(void* p) { return ((QWebEnginePage*)p)->isLoading(); }
 E void l_emit(void* o, const char* name, int x, int y) {   // sygnał bez argumentów albo z punktem (x = INT_MIN: bez punktu; karta przewinięta poza pasek ma x < 0)
     if (x == INT_MIN) QMetaObject::invokeMethod((QObject*)o, name, Qt::DirectConnection); else QMetaObject::invokeMethod((QObject*)o, name, Qt::DirectConnection, Q_ARG(QPoint, QPoint(x, y)));
 }
+#ifdef Q_OS_WIN
+#include <windows.h>
+#endif
 // Okno od razu rysowane przez Direct3D: bez tego Qt przy pierwszej otwartej stronie tworzy całe okno od nowa (mignięcie i przycięcie).
-// Wystarczy ukryte dziecko, które tego wymaga – menu i pozostałe okna zostają zwykłe (QT_WIDGETS_RHI=1 dla wszystkich to ok. 100 MB więcej).
+// Wystarczy ukryte dziecko, które tego wymaga. Sterownik karty graficznej zajmuje wtedy ok. 100 MB, więc na komputerze z 8 GB pamięci
+// albo gdy pamięci właśnie brakuje, ważniejsza jest oszczędność.
 E void l_direct3d(void* w) {
 #ifdef Q_OS_WIN
+    MEMORYSTATUSEX m; m.dwLength = sizeof(m);
+    if (GlobalMemoryStatusEx(&m) && (m.ullTotalPhys < 9ull << 30 || m.dwMemoryLoad >= 85)) return;
     auto* r = new QRhiWidget((QWidget*)w); r->setApi(QRhiWidget::Api::Direct3D11); r->setFixedSize(1, 1); r->hide();
 #endif
 }

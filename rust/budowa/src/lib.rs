@@ -38,7 +38,7 @@ pub fn link() {
     let qt = qt(); let mac = os() == "macos"; println!("cargo:rustc-link-search={}={qt}/lib", if mac { "framework" } else { "native" });
     for m in &MODS[..LINK] { if mac { println!("cargo:rustc-link-lib=framework=Qt{m}"); } else { println!("cargo:rustc-link-lib=Qt6{m}"); } }
 }
-/// Gdzie gotowy program szuka Qt: obok siebie (AppImage: ../lib, Mac: Frameworks w pakiecie .app).
+/// Gdzie gotowy program szuka Qt: obok siebie (Linux: lib, Mac: Frameworks w pakiecie .app).
 pub fn rpath() {
-    match os().as_str() { "linux" => println!("cargo:rustc-link-arg-bins=-Wl,-rpath,$ORIGIN/../lib"), "macos" => println!("cargo:rustc-link-arg-bins=-Wl,-rpath,@executable_path/../Frameworks"), _ => {} }
+    match os().as_str() { "linux" => println!("cargo:rustc-link-arg-bins=-Wl,-rpath,$ORIGIN/lib"), "macos" => println!("cargo:rustc-link-arg-bins=-Wl,-rpath,@executable_path/../Frameworks"), _ => {} }
 }

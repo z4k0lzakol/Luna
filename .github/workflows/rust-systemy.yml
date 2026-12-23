@@ -1,18 +1,16 @@
-# Luna w Rust na Linuksie i Macu: kompilacja, testy jednostkowe i próbne uruchomienie. Wydania robi release.yml.
+# Luna w Rust na Linuksie i Macu: kompilacja, testy, gotowe pliki (.AppImage, .tar.gz, .dmg) i ich próbne uruchomienie.
+# Przy wydaniu wywołuje to release.yml.
 name: Rust na Linuksie i Macu
 
 on:
   push:
     branches: ['rust-*']
-    paths: ['rust/**', 'packaging/pobierz_qt.py', '.github/workflows/rust-systemy.yml']
+    paths: ['rust/**', 'packaging/**', '.github/workflows/rust-systemy.yml']
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
-
-concurrency:
-  group: rust-systemy-${{ github.ref }}
-  cancel-in-progress: true
 
 jobs:
   buduj:
@@ -24,7 +22,7 @@ jobs:
           - { os: ubuntu-22.04, name: Linux, qt: gcc_64 }
           - { os: macos-latest, name: macOS, qt: macos }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       QT_WERSJA: "6.11.3"
       CARGO_TERM_COLOR: never
@@ -42,7 +40,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y p7zip-full libgl1-mesa-dev libegl1-mesa-dev libxkbcommon-dev libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 \
             libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-xinerama0 libxcb-xfixes0 libxcb-shape0 libxcb-xkb1 libegl1 \
-            libnss3 libxcomposite1 libxdamage1 libxrandr2 libxtst6 libxkbfile1 libasound2 libpulse0 libdbus-1-3 libdbus-1-dev xvfb
+            libnss3 libxcomposite1 libxdamage1 libxrandr2 libxtst6 libxkbfile1 libasound2 libpulse0 libdbus-1-3 libdbus-1-dev libfuse2 imagemagick xvfb
       - name: Rust
         run: rustup toolchain install 1.100.1 --profile minimal && rustup default 1.100.1
       - name: Qt z pamięci podręcznej
@@ -74,9 +72,79 @@ jobs:
         run: |
           export HOME_PRAWDZIWY="$HOME" CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}" RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}" HOME="$RUNNER_TEMP/dom"; mkdir -p "$HOME"
           QT_QPA_PLATFORM=offscreen cargo test --workspace --no-fail-fast
-      - name: Próbne uruchomienie
-        if: always()
+      - name: Próbne uruchomienie (wersja testowa)
+        if: ${{ !cancelled() }}
         run: |
           export HOME="$RUNNER_TEMP/dom2" LUNA_SMOKE_REPORT="$RUNNER_TEMP/raport.txt"; mkdir -p "$HOME"
           X=""; [ "$RUNNER_OS" = Linux ] && X="xvfb-run -a"
           $X rust/target/debug/luna --luna-smoke-test; echo "kod $?"; cat "$LUNA_SMOKE_REPORT"; grep -q "^OK " "$LUNA_SMOKE_REPORT"
+
+      - name: Gotowy program
+        if: ${{ !cancelled() }}
+        run: |
+          python -m pip install -q pillow
+          if [ "$RUNNER_OS" = Linux ]; then bash packaging/zbuduj_linux.sh; else bash packaging/zbuduj_mac.sh; fi
+      - name: Numer wersji
+        id: ver
+        run: |
+          echo "v=$(sed -nE 's/^pub const VERSION: &str = r#"([^"]+)"#;.*/\1/p' rust/base/src/txt.rs | tr -d '\r')" >> "$GITHUB_OUTPUT"
+      - name: AppImage i archiwum (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          bash packaging/build_appimage.sh "${{ steps.ver.outputs.v }}"
+          tar -czf "dist/Luna-${{ steps.ver.outputs.v }}-Linux-x86_64.tar.gz" -C dist Luna
+          ls -la dist
+      - name: Obraz DMG (macOS)
+        if: runner.os == 'macOS'
+        # okno z tłem (packaging/dmg_background.py): „przeciągnij do Aplikacji” + jak otworzyć Lunę bez podpisu Apple,
+        # obok plik „Jak otworzyć Lunę.txt”; gdy create-dmg zawiedzie (AppleScript w Finderze), zwykły .dmg bez tła
+        run: |
+          DMG="dist/Luna-${{ steps.ver.outputs.v }}-macOS-arm64.dmg"; HELP="Jak otworzyć Lunę.txt"
+          mkdir -p dist/dmg && cp -R dist/Luna.app dist/dmg/ && cp "packaging/dmg/$HELP" dist/dmg/ && ln -s /Applications dist/dmg/Aplikacje
+          python packaging/dmg_background.py dist/dmg-tlo
+          tiffutil -cathidpicheck dist/dmg-tlo/tlo.png dist/dmg-tlo/tlo@2x.png -out dist/dmg-tlo/tlo.tiff
+          brew install create-dmg || true
+          for i in 1 2 3; do
+            rm -f "$DMG"
+            create-dmg --volname "Luna" --background dist/dmg-tlo/tlo.tiff \
+              --window-pos 200 120 --window-size 660 480 --icon-size 72 --text-size 12 \
+              --icon "Luna.app" 165 150 --icon "Aplikacje" 495 150 --icon "$HELP" 330 400 \
+              "$DMG" dist/dmg/ && [ -f "$DMG" ] && break
+            echo "create-dmg – próba $i nieudana"; sleep 5
+          done
+          if [ ! -f "$DMG" ]; then
+            echo "::warning::create-dmg nie zadziałał – .dmg bez tła (z plikiem „$HELP”)"
+            hdiutil create -volname "Luna" -srcfolder dist/dmg -ov -format UDZO "$DMG"
+          fi
+          hdiutil verify "$DMG"
+      - name: Test gotowych plików i aktualizacji z Luny 1.0.20
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mv "$QT_DIR" "$QT_DIR.schowane"; unset LD_LIBRARY_PATH DYLD_FRAMEWORK_PATH QT_DIR   # gotowa Luna ma działać bez Qt w systemie
+          V="${{ steps.ver.outputs.v }}"; X=""; [ "$RUNNER_OS" = Linux ] && X="xvfb-run -a"; mkdir -p "$RUNNER_TEMP/stara"
+          luna() { export HOME="$RUNNER_TEMP/dom-$1" LUNA_SMOKE_REPORT="$RUNNER_TEMP/raport-$1.txt"; shift; mkdir -p "$HOME"; : > "$LUNA_SMOKE_REPORT"; $X "$@" --luna-smoke-test || echo "kod $?"; cat "$LUNA_SMOKE_REPORT"; }
+          nowa() { luna "$@"; grep -q "^OK $V" "$LUNA_SMOKE_REPORT" || { echo "::error::Nie działa: $2"; exit 1; }; }
+          pliki() { ls -A "$RUNNER_TEMP/dom-akt" | grep '^\.luna' | grep -v '\.lock$' | sort; }
+          D="$HOME"
+          if [ "$RUNNER_OS" = Linux ]; then
+            gh release download v1.0.20 --pattern Luna-Linux-x86_64.AppImage --dir "$RUNNER_TEMP/stara"; chmod +x "$RUNNER_TEMP"/stara/*.AppImage dist/*.AppImage
+            mkdir -p "$RUNNER_TEMP/tar"; tar -xzf dist/*.tar.gz -C "$RUNNER_TEMP/tar"; nowa tar "$RUNNER_TEMP/tar/Luna/Luna"
+            luna akt "$RUNNER_TEMP/stara/Luna-Linux-x86_64.AppImage"; PRZED=$(pliki); nowa akt "$PWD/dist/Luna-$V-Linux-x86_64.AppImage"
+          else
+            gh release download v1.0.20 --pattern Luna-macOS-arm64.dmg --dir "$RUNNER_TEMP/stara"
+            hdiutil attach "$RUNNER_TEMP/stara/Luna-macOS-arm64.dmg" -nobrowse -readonly -mountpoint "$RUNNER_TEMP/m1" -quiet; hdiutil attach dist/*.dmg -nobrowse -readonly -mountpoint "$RUNNER_TEMP/m2" -quiet
+            ditto "$RUNNER_TEMP/m1/Luna.app" "$RUNNER_TEMP/stara/Luna.app"; ditto "$RUNNER_TEMP/m2/Luna.app" "$RUNNER_TEMP/nowa/Luna.app"; codesign --verify --deep "$RUNNER_TEMP/nowa/Luna.app"
+            luna akt "$RUNNER_TEMP/stara/Luna.app/Contents/MacOS/Luna"; PRZED=$(pliki); nowa akt "$RUNNER_TEMP/nowa/Luna.app/Contents/MacOS/Luna"
+          fi
+          echo "Dane przed: $PRZED"; [ -n "$PRZED" ] || { echo "::error::1.0.20 nie zapisała danych"; exit 1; }
+          for n in $PRZED; do [ -e "$RUNNER_TEMP/dom-akt/$n" ] || { echo "::error::Po aktualizacji zniknęło $n"; exit 1; }; done
+          export HOME="$D"; echo "Gotowe pliki i aktualizacja z 1.0.20 działają."
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Luna-${{ matrix.name }}
+          path: |
+            dist/*.AppImage
+            dist/*.tar.gz
+            dist/*.dmg
+          if-no-files-found: error

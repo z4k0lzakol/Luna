@@ -21,7 +21,7 @@ SYSTEMY = {
     "win32": ("windows_x86", "_msvc2022_64", "win64_msvc2022_64", "msvc2022_64", "win64_msvc2022_64", "msvc2022_64",
               ("bin/windeployqt.exe", "bin/Qt6WebEngineCore.dll", "bin/QtWebEngineProcess.exe", "bin/Qt6Multimedia.dll", "resources/icudtl.dat")),
     "linux": ("linux_x64", "", "linux_gcc_64", "x86_64", "linux_gcc_64", "gcc_64",
-              ("lib/libQt6WebEngineCore.so.6", "libexec/QtWebEngineProcess", "lib/libQt6Multimedia.so.6", "resources/icudtl.dat", "plugins/platforms/libqxcb.so")),
+              ("lib/libQt6WebEngineCore.so.6", "libexec/QtWebEngineProcess", "lib/libQt6Multimedia.so.6", "resources/icudtl.dat", "plugins/platforms/libqxcb.so", "lib/libicui18n.so.73")),
     "darwin": ("mac_x64", "", "clang_64", "clang_64", "clang_64", "macos",
                ("bin/macdeployqt", "lib/QtWebEngineCore.framework", "lib/QtMultimedia.framework", "plugins/platforms/libqcocoa.dylib")),
 }
@@ -91,6 +91,8 @@ def main():
                 d = wynik / f.name
                 shutil.copytree(f, d, symlinks=True, dirs_exist_ok=True) if f.is_dir() else shutil.copy2(f, d, follow_symlinks=False)
             shutil.rmtree(wynik / a.wersja)
+        for f in list(wynik.glob("libicu*")):   # archiwum ICU (Linux) nie ma w środku folderu lib
+            shutil.move(str(f), str(wynik / "lib" / f.name))
         cel.parent.mkdir(parents=True, exist_ok=True); shutil.move(str(wynik), str(cel))
     if not a.tylko:
         for p in pliki:

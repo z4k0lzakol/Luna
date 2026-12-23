@@ -1,18 +1,13 @@
 #!/usr/bin/env bash
 # Luna jako AppImage (Linux, x86_64): jeden plik, uruchamiany bez instalacji.
-#   bash packaging/build_appimage.sh 1.0.0      (po: python -m PyInstaller --noconfirm packaging/luna.spec)
+#   bash packaging/build_appimage.sh 1.0.0      (po: bash packaging/zbuduj_linux.sh)
 set -euo pipefail
 VERSION="${1:?podaj wersję, np. 1.0.0}"
 APPDIR=dist/Luna.AppDir
 rm -rf "$APPDIR"
 mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/share/icons/hicolor/256x256/apps" "$APPDIR/usr/share/applications"
 cp -r dist/Luna/. "$APPDIR/usr/bin/"
-python3 - <<'PY'
-from PyQt6.QtGui import QImage, QGuiApplication
-import sys
-app = QGuiApplication(["x", "-platform", "offscreen"])
-QImage("luna-logo.png").scaled(256, 256).save("dist/Luna.AppDir/luna.png")
-PY
+convert luna-logo.png -resize 256x256 "$APPDIR/luna.png"
 cp "$APPDIR/luna.png" "$APPDIR/usr/share/icons/hicolor/256x256/apps/luna.png"
 cat > "$APPDIR/luna.desktop" <<'EOF'
 [Desktop Entry]
