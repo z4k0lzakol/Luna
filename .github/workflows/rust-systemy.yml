@@ -48,7 +48,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/Qt
-          key: qt-${{ runner.os }}-${{ env.QT_WERSJA }}-${{ hashFiles('packaging/pobierz_qt.py') }}
+          key: qt2-${{ runner.os }}-${{ env.QT_WERSJA }}-${{ hashFiles('packaging/pobierz_qt.py') }}
       - name: Qt z oficjalnego serwera
         if: steps.qt.outputs.cache-hit != 'true'
         run: python packaging/pobierz_qt.py "$RUNNER_TEMP/Qt" --wersja "$QT_WERSJA"
@@ -137,7 +137,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          mv "$QT_DIR" "$QT_DIR.schowane"; unset LD_LIBRARY_PATH DYLD_FRAMEWORK_PATH QT_DIR   # gotowa Luna ma działać bez Qt w systemie
+          Q="$QT_DIR"; mv "$Q" "$Q.schowane"; trap 'mv "$Q.schowane" "$Q"' EXIT   # wraca, bo folder trafia do pamięci podręcznej
+          unset LD_LIBRARY_PATH DYLD_FRAMEWORK_PATH QT_DIR   # gotowa Luna ma działać bez Qt w systemie
           V="${{ steps.ver.outputs.v }}"; X=""; [ "$RUNNER_OS" = Linux ] && X="xvfb-run -a"; mkdir -p "$RUNNER_TEMP/stara"
           luna() { export HOME="$RUNNER_TEMP/dom-$1" LUNA_SMOKE_REPORT="$RUNNER_TEMP/raport-$1.txt"; shift; mkdir -p "$HOME"; : > "$LUNA_SMOKE_REPORT"; $X "$@" --luna-smoke-test || echo "kod $?"; cat "$LUNA_SMOKE_REPORT"; }
           nowa() { luna "$@"; grep -q "^OK $V" "$LUNA_SMOKE_REPORT" || { echo "::error::Nie działa: $2"; exit 1; }; }
