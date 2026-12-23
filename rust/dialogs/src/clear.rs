@@ -7,13 +7,13 @@ use luna_ui::*;
 class! { pub struct ClearDataDialog(QDialog) { pub d: LunaDialog, b: Br, /** Historia, ciasteczka, pamięć podręczna, hasła, karty z adresami i formularzami. */ pub opts: [QCheckBox; 5] } }
 impl ClearDataDialog {
     pub fn new(b: &Br) -> ClearDataDialog {
-        let d = LunaDialog::new(b.window(), "Usuń dane przeglądania", "trash", DlgOpts { size: (520, 500), subtitle: "Wybierz, co usunąć z tego komputera. Tej operacji nie można cofnąć.", ..DlgOpts::default() });
+        let d = LunaDialog::new(b.window(), "Usuń dane przeglądania", "trash", DlgOpts { size: (560, 500), subtitle: "Wybierz, co usunąć z tego komputera. Tej operacji nie można cofnąć.", ..DlgOpts::default() });
         let opts = [("Historia przeglądania", "Odwiedzone strony i sekcja „Ostatnie” na ekranie głównym.", true), ("Ciasteczka i dane stron", "Wylogowuje ze stron – także w kontenerach.", false),
             ("Obrazy i pliki w pamięci podręcznej", "Strony wczytają się raz trochę wolniej.", true), ("Zapisane hasła", "Usuwa wszystkie hasła z sejfu Luny.", false),
             ("Karty, adresy i formularze", "Usuwa zapisane karty, adresy i formularze z sejfu Luny.", false)].map(|(text, hint, on)| {
-            let v = QVBoxLayout::new(); v.setSpacing(0); v.setContentsMargins(0, 0, 0, 4); let c = QCheckBox::new_s(text); c.setChecked(on); v.addWidget(c); let h = lbl_wrap(hint, "muted"); h.setContentsMargins(30, 0, 0, 0); v.addWidget(h); d.body.addLayout(v); c
+            let c = switch(on, |_| {}); add_row(&d.body, row(text, hint, c)); c
         });
-        d.body.addStretch_i(1); let w = d.w; let me = ClearDataDialog::make(w, d.clone(), b.clone(), opts); d.footer(vec![], vec![btn("Anuluj", move || w.reject()), primary("Usuń dane", bind!(me, | | me.run()))]); me
+        d.body.addStretch_i(1); let w = d.w; let me = ClearDataDialog::make(w, d.clone(), b.clone(), opts); d.footer(vec![], vec![btn("Anuluj", move || w.reject()), primary("Usuń dane", bind!(me, | | me.run()))]); me.d.fit(); me
     }
     pub fn run(&self) {
         let on = |i: usize| self.opts[i].isChecked(); let profs = profiles();

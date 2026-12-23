@@ -14,6 +14,14 @@ pub fn elide_label() -> QLabel {
     });
     w.set_minimumSizeHint(move || QSize::new_i_i(0, w.base_minimumSizeHint().height())); w
 }
+/// Etykieta ze ścieżką skracaną w środku („C:\\Users\\…\\Pobrane”); pełna ścieżka w podpowiedzi.
+pub fn path_label(before: &str, path: &str) -> QLabel {
+    let w = lbl(&format!("{before}{path}"), "muted2"); w.setToolTip(&plain_tip(path)); let (b, p) = (before.to_owned(), path.to_owned());
+    w.set_paintEvent(move |_| {
+        let q = Pt::widget(&w); let r = w.contentsRect(); let fm = w.fontMetrics(); q.setPen(&w.palette().color(QPaletteE::ColorRole::WindowText));
+        q.drawText_Rect_i_s(&r, w.alignment(), &format!("{b}{}", fm.elidedText(&p, 2 /* ElideMiddle */, r.width() - fm.horizontalAdvance(&b))));
+    }); w
+}
 macro_rules! elide { ($(#[$m:meta])* $N:ident, $B:ident, $pad:expr) => {
     class! { $(#[$m])* pub struct $N($B) { full: RefCell<String> } }
     impl $N {

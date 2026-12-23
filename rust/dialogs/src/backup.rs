@@ -15,11 +15,11 @@ impl BackupDialog {
         let create: Box<dyn Fn()> = Box::new(bind!(me, | | me.create())); let restore: Box<dyn Fn()> = Box::new(bind!(me, | | me.restore()));
         for (kind, title, text, btn, f, primary) in [("save", "Utwórz kopię", "Zapisz plik .lunabak, np. na pendrive albo w chmurze.", "Utwórz kopię…", create, true),
             ("reload", "Przywróć z kopii", "Wczytaj plik .lunabak i podaj to samo hasło. Luna uruchomi się ponownie.", "Przywróć z kopii…", restore, false)] {
-            let card = QFrame::new(); card.setObjectName(b"optcard"); let cv = QVBoxLayout::new_Widget(card); cv.setContentsMargins(16, 16, 16, 16); cv.setSpacing(6);
-            cv.addWidget(tile_icon(kind, 40, 20)); cv.addSpacing(4); cv.addWidget(lbl(title, "h3")); cv.addWidget(lbl_wrap(text, "muted2")); cv.addStretch_i(1);
+            let card = QFrame::new(); card.setObjectName(b"optcard"); let cv = QVBoxLayout::new_Widget(card); cv.setContentsMargins(16, 16, 16, 16); cv.setSpacing(4);
+            cv.addWidget(tile_icon(kind, 40, 20)); cv.addSpacing(8); cv.addWidget(lbl(title, "h3")); cv.addWidget(lbl_wrap(text, "muted2")); cv.addSpacing(12); cv.addStretch_i(1);
             let p = push(btn, f); hand(&p); if primary { p.setObjectName(b"primary"); } cv.addWidget(p); row.addWidget_Widget_i(card, 1);
         }
-        d.body.addLayout_Layout_i(row, 1); d.body.addWidget(lbl_wrap("Konta Google, Spotify i Discord trzeba po przywróceniu połączyć ponownie (logowania stron zostają w profilu tamtego komputera).", "muted")); me
+        d.body.addLayout_Layout_i(row, 1); d.body.addWidget(lbl_wrap("Konta Google, Spotify i Discord trzeba po przywróceniu połączyć ponownie (logowania stron zostają w profilu tamtego komputera).", "muted")); me.d.fit(); me
     }
     fn password(&self, title: &str, confirm: bool) -> Option<String> {
         let p = get_password(&self.w, title, "Hasło kopii (min. 8 znaków):")?; let bad = |t: &str| { QMessageBox::warning(self.w, title, t); None };

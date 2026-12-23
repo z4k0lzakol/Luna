@@ -26,7 +26,7 @@ E void d_mouse(void* w, int type, int x, int y, int button, int mods) {   // x, 
 struct El { QWidget* w; const char* k; QString t; QPoint p; };
 static QList<El> elements(QWidget* w) {
     QList<El> v; for (auto* c : w->findChildren<QWidget*>()) {
-        if (!c->isVisible() || c->objectName().startsWith("qt_") || c->inherits("QLineEditIconButton")) continue; El e{c, nullptr, {}, c->mapTo(w, QPoint(0, 0))};
+        if (!c->isVisible() || c->objectName().startsWith("qt_") || c->inherits("QLineEditIconButton") || c->property("nowe").toBool()) continue; El e{c, nullptr, {}, c->mapTo(w, QPoint(0, 0))};
         if (auto* x = qobject_cast<QLabel*>(c)) e.k = "L", e.t = x->text(); else if (auto* x = qobject_cast<QAbstractButton*>(c)) e.k = "B", e.t = x->text(); else if (auto* x = qobject_cast<QLineEdit*>(c)) e.k = "E", e.t = x->text();
         else if (auto* x = qobject_cast<QComboBox*>(c)) e.k = "C", e.t = x->currentText(); else if (auto* x = qobject_cast<QSlider*>(c)) e.k = "S", e.t = QString::number(x->value()); else if (auto* x = qobject_cast<QScrollBar*>(c)) e.k = "R", e.t = QString("%1/%2").arg(x->value()).arg(x->maximum());
         else if (qobject_cast<QListWidget*>(c)) e.k = "W"; else if (qobject_cast<QTreeWidget*>(c)) e.k = "T"; else if (auto* x = qobject_cast<QPlainTextEdit*>(c)) e.k = "P", e.t = x->toPlainText();
@@ -34,6 +34,9 @@ static QList<El> elements(QWidget* w) {
     }
     std::stable_sort(v.begin(), v.end(), [](const El& a, const El& b) { return std::make_tuple(a.p.y(), a.p.x(), QByteArray(a.k), a.t) < std::make_tuple(b.p.y(), b.p.x(), QByteArray(b.k), b.t); }); return v;
 }
+E void d_flush() { QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete); }   // processEvents nie wykonuje deleteLater poza pętlą
+E int d_kids(void* w) { return ((QWidget*)w)->findChildren<QWidget*>(Qt::FindDirectChildrenOnly).size(); }
+E double d_opacity(void* w) { return ((QWidget*)w)->windowOpacity(); }
 E void* d_dump(void* w) {
     QJsonArray o; auto* q = (QWidget*)w; for (auto& e : elements(q)) {
         QJsonArray r{e.k, e.w->objectName(), e.t, e.w->toolTip(), e.w->isEnabled(), e.p.x(), e.p.y(), e.w->width(), e.w->height()};

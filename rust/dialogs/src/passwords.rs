@@ -12,10 +12,10 @@ fn entry(x: &Dict, pw: &str) -> String { let u = x.get("user").s(); format!("{} 
 
 pub(crate) fn page_passwords(dlg: &SettingsDialog) -> SmoothScroll {
     let (w, l) = page_box("Hasła i aliasy e-mail", "Hasła są szyfrowane na tym komputerze (Windows DPAPI – tak jak w Chrome i Edge) i nigdzie nie są wysyłane. Luna proponuje zapis po zalogowaniu i sama wypełnia formularz.");
-    let (st, b, dw) = (dlg.store.clone(), dlg.browser.clone(), QWidget(dlg.w.0)); let v = vault(); l.addWidget(feature_row(dlg, "passwords", "")); l.addWidget(feature_row(dlg, "autofill", ""));
-    let kc = v.as_ref().map(|_| { let k = QPushButton::new_s("Pęk kluczy – wszystkie zapisane dane…"); k.setIcon(&glyph("key")); add_left(&l, k); k });
-    match &v { None => l.addWidget(lbl_wrap("Menedżer haseł wymaga Windows albo pakietu keyring (pip install keyring).", "muted2")), Some(v) => { let e = v.error.borrow().clone(); if !e.is_empty() { l.addWidget(lbl_wrap(&e, "muted2")); } } }
-    let flt = glass_in("Szukaj strony lub loginu…"); l.addWidget(flt); let lw = wlist(0); lw.setMinimumHeight(170); l.addWidget(lw);
+    let (st, b, dw) = (dlg.store.clone(), dlg.browser.clone(), QWidget(dlg.w.0)); let v = vault(); section(&l, "Zapisywanie i wypełnianie", ""); add_row(&l, feature_row(dlg, "passwords", "")); add_row(&l, feature_row(dlg, "autofill", ""));
+    let kc = v.as_ref().map(|_| { let k = QPushButton::new_s("Pęk kluczy – wszystkie zapisane dane…"); k.setIcon(&glyph("key")); add_row(&l, row("Pęk kluczy", "Hasła, karty, adresy i formularze w jednym miejscu.", k)); k });
+    match &v { None => add_row(&l, row("", "Menedżer haseł wymaga Windows albo pakietu keyring (pip install keyring).", Nil)), Some(v) => { let e = v.error.borrow().clone(); if !e.is_empty() { add_row(&l, row("", &e, Nil)); } } }
+    section(&l, "Hasła", ""); let (r, bv) = block("Zapisane hasła", ""); let flt = glass_in("Szukaj strony lub loginu…"); bv.addWidget(flt); let lw = wlist(0); lw.setMinimumHeight(170); bv.addWidget(lw);
     let fill = Rc::new(move || {
         lw.clear(); let Some(v) = vault() else { return }; let t = flt.text().to_lowercase(); let q = strip(&t); let mut all = v.logins(None); all.sort_by_key(|x| x.get("origin").s());
         for x in all {
@@ -37,27 +37,27 @@ pub(crate) fn page_passwords(dlg: &SettingsDialog) -> SmoothScroll {
             let (a, z) = c.split_at(c.len().min(3)); QMessageBox::information(dw, "Klucz 2FA", &format!("Zapisano. Bieżący kod: {a} {z} (ważny {left} s).\nKod znajdziesz w menu klucza na pasku i Luna zaproponuje jego wpisanie."));
         }
     };
-    button_row(&l, vec![("Pokaż", Box::new(move || if let Some(x) = cur() { lw.currentItem().setText(&entry(&x, &x.get("pw").s())); })),
+    button_row(&bv, vec![("Pokaż", Box::new(move || if let Some(x) = cur() { lw.currentItem().setText(&entry(&x, &x.get("pw").s())); })),
         ("Kopiuj hasło", Box::new(move || if let Some(x) = cur() { copy_secret(&x.get("pw").s()); })),
         ("Kopiuj login", Box::new(move || if let Some(x) = cur() { QGuiApplication::clipboard().setText(&x.get("user").s()); })), ("Klucz 2FA…", Box::new(set_totp)), ("Usuń", Box::new(remove))]);
     let never = v.as_ref().map_or(0, |v| v.data().get("never").l().len());
-    if never > 0 { let nv = QPushButton::new_s(&format!("Wyczyść listę „Nigdy” ({never})")); nv.on_clicked(move |_| { if let Some(v) = vault() { v.data().set("never", List::new()); v.save(); } nv.hide(); }); add_left(&l, nv); }
-    l.addSpacing(14); l.addWidget(lbl("Generator haseł", "h3")); let g = hbox(6); let n = py_to_int(&st.settings.get("pw_len")).unwrap_or(20);
+    if never > 0 { let nv = QPushButton::new_s(&format!("Wyczyść listę „Nigdy” ({never})")); nv.on_clicked(move |_| { if let Some(v) = vault() { v.data().set("never", List::new()); v.save(); } nv.hide(); }); add_left(&bv, nv); } add_row(&l, r);
+    let (r, bv) = block("Generator haseł", ""); let g = hbox(8); let n = py_to_int(&st.settings.get("pw_len")).unwrap_or(20);
     let out = QLineEdit::new_s(&gen_password(n.max(0) as usize)); out.setObjectName(b"glassin"); out.setReadOnly(true);
     let ln = QComboBox::new(); for n in [12i64, 16, 20, 24, 32] { ln.addItem_s_v(&format!("{n} znaków"), &n.into()); } ln.setCurrentIndex(ln.findData(&n.into()).max(0));
     let s = st.clone(); let regen = Rc::new(move || { let n = V::from(ln.currentData()); s.settings.set("pw_len", n.clone()); s.save_soon(); out.setText(&gen_password(n.i().max(0) as usize)); });
-    let r = regen.clone(); ln.on_currentIndexChanged(move |_| r()); let nb = push("Nowe", move || regen()); let cb = push("Kopiuj", move || copy_secret(&out.text()));
-    g.addWidget_Widget_i(out, 1); g.addWidget(ln); g.addWidget(nb); g.addWidget(cb); l.addLayout(g);
-    l.addSpacing(14); l.addWidget(lbl("Jednorazowe aliasy e-mail", "h3")); let ddg = v.as_ref().is_some_and(|v| v.data().get("ddg").truthy());
-    l.addWidget(lbl_wrap(if ddg { "DuckDuckGo: połączono – aliasy @duck.com przekazują pocztę na Twoją skrzynkę i ukrywają prawdziwy adres." } else {
-        "DuckDuckGo: niepołączono. Kliknij „Połącz DuckDuckGo”, zaloguj się w karcie i raz kliknij „Generate Private Duck Address” – Luna zapamięta sesję. Do tego czasu Luna tworzy aliasy z plusem (adres+strona@…), które pozwalają odfiltrować spam i wykryć wyciek." }, "muted"));
-    let row = hbox(6); let db = QPushButton::new_s(if ddg { "Rozłącz DuckDuckGo" } else { "Połącz DuckDuckGo" }); let br = b.clone();
+    let again = regen.clone(); ln.on_currentIndexChanged(move |_| again()); let nb = push("Nowe", move || regen()); let cb = push("Kopiuj", move || copy_secret(&out.text()));
+    g.addWidget_Widget_i(out, 1); g.addWidget(ln); g.addWidget(nb); g.addWidget(cb); bv.addLayout(g); add_row(&l, r);
+    section(&l, "Aliasy e-mail", ""); let ddg = v.as_ref().is_some_and(|v| v.data().get("ddg").truthy());
+    let (r, bv) = block("Jednorazowe aliasy e-mail", if ddg { "DuckDuckGo: połączono – aliasy @duck.com przekazują pocztę na Twoją skrzynkę i ukrywają prawdziwy adres." } else {
+        "DuckDuckGo: niepołączono. Kliknij „Połącz DuckDuckGo”, zaloguj się w karcie i raz kliknij „Generate Private Duck Address” – Luna zapamięta sesję. Do tego czasu Luna tworzy aliasy z plusem (adres+strona@…), które pozwalają odfiltrować spam i wykryć wyciek." });
+    let br_row = hbox(8); let db = QPushButton::new_s(if ddg { "Rozłącz DuckDuckGo" } else { "Połącz DuckDuckGo" }); let br = b.clone();
     db.on_clicked(move |_| if ddg { if let Some(v) = vault() { v.data().set("ddg", ""); v.save(); } db.setText("Połącz DuckDuckGo"); } else { br.open_url_new_tab("https://duckduckgo.com/email/"); dw.close(); });
-    row.addWidget(db); let base = QLineEdit::new_s(&st.settings.get("alias_base").s()); base.setObjectName(b"glassin"); base.setPlaceholderText("Adres do aliasów z plusem (np. ty@gmail.com)");
-    let s = st.clone(); base.on_editingFinished(move || { s.settings.set("alias_base", strip(&base.text())); s.save_soon(); }); row.addWidget_Widget_i(base, 1); l.addLayout(row);
+    br_row.addWidget(db); let base = QLineEdit::new_s(&st.settings.get("alias_base").s()); base.setObjectName(b"glassin"); base.setPlaceholderText("Adres do aliasów z plusem (np. ty@gmail.com)");
+    let s = st.clone(); base.on_editingFinished(move || { s.settings.set("alias_base", strip(&base.text())); s.save_soon(); }); br_row.addWidget_Widget_i(base, 1); bv.addLayout(br_row); add_row(&l, r);
     if v.is_some() {
-        let b2 = b.clone(); let imp = push("Importuj hasła, zakładki i historię z innej przeglądarki…", move || { ImportDialog::new(&b).exec(); }); l.addSpacing(8); add_left(&l, imp);
-        l.addSpacing(14); leak_section(&l, dlg); l.addSpacing(14); let addr = address_section(&l, dw);
+        let b2 = b.clone(); let imp = push("Importuj hasła, zakładki i historię z innej przeglądarki…", move || { ImportDialog::new(&b).exec(); }); section(&l, "Dane i bezpieczeństwo", ""); let (r, bv) = block("Import z innej przeglądarki", ""); add_left(&bv, imp); add_row(&l, r);
+        leak_section(&l, dlg); let addr = address_section(&l, dw);
         if let Some(k) = kc { let (b, f) = (b2, fill.clone()); k.on_clicked(move |_| { KeychainDialog::new(b.window()).exec(); f(); addr(); }); }   // adresy też mogły się zmienić, a przyciski niżej działają według numeru wiersza
     }
     l.addStretch_i(1); scroll_page(&w)
@@ -65,11 +65,10 @@ pub(crate) fn page_passwords(dlg: &SettingsDialog) -> SmoothScroll {
 
 /// Sprawdzanie wycieków haseł (Have I Been Pwned, k-anonimowość: wysyłane jest 5 znaków skrótu SHA-1).
 fn leak_section(l: &QVBoxLayout, dlg: &SettingsDialog) {
-    l.addWidget(lbl("Wycieki haseł", "h3"));
-    l.addWidget(lbl_wrap("Sprawdza, czy zapisane hasła pojawiły się w znanych wyciekach danych. Do serwisu Have I Been Pwned trafia tylko 5 pierwszych znaków skrótu SHA-1 każdego hasła – nigdy samo hasło ani jego pełny skrót (tak samo działa to w Firefoksie i Chrome).", "muted"));
-    let out = lbl_wrap("", "muted2"); l.addWidget(out); let lst = wlist(130); lst.hide(); l.addWidget(lst); let bt = QPushButton::new_s("Sprawdź wycieki haseł"); add_left(l, bt); let st = dlg.store.clone();
+    let (r, bv) = block("Wycieki haseł", "Sprawdza, czy zapisane hasła pojawiły się w znanych wyciekach danych. Do serwisu Have I Been Pwned trafia tylko 5 pierwszych znaków skrótu SHA-1 każdego hasła – nigdy samo hasło ani jego pełny skrót (tak samo działa to w Firefoksie i Chrome).");
+    let out = lbl_wrap("", "muted2"); out.hide(); bv.addWidget(out); let lst = wlist(130); lst.hide(); bv.addWidget(lst); let bt = QPushButton::new_s("Sprawdź wycieki haseł"); add_left(&bv, bt); add_row(l, r); let st = dlg.store.clone();
     bt.on_clicked(move |_| {
-        let Some(v) = vault() else { return }; let Some(c) = LeakCheck::new(&v.logins(None)) else { out.setText("Nie ma zapisanych haseł."); return };
+        out.show(); let Some(v) = vault() else { return }; let Some(c) = LeakCheck::new(&v.logins(None)) else { out.setText("Nie ma zapisanych haseł."); return };
         bt.setEnabled(false); out.setText(&c.start_text()); lst.clear(); lst.hide(); let prefixes = c.prefixes(); let c = Rc::new(RefCell::new(c));
         for p in prefixes {
             let (c, url) = (c.clone(), LeakCheck::url(&p));
@@ -86,27 +85,25 @@ fn leak_section(l: &QVBoxLayout, dlg: &SettingsDialog) {
 /// Adresy do autouzupełniania formularzy (zaszyfrowane razem z hasłami).
 /// Zwraca odświeżanie listy.
 fn address_section(l: &QVBoxLayout, dw: QWidget) -> Rc<dyn Fn()> {
-    l.addWidget(lbl("Adresy do formularzy", "h3"));
-    l.addWidget(lbl_wrap("Luna zaproponuje wypełnienie formularza adresu (zakupy, dostawy); także z prawego przycisku w polu tekstowym → Wypełnij adres. Dane są szyfrowane na tym komputerze jak hasła.", "muted"));
-    let lst = wlist(110); l.addWidget(lst); let list = || vault().map(|v| v.addresses()).unwrap_or_default();
+    let (r, bv) = block("Adresy do formularzy", "Luna zaproponuje wypełnienie formularza adresu (zakupy, dostawy); także z prawego przycisku w polu tekstowym → Wypełnij adres. Dane są szyfrowane na tym komputerze jak hasła.");
+    let lst = wlist(110); bv.addWidget(lst); let list = || vault().map(|v| v.addresses()).unwrap_or_default();
     let fill = Rc::new(move || {
         lst.clear(); for a in list().iter() { let g = |k: &str| a.get(k).s(); let n = g("label"); lst.addItem_s(&format!("{}  ·  {} {}, {}, {} {}", if n.is_empty() { "Adres" } else { &n }, g("first"), g("last"), g("street"), g("postal"), g("city"))); }
     });
     fill(); let (f, refresh) = (fill.clone(), fill.clone());
     let edit = Rc::new(move |i: Option<usize>| {
         let cur = match i { Some(i) => list().at(i as i64).d(), None => dict! {"country" => "Polska"} };
-        let d = QDialog::new_Widget(dw); d.setWindowTitle("Adres"); let v = QVBoxLayout::new_Widget(d); let mut edits = vec![];
-        for (k, name) in [("label".to_owned(), "Nazwa (np. Dom, Praca)".to_owned())].into_iter().chain(txt::ADDR_FIELDS().l().iter().map(|x| (x.at(0).s(), x.at(1).s()))) { v.addWidget(lbl(&name, "muted2")); let e = QLineEdit::new_s(&cur.get(&k).s()); v.addWidget(e); edits.push((k, e)); }
-        use QDialogButtonBoxE::StandardButton::{Cancel, Save}; let bb = QDialogButtonBox::new_StandardButton(Save | Cancel); bb.button(Save).setText("Zapisz"); bb.button(Cancel).setText("Anuluj");
-        bb.on_accepted(move || d.accept()); bb.on_rejected(move || d.reject()); v.addWidget(bb);
-        if d.exec() == QDialogE::DialogCode::Accepted {
+        let d = LunaDialog::new(dw, "Adres", "home", DlgOpts { size: (500, 720), ..DlgOpts::default() }); let w = d.w; let (inner, v) = form(); let mut edits = vec![];
+        for (k, name) in [("label".to_owned(), "Nazwa (np. Dom, Praca)".to_owned())].into_iter().chain(txt::ADDR_FIELDS().l().iter().map(|x| (x.at(0).s(), x.at(1).s()))) { let e = QLineEdit::new_s(&cur.get(&k).s()); e.setObjectName(b"glassin"); field_row(&v, &name).addWidget(e); edits.push((k, e)); }
+        let sc = dialog_scroll(&d.body, &inner); d.footer(vec![], vec![btn("Anuluj", move || w.reject()), primary("Zapisz", move || w.accept())]); fit_scroll(&w, &sc);
+        if d.exec() {
             let new = Dict::new(); for (k, e) in &edits { new.set(k, strip(&e.text())); }
             match i { None => list().push(new), Some(i) => list().set(i, new) } if let Some(v) = vault() { v.save(); } f();
         }
-        d.deleteLater();
+        w.deleteLater();
     });
     let row = move || usize::try_from(lst.currentRow()).ok(); let e = edit.clone();
-    button_row(l, vec![("Dodaj adres", Box::new(move || edit(None))), ("Edytuj", Box::new(move || if let Some(i) = row() { e(Some(i)); })),
-        ("Usuń", Box::new(move || if let Some(i) = row() { list().remove(i); if let Some(v) = vault() { v.save(); } fill(); }))]);
+    button_row(&bv, vec![("Dodaj adres", Box::new(move || edit(None))), ("Edytuj", Box::new(move || if let Some(i) = row() { e(Some(i)); })),
+        ("Usuń", Box::new(move || if let Some(i) = row() { list().remove(i); if let Some(v) = vault() { v.save(); } fill(); }))]); add_row(l, r);
     refresh
 }

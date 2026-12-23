@@ -3,8 +3,7 @@ use crate::{hooks::*, syncman::*};
 use luna_base::strip;
 use luna_core::{qt::*, *};
 use luna_secure::vault;
-use luna_ui::{lbl, lbl_wrap, page_box, scroll_page, SmoothScroll};
-use Qt::AlignmentFlag as Al;
+use luna_ui::{add_row, block, in_column, page_box, row, row_desc, scroll_page, section, switch, SmoothScroll};
 
 class! { struct Page(QWidget) { dlg: Dlg, sm: SyncManager, on: QCheckBox, folder: QLineEdit, pw: QPushButton, name: QLineEdit, stat: QLabel, onedrive: String } }
 fn is_dir(v: &V) -> bool { v.str().is_some_and(|f| !f.is_empty() && std::path::Path::new(f).is_dir()) }
@@ -12,16 +11,15 @@ fn is_dir(v: &V) -> bool { v.str().is_some_and(|f| !f.is_empty() && std::path::P
 pub fn page_sync(dlg: &Dlg) -> SmoothScroll {
     let (w, l) = page_box("Synchronizacja między komputerami", "Kafelki, zakładki, zakreślenia, „Do przeczytania”, hasła, adresy, ustawienia i otwarte karty – przez folder synchronizowany z chmurą (OneDrive, Dysk Google, Dropbox). Dane są zaszyfrowane hasłem synchronizacji, zanim trafią do folderu – usługa chmurowa widzi tylko szyfr.");
     let sm = sync_manager(&dlg.store()); let c = sm.sync.cfg();
-    if vault().is_none() { l.addWidget(lbl_wrap("Synchronizacja wymaga sejfu haseł (Windows).", "muted2")); l.addStretch_i(1); return scroll_page(&w); }
-    let on = QCheckBox::new_s("Synchronizuj ten komputer"); on.setChecked(c.get("on").truthy()); l.addWidget(on);
-    l.addWidget(lbl("Folder (ten sam na wszystkich komputerach)", "h3")); let row = QHBoxLayout::new(); let folder = QLineEdit::new_s(&c.get("folder").s()); folder.setObjectName(b"glassin"); folder.setReadOnly(true);
-    let pick = QPushButton::new_s("Wybierz…"); row.addWidget_Widget_i(folder, 1); row.addWidget(pick); l.addLayout(row);
+    if vault().is_none() { section(&l, "Synchronizacja", ""); add_row(&l, row("", "Synchronizacja wymaga sejfu haseł (Windows).", Nil)); l.addStretch_i(1); return scroll_page(&w); }
+    let on = switch(c.get("on").truthy(), |_| {}); section(&l, "Synchronizacja", ""); add_row(&l, row("Synchronizuj ten komputer", "", on));
+    let now_b = QPushButton::new_s("Synchronizuj teraz"); let sr = row("Stan", " ", now_b); let stat = row_desc(&sr); add_row(&l, sr); section(&l, "Ustawienia synchronizacji", "");
     let env = |n: &str| std::env::var(n).ok().filter(|x| !x.is_empty()); let onedrive = env("OneDrive").or_else(|| env("OneDriveConsumer")).unwrap_or_default();
-    if !onedrive.is_empty() && !c.get("folder").truthy() { l.addWidget(lbl_wrap(&format!("Podpowiedź: Twój OneDrive to {onedrive}"), "muted")); }
-    l.addWidget(lbl("Hasło synchronizacji", "h3")); l.addWidget(lbl_wrap("Takie samo na każdym komputerze. Zapisane w sejfie haseł tego komputera.", "muted"));
-    let pw = QPushButton::new_s(if sm.sync.password().is_empty() { "Ustaw hasło…" } else { "Zmień hasło…" }); l.addWidget_Widget_i_AlignmentFlag(pw, 0, Al::AlignLeft);
-    l.addWidget(lbl("Nazwa tego komputera", "h3")); let name = QLineEdit::new_s(&c.get("name").s()); name.setObjectName(b"glassin"); l.addWidget(name);
-    let stat = lbl_wrap("", "muted2"); l.addWidget(stat); let now_b = QPushButton::new_s("Synchronizuj teraz"); l.addWidget_Widget_i_AlignmentFlag(now_b, 0, Al::AlignLeft);
+    let hint = if !onedrive.is_empty() && !c.get("folder").truthy() { format!("Podpowiedź: Twój OneDrive to {onedrive}") } else { String::new() };
+    let (r, bv) = block("Folder (ten sam na wszystkich komputerach)", &hint); let h = QHBoxLayout::new(); h.setSpacing(8); let folder = QLineEdit::new_s(&c.get("folder").s()); folder.setObjectName(b"glassin"); folder.setReadOnly(true);
+    let pick = QPushButton::new_s("Wybierz…"); h.addWidget_Widget_i(folder, 1); h.addWidget(pick); bv.addLayout(h); add_row(&l, r);
+    let pw = QPushButton::new_s(if sm.sync.password().is_empty() { "Ustaw hasło…" } else { "Zmień hasło…" }); add_row(&l, row("Hasło synchronizacji", "Takie samo na każdym komputerze. Zapisane w sejfie haseł tego komputera.", pw));
+    let name = QLineEdit::new_s(&c.get("name").s()); name.setObjectName(b"glassin"); add_row(&l, row("Nazwa tego komputera", "", in_column(name)));
     let me = Page::make(w, dlg.clone(), sm.clone(), on, folder, pw, name, stat, onedrive);
     pick.on_clicked(bind!(me, |_c| me.choose())); pw.on_clicked(bind!(me, |_c| me.set_password()));
     name.on_editingFinished(bind!(me, | | { let t: String = strip(&me.name.text()).chars().take(40).collect(); me.sm.sync.cfg().set("name", if t.is_empty() { "Komputer".into() } else { t }); me.dlg.store().save_soon(); }));

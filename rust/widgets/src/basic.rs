@@ -14,25 +14,23 @@ fn capitalize(s: &str) -> String { upper_first(&s.to_lowercase()) }
 impl AddDialog {
     /// `existing` – adresy, które już są na ekranie głównym.
     pub fn new(parent: impl Ptr<QWidget>, existing: &[String]) -> AddDialog {
-        let w = QDialog::new_Widget(parent); w.setWindowTitle("Dodaj aplikacje"); w.resize(&fit_size(420, 540));
-        let lay = QVBoxLayout::new_Widget(w); lay.setSpacing(8); let h2 = |t: &str| { let l = QLabel::new_s(t); l.setObjectName(b"h2"); lay.addWidget(l); };
-        h2("Własna strona"); let field = |t: &str| { let e = QLineEdit::new(); e.setPlaceholderText(t); lay.addWidget(e); e };
+        let d = LunaDialog::new(parent, "Dodaj aplikacje", "plus", DlgOpts { size: (520, 620), ..DlgOpts::default() }); let w = d.w; let lay = d.body; let h2 = |t: &str| { d.section(t); };
+        h2("Własna strona"); let field = |t: &str| { let e = QLineEdit::new(); e.setObjectName(b"glassin"); e.setPlaceholderText(t); lay.addWidget(e); e };
         let name = field("Nazwa (opcjonalnie)"); let url = field("Adres, np. wp.pl"); h2("Popularne – zaznacz, które dodać");
-        let list = QListWidget::new();
+        let list = QListWidget::new(); list.setObjectName(b"wlist"); list.viewport().setAutoFillBackground(false);
         for c in txt::CATALOG().l().iter() {
             let (n, u) = (c.at(0).s(), c.at(1).s()); let have = existing.contains(&u);
             let it = QListWidgetItem::new_s(&(n + if have { "  (już dodano)" } else { "" })); it.setData(Qt::ItemDataRole::UserRole, &c.json());
-            if have { it.setFlags(Qt::ItemFlag::NoItemFlags); } else { it.setFlags(it.flags() | Qt::ItemFlag::ItemIsUserCheckable); it.setCheckState(Qt::CheckState::Unchecked); }
+            if have { it.setCheckState(Qt::CheckState::Checked); it.setFlags(Qt::ItemFlag::NoItemFlags); } else { it.setFlags(it.flags() | Qt::ItemFlag::ItemIsUserCheckable); it.setCheckState(Qt::CheckState::Unchecked); }
             list.addItem(it);
         }
-        lay.addWidget(list); let bb = QDialogButtonBox::new_StandardButton(QDialogButtonBoxE::StandardButton::Ok | QDialogButtonBoxE::StandardButton::Cancel);
-        bb.on_accepted(move || w.accept()); bb.on_rejected(move || w.reject()); lay.addWidget(bb); AddDialog::make(w, name, url, list)
+        lay.addWidget_Widget_i(list, 1); d.footer(vec![], vec![btn("Anuluj", move || w.reject()), primary("OK", move || w.accept())]); AddDialog::make(w, name, url, list)
     }
     /// Wybrane pozycje: (nazwa, adres).
     pub fn chosen(&self) -> Vec<(String, String)> {
         let mut out = vec![]; let t = self.url.text();
         if !strip(&t).is_empty() { let u = normalize(&t); let n = strip(&self.name.text()).to_owned(); out.push((if n.is_empty() { capitalize(host_of(&u).split('.').next().unwrap_or("")) } else { n }, u)); }
-        for i in 0..self.list.count() { let it = self.list.item(i); if it.checkState() == Qt::CheckState::Checked { let d = V::from(it.data(Qt::ItemDataRole::UserRole)); out.push((d.at(0).s(), d.at(1).s())); } }
+        for i in 0..self.list.count() { let it = self.list.item(i); if it.checkState() == Qt::CheckState::Checked && it.flags() != Qt::ItemFlag::NoItemFlags { let d = V::from(it.data(Qt::ItemDataRole::UserRole)); out.push((d.at(0).s(), d.at(1).s())); } }
         out
     }
     pub fn exec(&self) -> bool { self.w.exec() == QDialogE::DialogCode::Accepted }

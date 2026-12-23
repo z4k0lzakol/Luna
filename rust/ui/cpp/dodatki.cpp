@@ -41,3 +41,22 @@ E void u_subclass(void* p, const char* name) {
     d->metaObject = new Meta(m);
 }
 E void u_clip_clear() { QGuiApplication::clipboard()->clear(); }
+// --- układ okien (layout.rs) ---
+E void u_opacity(void* w, double v) { ((QWidget*)w)->setWindowOpacity(v); }
+E double u_opacity_get(void* w) { return ((QWidget*)w)->windowOpacity(); }
+// Pasek przewijania zajmuje miejsce prawego marginesu, więc szerokość i prawa krawędź treści się nie zmieniają.
+E void u_gutter(void* area, void* lay, int base) {
+    auto* sb = ((QAbstractScrollArea*)area)->verticalScrollBar(); auto* l = (QLayout*)lay;
+    auto f = [sb, l, base] { auto m = l->contentsMargins(); int r = sb->maximum() > sb->minimum() ? base - sb->sizeHint().width() : base; if (m.right() != r) { m.setRight(r); l->setContentsMargins(m); } };
+    QObject::connect(sb, &QAbstractSlider::rangeChanged, l, f); f();
+}
+// Wysokość potrzebna treści przy tej szerokości okna (etykiety z zawijaniem liczone dokładnie).
+E int u_need_height(void* w, int width) {
+    auto* q = (QWidget*)w; auto* l = q->layout(); if (!l) return q->height(); q->ensurePolished(); for (auto* c : q->findChildren<QWidget*>()) c->ensurePolished();
+    for (auto* c : q->findChildren<QLayout*>()) c->invalidate(); l->invalidate(); l->activate();
+    return l->hasHeightForWidth() ? l->totalHeightForWidth(width) : l->totalSizeHint().height();
+}
+E void u_tree_align(void* t, int col, int a, int width) { if (width > 0) ((QTreeWidget*)t)->setColumnWidth(col, width); ((QTreeWidget*)t)->headerItem()->setTextAlignment(col, Qt::Alignment(a)); }
+E void u_no_auto_default(void* b) { ((QPushButton*)b)->setAutoDefault(false); }
+E int u_spontaneous(void* e) { return ((QEvent*)e)->spontaneous(); }
+E void u_repaint(void* w) { ((QWidget*)w)->repaint(); }

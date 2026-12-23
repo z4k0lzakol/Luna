@@ -3,7 +3,7 @@ use crate::{hooks::*, kit::*};
 use luna_base::{Store, days_from_civil, host_of, icon_path, split_ws, strip, thumb_path};
 use luna_core::{qt::*, *};
 use luna_ui::*;
-use std::{cell::RefCell, collections::{HashMap, HashSet}};
+use std::{cell::{Cell, RefCell}, collections::{HashMap, HashSet}};
 use Qt::{ContextMenuPolicy::CustomContextMenu, ItemDataRole::UserRole};
 
 const MONTHS: [&str; 12] = ["stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca", "lipca", "sierpnia", "września", "października", "listopada", "grudnia"];
@@ -21,9 +21,11 @@ impl HistoryDialog {
         let gb = QToolButton::new(); gb.setObjectName(b"acct"); gb.setCheckable(true); gb.setIcon(&glyph("grid")); gb.setIconSize(&QSize::new_i_i(18, 18)); gb.setFixedSize_i_i(34, 34); gb.setToolTip("Miniatury stron / lista"); hand(&gb);
         let thumbs = store.feature("history_thumbs"); gb.setVisible(thumbs); gb.setChecked(thumbs && store.settings.get("history_grid").b_or(true)); d.head_widget(&gb, false);
         let count = lbl("", "muted2"); d.body.addWidget(count); let list = row_list(true); let grid = QListWidget::new(); grid.setObjectName(b"thumbgrid"); grid.setViewMode(QListViewE::ViewMode::IconMode);
-        grid.setIconSize(&QSize::new_i_i(208, 130)); grid.setGridSize(&QSize::new_i_i(232, 186)); grid.setWordWrap(true); grid.setResizeMode(QListViewE::ResizeMode::Adjust); grid.setMovement(QListViewE::Movement::Static); grid.setUniformItemSizes(true);
+        let wide = Cell::new(0);   // kolumny wypełniają całą szerokość; miniatury zmniejszają się razem z nimi
+        let fit = move || { let w = grid.viewport().width(); let cell = (w - 18) / ((w + 239) / 240).max(1); let iw = (cell - 24).clamp(80, 208); let ih = iw * 130 / 208; if wide.replace(cell) != cell { grid.setIconSize(&QSize::new_i_i(iw, ih)); grid.setGridSize(&QSize::new_i_i(cell, ih + 56)); } };
+        fit(); grid.set_resizeEvent(move |e| { fit(); grid.base_resizeEvent(e); }); grid.setWordWrap(true); grid.setResizeMode(QListViewE::ResizeMode::Adjust); grid.setMovement(QListViewE::Movement::Static); grid.setUniformItemSizes(true);
         grid.setSelectionMode(QAbstractItemViewE::SelectionMode::ExtendedSelection); grid.setVerticalScrollMode(QAbstractItemViewE::ScrollMode::ScrollPerPixel); grid.setFrameShape(QFrameE::Shape::NoFrame); grid.viewport().setAutoFillBackground(false);
-        let views = QStackedWidget::new(); views.setObjectName(b"clear"); views.addWidget(list); views.addWidget(grid); views.setCurrentIndex(gb.isChecked() as i64); d.panel(&views, "history", "", ""); let t = QTimer::new_Object(w); t.setSingleShot(true);
+        let views = QStackedWidget::new(); views.setObjectName(b"clear"); for l in [list, grid] { let h = QWidget::new(); h.setObjectName(b"clear"); let v = QVBoxLayout::new_Widget(h); v.setContentsMargins(0, 0, 8, 0); v.addWidget(l); gutter(&l, &v, 8); views.addWidget(h); } views.setCurrentIndex(gb.isChecked() as i64); d.panel(&views, "history", "", "").layout().setContentsMargins(8, 8, 0, 8); let t = QTimer::new_Object(w); t.setSingleShot(true);
         let me = HistoryDialog::make(w, d.clone(), b.clone(), store, search, gb, count, list, grid, views, RefCell::default(), t);
         search.on_textChanged(move |_| t.start_i(150)); t.on_timeout(bind!(me, | | me.fill())); gb.on_toggled(bind!(me, |on| { me.store.settings.set("history_grid", on); me.store.save_soon(); me.views.setCurrentIndex(on as i64); me.fill(); }));
         for l in [list, grid] { l.on_itemActivated(bind!(me, |i| me.open(&i, false))); l.setContextMenuPolicy(CustomContextMenu); l.on_customContextMenuRequested(bind!(me, |p| me.menu(&p, &l))); shortcut("Delete", l, bind!(me, | | me.remove_selected())); }

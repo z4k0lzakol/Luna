@@ -83,20 +83,19 @@ impl KeychainDialog {
             _ => old.get("fields").l().iter().enumerate().map(|(i, f)| (i.to_string(), field_name(&f), field(&f.d(), "v"), 1)).collect(),
         };
         let title = match kind { "logins" => "Hasło", "cards" => "Karta", "addresses" => "Adres", _ => "Formularz" };
-        let d = LunaDialog::new(self.w, title, icon_of(kind), DlgOpts { size: (500, 720.min(150 + 58 * spec.len() as i64)), ..DlgOpts::default() }); let w = d.w;
-        let inner = QWidget::new(); let f = QVBoxLayout::new_Widget(inner); f.setContentsMargins(0, 0, 8, 0); f.setSpacing(4); let mut eds: Vec<(String, QLineEdit)> = vec![];
+        let d = LunaDialog::new(self.w, title, icon_of(kind), DlgOpts { size: (540, 720), ..DlgOpts::default() }); let w = d.w;
+        let (inner, f) = form(); let mut eds: Vec<(String, QLineEdit)> = vec![];
         for (k, name, v, mode) in spec {
-            f.addWidget(lbl(&name, "muted2")); let row = hbox(6); let e = QLineEdit::new_s(&v); e.setObjectName(b"glassin"); e.setReadOnly(mode == 0); eds.push((k, e)); row.addWidget_Widget_i(e, 1);
+            let row = field_row(&f, &name); let e = QLineEdit::new_s(&v); e.setObjectName(b"glassin"); e.setReadOnly(mode == 0); eds.push((k, e)); row.addWidget_Widget_i(e, 1);
             if mode == 2 && x.is_some() {
-                hide_text(&e, true); let sb = QPushButton::new_s("Pokaż"); row.addWidget(sb);
+                hide_text(&e, true); let sb = QPushButton::new_s("Pokaż"); sb.setFixedWidth(84); row.addWidget(sb);
                 sb.on_clicked(move |_| { let show = sb.text() == "Pokaż"; hide_text(&e, !show); sb.setText(if show { "Ukryj" } else { "Pokaż" }); });
             }
-            if x.is_some() { row.addWidget(push("Kopiuj", move || if mode == 2 { copy_secret(&e.text()) } else { QGuiApplication::clipboard().setText(&e.text()) })); }
-            f.addLayout(row);
+            if x.is_some() { let cb = push("Kopiuj", move || if mode == 2 { copy_secret(&e.text()) } else { QGuiApplication::clipboard().setText(&e.text()) }); cb.setFixedWidth(84); row.addWidget(cb); }
         }
-        f.addStretch_i(1); d.body.addWidget_Widget_i(scroll_page(&inner).w, 1); let err = lbl_wrap("", "muted2"); d.body.addWidget(err); err.hide();
-        let kind = kind.to_owned(); let save = move || {
-            let t = |k: &str| eds.iter().find(|e| e.0 == k).map(|e| strip(&e.1.text()).to_owned()).unwrap_or_default(); let fail = |s: &str| { err.setText(s); err.show(); };
+        f.addStretch_i(1); let sc = dialog_scroll(&d.body, &inner); let err = lbl_wrap("", "muted2"); d.body.addWidget(err); err.hide();
+        let (kind, sc2) = (kind.to_owned(), sc.clone()); let save = move || {
+            let t = |k: &str| eds.iter().find(|e| e.0 == k).map(|e| strip(&e.1.text()).to_owned()).unwrap_or_default(); let fail = |s: &str| { err.setText(s); err.show(); fit_scroll(&w, &sc2); };
             let new = match kind.as_str() {
                 "logins" => dict! {"pw" => eds[2].1.text()},
                 "cards" => {
@@ -116,7 +115,7 @@ impl KeychainDialog {
             }
             vault.save(); w.accept();
         };
-        d.footer(vec![], vec![btn("Anuluj", move || w.reject()), primary("Zapisz", save)]);
+        d.footer(vec![], vec![btn("Anuluj", move || w.reject()), primary("Zapisz", save)]); fit_scroll(&w, &sc);
         let ok = d.exec(); w.deleteLater(); if ok { self.fill(); }
     }
 }

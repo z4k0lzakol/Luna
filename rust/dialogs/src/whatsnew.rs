@@ -26,15 +26,15 @@ class! { pub struct WhatsNewDialog(QDialog) { pub d: LunaDialog } }
 impl WhatsNewDialog {
     pub fn new(b: &Br, changes: &[Change], subtitle: &str) -> WhatsNewDialog {
         let d = LunaDialog::new(b.window(), "Co nowego w Lunie", "star", DlgOpts { size: (640, 600), subtitle, ..DlgOpts::default() });
-        let area = QScrollArea::new(); area.setWidgetResizable(true); area.setFrameShape(QFrameE::Shape::NoFrame); let inner = QWidget::new(); inner.setObjectName(b"clear"); let v = QVBoxLayout::new_Widget(inner); v.setContentsMargins(4, 4, 10, 4); v.setSpacing(6);
-        for (i, c) in changes.iter().enumerate() {
-            if i > 0 { v.addSpacing(10); } let card = QFrame::new(); card.setObjectName(b"optcard"); let cv = QVBoxLayout::new_Widget(card); cv.setContentsMargins(16, 14, 16, 14); cv.setSpacing(6);
+        let inner = QWidget::new(); inner.setObjectName(b"clear"); let v = QVBoxLayout::new_Widget(inner); v.setSpacing(12);
+        for c in changes {
+            let card = QFrame::new(); card.setObjectName(b"optcard"); let cv = QVBoxLayout::new_Widget(card); cv.setContentsMargins(16, 14, 16, 14); cv.setSpacing(6);
             cv.addWidget(lbl(&c.date, "seclabel")); cv.addWidget(lbl_wrap(&c.title, "h3"));
             for p in &c.points { let row = hbox(8); let dot = lbl("•", "muted2"); dot.setAlignment(Qt::AlignmentFlag::AlignTop); row.addWidget(dot); row.addWidget_Widget_i(lbl_wrap(p, "muted2"), 1); cv.addLayout(row); }
             if !c.note.is_empty() && c.points.is_empty() { cv.addWidget(lbl_wrap(&c.note, "muted2")); } v.addWidget(card);
         }
         if changes.is_empty() { v.addWidget(EmptyState::new("star", "Brak opisu zmian", "Ta wersja Luny nie została uruchomiona z repozytorium git.").w); }
-        v.addStretch_i(1); area.setWidget(inner); d.body.addWidget_Widget_i(area, 1); let w = d.w; d.footer(vec![], vec![primary("Świetnie", move || w.accept())]); WhatsNewDialog::make(w, d)
+        v.addStretch_i(1); dialog_scroll(&d.body, &inner); let w = d.w; d.footer(vec![], vec![primary("Świetnie", move || w.accept())]); WhatsNewDialog::make(w, d)
     }
 }
 #[cfg(test)]

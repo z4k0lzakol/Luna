@@ -11,7 +11,7 @@ use std::{cell::{Cell, RefCell}, ffi::CString, path::PathBuf, rc::Rc, time::{Dur
 
 unsafe extern "C" {
     fn d_key(_: P, _: i32, _: i32, _: *const u8, _: usize); fn d_mouse(_: P, _: i32, _: i32, _: i32, _: i32, _: i32); fn d_visual_rect(_: P, _: P, _: *mut i32); fn d_dump(_: P) -> P; fn d_pick(_: P, _: *const i8, _: *const u8, _: usize, _: i32) -> P;
-    fn d_reveal(_: P); fn d_scroll(_: P, _: f64) -> i32; fn d_modal() -> P; fn d_describe(_: P) -> P; fn d_answer(_: P, _: i32, _: *const u8, _: usize); fn d_clip_has(_: *const u8, _: usize) -> i32; fn d_context(_: P, _: i32, _: i32); fn d_setup(_: i32); fn d_icon_buttons(_: P) -> bool; fn d_no_hover(_: P); fn d_scroll_to(_: P, _: P); fn d_tree_select(_: P, _: i32);
+    fn d_reveal(_: P); fn d_scroll(_: P, _: f64) -> i32; fn d_opacity(_: P) -> f64; fn d_flush(); fn d_kids(_: P) -> i32; fn d_modal() -> P; fn d_describe(_: P) -> P; fn d_answer(_: P, _: i32, _: *const u8, _: usize); fn d_clip_has(_: *const u8, _: usize) -> i32; fn d_context(_: P, _: i32, _: i32); fn d_setup(_: i32); fn d_icon_buttons(_: P) -> bool; fn d_no_hover(_: P); fn d_scroll_to(_: P, _: P); fn d_tree_select(_: P, _: i32);
 }
 thread_local! { static LOG: List = List::new(); static OUT: RefCell<PathBuf> = RefCell::default(); static T: RefCell<Option<Test>> = const { RefCell::new(None) }; static PROC: Cell<i64> = const { Cell::new(0) }; }
 fn log(l: List) { LOG.with(|x| x.push(l)); }
@@ -115,7 +115,7 @@ impl Test {
     fn otworz(&self, n: &str) {
         self.zamknij(); let b: Br = self.b[0].clone(); let news = |s: &str| luna_dialogs::parse_changes(s);
         let w: QWidget = *match n {
-            "settings" => { let d = SettingsDialog::new(&b); *self.sett.borrow_mut() = Some(d.clone()); d.w } "backup" => BackupDialog::new(&b).w, "bookmarks" => BookmarksDialog::new(&b).w, "import" => ImportDialog::new(&b).w, "history" => HistoryDialog::new(&b).w, "report" => PrivacyReportDialog::new(&b).w, "downloads" => DownloadsDialog::new(&b).w, "tasks" => TaskManager::new(&b).w, "clear" => ClearDataDialog::new(&b).w, "keychain" => KeychainDialog::new(b.window()).w,
+            "settings" => { let d = SettingsDialog::new(&b); d.search.setProperty("nowe", &json!(true)); *self.sett.borrow_mut() = Some(d.clone()); d.w } "backup" => BackupDialog::new(&b).w, "bookmarks" => BookmarksDialog::new(&b).w, "import" => ImportDialog::new(&b).w, "history" => HistoryDialog::new(&b).w, "report" => PrivacyReportDialog::new(&b).w, "downloads" => DownloadsDialog::new(&b).w, "tasks" => TaskManager::new(&b).w, "clear" => ClearDataDialog::new(&b).w, "keychain" => KeychainDialog::new(b.window()).w,
             "news" => WhatsNewDialog::new(&b, &news(&self.dane.get("news").s()), "Wersja z 2 stycznia").w, "news0" => WhatsNewDialog::new(&b, &[], "").w, "wizard" => WelcomeWizard::new(&b).w, "tour" => { let t = LunaTour::new(&b); *self.tour.borrow_mut() = Some(t.clone()); t.w } _ => panic!("{n}") };
         self.cel.borrow_mut().push(w); w.show(); w.activateWindow(); pump();
     }
@@ -162,9 +162,34 @@ impl Test {
             "read" => log(list!["plik", std::fs::read_to_string(format!("{}/{}", home(), n(0))).unwrap().replace("\r\n", "\n")]),
             "notice" => { let c = pick(&self.b[0].w, "B", &n(0), 0); if c.0.is_null() { log(list!["brak"]); } else { QAbstractButton(c.0).click(); } }
             "files" => log(list!["pliki", pliki()]), "flush" => { wait(700); log(list!["pliki", pliki()]); }
+            "szukaj" => { let d = self.sett.borrow().clone().unwrap(); d.search.setFocus(); d.search.setText(&n(0)); wait(a(1).i().max(50) as u64); log(list!["wyniki", (0..d.found.count()).map(|i| d.found.item(i).text()).collect::<Vec<_>>(), d.stack.count()]); }
+            "ruch" => self.ruch(),
             "icons" => for (i, n) in ["", "Praca", "żona", "ß", "日"].into_iter().enumerate() { save(&format!("profil_{i}"), &profile_icon(n).pixmap_i_i(64, 64)); },
             _ => panic!("{k}"),
         }
+    }
+    /// Animacje okien: przebieg, szybkie zamykanie, okna w oknach, sprzątanie po sobie.
+    fn ruch(&self) {
+        let b: Br = self.b[0].clone(); b.window().show(); pump(); let vis = || QApplication::topLevelWidgets().into_iter().filter(|w| w.isVisible()).count(); let base = vis();
+        let feat = |a: bool, o: bool| { let f = self.store.settings.sub("features"); f.set("animations", a); f.set("window_animations", o); }; let op = |w: &QWidget| unsafe { d_opacity(w.0) };
+        let mut n = 0; let mut ok = |x: bool, t: &str| { n += 1; if !x { println!("BŁĄD ruch: {t}"); } };
+        for (a, o) in [(true, true), (true, false), (false, true), (false, false)] {
+            feat(a, o); let on = a && o; let d = BackupDialog::new(&b); let w: QWidget = *d.w; d.w.show(); let y = w.y(); let first = op(&w); ok(on == (first < 0.5), &format!("pierwsza klatka {a} {o} {first}"));
+            let mut v = vec![]; for _ in 0..8 { wait(15); v.push(op(&w)); } if on { ok(v.windows(2).all(|p| p[0] <= p[1] + 1e-6), "przezroczystość rośnie"); ok(v.iter().any(|x| *x > 0.05 && *x < 0.95), "są klatki pośrednie"); }
+            wait(150); ok(op(&w) > 0.99, "pełna po otwarciu"); ok(w.y() == y - if on { 8 } else { 0 }, &format!("wraca na miejsce {} {y}", w.y())); ok(hires_count() == 0, "zegar stoi po otwarciu");
+            d.w.reject(); ok(!w.isVisible(), "znika od razu"); ok(vis() == base + on as usize, &format!("obraz zamykania {a} {o}: {}", vis())); d.w.reject(); d.w.reject(); ok(vis() == base + on as usize, "drugi Esc nic nie dodaje"); wait(220); ok(vis() == base, "obraz posprzątany"); ok(hires_count() == 0, "zegar stoi po zamknięciu");
+            d.w.show(); wait(20); d.w.accept(); ok(d.w.result() == 1 && !w.isVisible(), "zamknięte w trakcie otwierania"); wait(250); ok(!w.isVisible() && vis() == base && hires_count() == 0, "nie wraca po szybkim zamknięciu"); d.w.show(); wait(220); ok(op(&w) > 0.99, "drugie otwarcie"); d.w.reject(); w.deleteLater(); wait(220);
+            // okno modalne w oknie: wynik od razu, okna pod spodem żyją
+            let p = BackupDialog::new(&b); let pw = p.w; let got = Rc::new(Cell::new(None)); let g = got.clone(); single_shot(30, move || { let c = confirm_dialog(pw); let cw = c.w; single_shot(40, move || cw.accept()); g.set(Some(c.exec())); let still = pw.isVisible(); pw.reject(); if !still { g.set(None); } });
+            let t0 = std::time::Instant::now(); let r = p.w.exec(); ok(got.get() == Some(true) && r == 0, "okno w oknie"); ok(t0.elapsed().as_millis() < 400, "bez opóźnienia"); p.w.deleteLater(); wait(250); ok(vis() == base && hires_count() == 0, "sprzątanie po oknach w oknach");
+            // zamknięcie z natychmiastowym usunięciem i 40 szybkich okien
+            for i in 0..40 { let d = BackupDialog::new(&b); d.w.show(); if i % 3 == 0 { wait(10); } d.w.reject(); d.w.deleteLater(); } wait(300); ok(vis() == base && hires_count() == 0, &format!("40 okien: {} {}", vis() as i64 - base as i64, hires_count()));
+            // strony ustawień i przełączniki
+            let s = SettingsDialog::new(&b); s.w.show(); wait(200); for p in ["tabs", "look", "keys", "features", "privacy", "features"] { s.show_page(p); wait(12); } let kids = || unsafe { d_flush(); d_kids(s.stack.0) as usize }; wait(250); let k = kids(); s.show_page("keys"); let k2 = kids(); ok(k2 == k + on as usize, &format!("obraz poprzedniej strony {a} {o} {k} {k2}")); wait(250); ok(kids() == k && hires_count() == 0, &format!("strona posprzątana {} {k} {}", kids(), hires_count()));
+            s.show_page("features"); wait(200); let c = QAbstractButton(pick(&s.w, "B", "", 3).0); let was = V::from(self.store.settings.sub("features")).dumps(None); c.click(); ok(V::from(self.store.settings.sub("features")).dumps(None) != was, "przełącznik zapisuje od razu"); c.click(); wait(200); ok(hires_count() == 0, "przełącznik stoi"); feat(a, o);
+            s.w.setProperty("nowe", &json!(true)); s.search.setText("animacje okien"); unsafe { let e = ""; d_key(s.search.0, 0x01000000, 0, e.as_ptr(), 0) }; ok(s.w.isVisible() && s.search.text().is_empty(), "Esc najpierw czyści"); unsafe { let e = ""; d_key(s.search.0, 0x01000000, 0, e.as_ptr(), 0) }; ok(!s.w.isVisible(), "drugi Esc zamyka"); s.w.deleteLater(); wait(250); ok(vis() == base, "po ustawieniach");
+        }
+        println!("ruch: {n} sprawdzeń");
     }
     fn stan(&self) -> V {
         let w = self.cel.borrow().first().copied().filter(|w| alive(w.0) && w.isVisible()); let r = Dict::new(); r.set("log", LOG.with(|l| { let v: List = l.iter().map(|x| x.deep()).collect(); l.retain(|_| false); v })); let nb = &self.b[0].notice;
@@ -173,6 +198,7 @@ impl Test {
         let mut s = self.stare.borrow_mut(); for (k, v) in x { let j = v.dumps(None); match s.iter_mut().find(|o| o.0 == k) { Some(o) if o.1 == j => continue, Some(o) => o.1 = j, None => s.push((k.into(), j)) } r.set(k, v.deep()); } r.into()
     }
 }
+fn confirm_dialog(p: QDialog) -> LunaDialog { let d = LunaDialog::new(*p, "Pytanie", "info", DlgOpts::default()); d.fit(); d }
 fn srodek(l: &QListWidget, it: &QListWidgetItem) -> (i64, i64) { let mut o = [0i32; 4]; unsafe { d_visual_rect(l.0, it.0, o.as_mut_ptr()) }; let c = QRect::new_i_i_i_i(o[0] as i64, o[1] as i64, o[2] as i64, o[3] as i64).center(); (c.x(), c.y()) }
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect(); if args.first().is_some_and(|a| a == "--luna-adblock-compile") { std::process::exit(luna_adblock::compiler::main(&args[1..])); }

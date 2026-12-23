@@ -2,7 +2,7 @@
 use crate::*;
 use luna_base::txt;
 use luna_core::{qt::*, *};
-use luna_ui::{app_icon, lbl_wrap};
+use luna_ui::{app_icon, btn, primary, DlgOpts, LunaDialog};
 use std::{cell::{Cell, RefCell}, rc::Rc};
 use QMessageBoxE::ButtonRole::{AcceptRole, RejectRole};
 
@@ -42,15 +42,13 @@ pub fn choose_screen(page: &QWebEnginePage, req: &QWebEngineDesktopMediaRequest)
 }
 /// Okno wyboru ekranu albo okna; w `UserRole` wierszy: ["screen"|"window", numer].
 pub fn screen_dialog(win: &QWidget, host: &str, screens: &[String], windows: &[String]) -> (QDialog, QListWidget) {
-    let d = QDialog::new_Widget(*win); d.setWindowTitle("Udostępnij ekran"); d.setMinimumWidth(420); let lay = QVBoxLayout::new_Widget(d);
-    lay.addWidget(lbl_wrap(&format!("{host} chce zobaczyć Twój ekran. Wybierz, co udostępnić:"), "h3"));
-    let l = QListWidget::new(); l.setObjectName(b"wlist"); lay.addWidget(l);
+    let ld = LunaDialog::new(*win, "Udostępnij ekran", "external", DlgOpts { size: (520, 440), subtitle: &format!("{host} chce zobaczyć Twój ekran. Wybierz, co udostępnić:"), ..DlgOpts::default() }); let d = ld.w; let lay = ld.body;
+    let l = QListWidget::new(); l.setObjectName(b"wlist"); l.setHorizontalScrollBarPolicy(Qt::ScrollBarPolicy::ScrollBarAlwaysOff); l.viewport().setAutoFillBackground(false); lay.addWidget_Widget_i(l, 1);
     for (kind, label, rows) in [("screen", "Cały ekran: ", screens), ("window", "Okno: ", windows)] {
         for (r, name) in rows.iter().enumerate() { let it = QListWidgetItem::new_s(&format!("{label}{name}")); it.setData(Qt::ItemDataRole::UserRole, &json!([kind, r])); l.addItem(it); }
     }
     if l.count() > 0 { l.setCurrentRow(0); }
-    let bb = QDialogButtonBox::new(); bb.addButton_s_ButtonRole("Udostępnij", AcceptRole).setObjectName(b"primary"); bb.addButton_s_ButtonRole("Anuluj", RejectRole);
-    bb.on_accepted(move || d.accept()); bb.on_rejected(move || d.reject()); lay.addWidget(bb); l.on_itemDoubleClicked(move |_| d.accept()); (d, l)
+    ld.footer(vec![], vec![btn("Anuluj", move || d.reject()), primary("Udostępnij", move || d.accept())]); l.on_itemDoubleClicked(move |_| d.accept()); (d, l)
 }
 
 class! {

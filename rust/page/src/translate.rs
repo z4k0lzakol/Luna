@@ -4,7 +4,7 @@ use crate::*;
 use luna_base::{Store, is_space, json_dumps, json_loads, quote, strip, txt};
 use luna_core::{qt::*, *};
 use luna_secure::bookmarks::unescape;
-use luna_ui::{lbl, lbl_wrap, subclass};
+use luna_ui::{lbl, lbl_wrap, primary, subclass, DlgOpts, LunaDialog};
 use std::{cell::{Cell, RefCell}, collections::VecDeque, rc::Rc};
 use {QNetworkRequestE::KnownHeaders as Kh, QUrlE::UrlFormattingOption::RemoveFragment};
 
@@ -119,8 +119,8 @@ impl TranslatePopup {
 }
 /// Okno z kodem QR adresu (obrazek z `Hooks::qr_pixmap`).
 pub fn qr_dialog(parent: impl Ptr<QWidget>, url: &str) -> QDialog {
-    let d = QDialog::new_Widget(parent); d.setWindowTitle("Kod QR"); let v = QVBoxLayout::new_Widget(d); let q = QLabel::new(); q.setAlignment(Qt::AlignmentFlag::AlignCenter); v.addWidget(q);
+    let ld = LunaDialog::new(parent, "Kod QR", "qr", DlgOpts { size: (440, 460), ..DlgOpts::default() }); let d = ld.w; let v = ld.body; let q = QLabel::new(); q.setAlignment(Qt::AlignmentFlag::AlignCenter); v.addWidget(q);
     match page_hooks(|h| h.qr_pixmap.borrow().clone()).and_then(|f| f(url, 5)) { Some(p) => q.setPixmap(&p), None => q.setText("Adres jest za długi na kod QR.") }
-    v.addWidget(lbl_wrap(&url.chars().take(120).collect::<String>(), "muted2")); let b = QPushButton::new_s("Kopiuj link"); let u: Rc<str> = url.into(); b.on_clicked(move |_| QGuiApplication::clipboard().setText(&u)); v.addWidget(b); d
+    let a = lbl_wrap(&url.chars().take(120).collect::<String>(), "muted2"); a.setAlignment(Qt::AlignmentFlag::AlignCenter); v.addWidget(a); let u: Rc<str> = url.into(); ld.footer(vec![], vec![primary("Kopiuj link", move || QGuiApplication::clipboard().setText(&u))]); ld.fit(); d
 }
 pub fn show_qr(parent: impl Ptr<QWidget>, url: &str) { let d = qr_dialog(parent, url); d.exec(); d.deleteLater(); }

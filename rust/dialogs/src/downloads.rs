@@ -9,7 +9,7 @@ class! { pub struct DownloadsDialog(QDialog) { pub d: LunaDialog, pub list: QLis
 fn items() -> Vec<DownloadInfo> { downloads().map(|d| d.items()).unwrap_or_default() }
 impl DownloadsDialog {
     pub fn new(b: &Br) -> DownloadsDialog {
-        let d = LunaDialog::new(b.window(), "Pobrane pliki", "download", DlgOpts { size: (620, 480), subtitle: &format!("Folder: {}", download_dir()), ..DlgOpts::default() }); let list = row_list(false);
+        let d = LunaDialog::new(b.window(), "Pobrane pliki", "download", DlgOpts { size: (620, 480), ..DlgOpts::default() }); d.body.addWidget(path_label("Folder: ", &download_dir())); let list = row_list(false);
         let me = DownloadsDialog::make(d.w, d.clone(), list, Cell::new([QPushButton::null(); 3]), QFileIconProvider::new());
         list.on_itemDoubleClicked(bind!(me, |_i| me.open_file())); list.on_currentRowChanged(bind!(me, |_r| me.update_buttons())); d.panel(&list, "download", "Brak pobranych plików", "Pliki pobrane w tej sesji pojawią się tutaj.");
         let v = d.footer(vec![primary("Otwórz plik", bind!(me, | | me.open_file())), btn("Pokaż w folderze", bind!(me, | | me.open_folder())), btn("Anuluj pobieranie", bind!(me, | | me.cancel()))], vec![btn("Otwórz folder Pobrane", || open_path(&download_dir()))]);

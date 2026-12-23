@@ -49,14 +49,15 @@ pub(crate) fn add_items(l: &QListWidget, v: &V) { for s in v.l().strs() { l.addI
 pub(crate) fn take_current(l: &QListWidget) { let it = l.takeItem(l.currentRow()); if !it.is_null() { it.delete(); } }
 
 pub(crate) fn hbox(spacing: i64) -> QHBoxLayout { let h = QHBoxLayout::new(); h.setSpacing(spacing); h }
-pub(crate) fn sep() -> QFrame { let s = QFrame::new(); s.setObjectName(b"sep"); s }
 pub(crate) fn push(text: &str, f: impl Fn() + 'static) -> QPushButton { let b = QPushButton::new_s(text); b.on_clicked(move |_| f()); b }
 pub(crate) fn main_btn(b: QPushButton) -> QPushButton { b.setObjectName(b"primary"); b }
 pub(crate) fn glass_in(placeholder: &str) -> QLineEdit { let e = QLineEdit::new(); e.setObjectName(b"glassin"); e.setPlaceholderText(placeholder); e }
 /// `l.addWidget(w, 0, AlignLeft)`
 pub(crate) fn add_left(l: &QVBoxLayout, w: impl Ptr<QWidget>) { l.addWidget_Widget_i_AlignmentFlag(w, 0, Al::AlignLeft) }
 /// Rząd zwykłych przycisków z rozpórką po prawej.
-pub(crate) fn button_row(l: &QVBoxLayout, items: Vec<(&str, Box<dyn Fn()>)>) { let row = hbox(6); for (t, f) in items { row.addWidget(push(t, f)); } row.addStretch(); l.addLayout(row); }
+pub(crate) fn button_row(l: &QVBoxLayout, items: Vec<(&str, Box<dyn Fn()>)>) { let row = hbox(8); for (t, f) in items { row.addWidget(push(t, f)); } row.addStretch(); l.addLayout(row); }
+/// Treść formularza (pola dokłada `field_row`).
+pub(crate) fn form() -> (QWidget, QVBoxLayout) { let w = QWidget::new(); w.setObjectName(b"clear"); let v = QVBoxLayout::new_Widget(w); v.setSpacing(0); (w, v) }
 pub(crate) fn centered(w: QLabel) -> QLabel { w.setAlignment(Al::AlignCenter); w }
 /// Okrągła ikona karty wyboru (`tileicon`).
 pub(crate) fn tile_icon(kind: &str, size: i64, icon: i64) -> QLabel { let t = centered(QLabel::new()); t.setObjectName(b"tileicon"); t.setFixedSize_i_i(size, size); t.setPixmap(&glyph_c(kind, "#ececec").pixmap_i_i(icon, icon)); t }

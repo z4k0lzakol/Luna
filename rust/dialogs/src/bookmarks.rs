@@ -14,7 +14,7 @@ impl BookmarksDialog {
     pub fn new(b: &Br) -> BookmarksDialog {
         let d = LunaDialog::new(b.window(), "Zakładki", "bookmark", DlgOpts { size: (760, 620), ..DlgOpts::default() });
         let search = glass_in("Szukaj w zakładkach…"); search.setClearButtonEnabled(true); d.head_widget(&search, true);
-        let row = QHBoxLayout::new(); let sync_lbl = lbl_wrap("", "muted2"); row.addWidget_Widget_i(sync_lbl, 1); let sync_btn = QPushButton::new(); hand(&sync_btn); row.addWidget(sync_btn); d.body.addLayout(row);
+        let row = hbox(16); let sync_lbl = lbl_wrap("", "muted2"); row.addWidget_Widget_i(sync_lbl, 1); let sync_btn = QPushButton::new(); hand(&sync_btn); row.addWidget(sync_btn); d.body.addLayout(row);
         let list = row_list(true); let me = BookmarksDialog::make(d.w, d.clone(), b.clone(), search, sync_lbl, sync_btn, list);
         search.on_textChanged(bind!(me, |_t| me.fill())); sync_btn.on_clicked(bind!(me, |_c| me.sync_action())); list.on_itemActivated(bind!(me, |it| me.open(&[it])));
         list.setContextMenuPolicy(Qt::ContextMenuPolicy::CustomContextMenu); list.on_customContextMenuRequested(bind!(me, |p| me.menu(&p)));

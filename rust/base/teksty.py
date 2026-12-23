@@ -19,8 +19,11 @@ def tup(o):
     if o is None or isinstance(o, (str, int, float, bool)): return o
     raise TypeError(type(o))
 out, js, skip = [], [], []
+# Funkcje, które ma tylko wersja w Rust: po której funkcji, nazwa, opis, domyślnie. luna.py pomija nieznane wpisy w ustawieniach.
+TYLKO_RUST = {"animations": {"window_animations": ("Animacje okien", "Płynne otwieranie i zamykanie okien, przejścia między stronami ustawień i ruch przełączników. Działa, gdy animacje interfejsu są włączone.", True)}}
 for n in dict.fromkeys(names):
     v = getattr(luna, n, None)
+    if n == "FEATURES": v = {k: x for f, w in v.items() for k, x in {f: w, **TYLKO_RUST.get(f, {})}.items()}
     if n in ("PW_KEY", "PROFILE") or n.startswith("_") and not isinstance(v, (str, dict, list, tuple, set)): skip.append(n); continue
     if isinstance(v, bool): out.append(f"pub const {n}: bool = {str(v).lower()};")
     elif isinstance(v, str):

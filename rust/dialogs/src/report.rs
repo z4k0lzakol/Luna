@@ -14,15 +14,15 @@ pub fn blocked_mb(n: i64) -> String { let mb = (n * 25) as f64 / 1024.0; if mb >
 class! { pub struct PrivacyReportDialog(QDialog) { pub d: LunaDialog } }
 impl PrivacyReportDialog {
     pub fn new(b: &Br) -> PrivacyReportDialog {
-        let d = LunaDialog::new(b.window(), "Raport prywatności", "shield", DlgOpts { size: (560, 470), subtitle: "Liczby z tego komputera – nic nie jest nigdzie wysyłane.", ..DlgOpts::default() }); let sh = shield(); let (week, days) = week_blocked(&b.store()); let row = hbox(10);
+        let d = LunaDialog::new(b.window(), "Raport prywatności", "shield", DlgOpts { size: (560, 470), subtitle: "Liczby z tego komputera – nic nie jest nigdzie wysyłane.", ..DlgOpts::default() }); let sh = shield(); let (week, days) = week_blocked(&b.store()); let tiles = hbox(12);
         for (big, small) in [(thousands(week), if days >= 6 { "w tym tygodniu".to_owned() } else { format!("od {} dni", days.max(1)) }), (thousands(sh.as_ref().map_or(0, |s| s.total.get())), "od początku".into()), (blocked_mb(week), "mniej danych (szac.)".into())] {
-            let f = QFrame::new(); f.setObjectName(b"dlgpanel"); let v = QVBoxLayout::new_Widget(f); v.setContentsMargins(14, 12, 14, 12); v.setSpacing(2); v.addWidget(lbl(&big, "h2")); v.addWidget(lbl(&small, "muted")); row.addWidget_Widget_i(f, 1);
+            let f = QFrame::new(); f.setObjectName(b"dlgpanel"); let v = QVBoxLayout::new_Widget(f); v.setContentsMargins(16, 14, 16, 14); v.setSpacing(4); v.addWidget(lbl(&big, "h1")); v.addWidget(lbl(&small, "muted")); tiles.addWidget_Widget_i(f, 1);
         }
-        d.body.addLayout(row); d.body.addSpacing(8); let mut agg: Vec<(String, i64)> = vec![];
+        d.body.addLayout(tiles); let mut agg: Vec<(String, i64)> = vec![];
         if let Some(s) = &sh { for m in s.by_domain.borrow().values() { for (dom, c) in m { match agg.iter_mut().find(|a| a.0 == *dom) { Some(a) => a.1 += c, None => agg.push((dom.clone(), *c)) } } } }
         agg.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0))); agg.truncate(6); d.section("Najczęściej blokowane w tej sesji");
-        for (dom, c) in &agg { let h = QHBoxLayout::new(); h.addWidget(lbl(dom, "")); h.addStretch_i(1); h.addWidget(lbl(&c.to_string(), "muted2")); d.body.addLayout(h); } if agg.is_empty() { d.body.addWidget(lbl("Jeszcze nic w tej sesji – otwórz kilka stron.", "muted")); }
-        d.body.addStretch_i(1); d.body.addWidget(lbl_wrap("Szacunek danych: ok. 25 KB na zablokowane zapytanie (skrypty i obrazki reklam bywają mniejsze albo dużo większe).", "muted")); let w = d.w; d.footer(vec![], vec![primary("Zamknij", move || w.accept())]); PrivacyReportDialog::make(w, d)
+        for (dom, c) in &agg { let r = QWidget::new(); r.setObjectName(b"clear"); let h = QHBoxLayout::new_Widget(r); h.setContentsMargins(16, 9, 16, 9); h.setSpacing(16); h.addWidget_Widget_i(lbl(dom, ""), 1); h.addWidget(lbl(&c.to_string(), "muted2")); add_row(&d.body, r); } if agg.is_empty() { d.body.addWidget(lbl("Jeszcze nic w tej sesji – otwórz kilka stron.", "muted")); }
+        d.body.addStretch_i(1); d.body.addWidget(lbl_wrap("Szacunek danych: ok. 25 KB na zablokowane zapytanie (skrypty i obrazki reklam bywają mniejsze albo dużo większe).", "muted")); let w = d.w; d.footer(vec![], vec![primary("Zamknij", move || w.accept())]); d.fit(); PrivacyReportDialog::make(w, d)
     }
 }
 #[cfg(test)]

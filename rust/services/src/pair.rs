@@ -19,7 +19,7 @@ pub fn pair_dialog_with(parent: impl Ptr<QWidget>, lm: &LinkManager, uri: &str, 
     let q = QLabel::new(); if let Some(pm) = services_hooks(|h| h.qr_pixmap.borrow().clone()).and_then(|f| f(uri, 4)) { q.setPixmap(&pm); } q.setAlignment(Al::AlignCenter); d.body.addWidget(q);
     let c = lbl(&format!("{} {}", code.get(..3).unwrap_or(code), code.get(3..).unwrap_or("")), "h1"); c.setAlignment(Al::AlignCenter); c.setStyleSheet("font-size:34px; letter-spacing:6px;"); d.body.addWidget(c);
     d.body.addWidget(lbl_wrap(&format!("Ten komputer: {name} · kod ważny 5 minut, jednorazowy"), "muted2"));
-    let state = lbl_wrap("Czekam na drugie urządzenie…", "muted2"); d.body.addWidget(state); d.body.addStretch_i(1); d.footer(vec![], vec![btn("Zamknij", move || w.reject())]);
+    let state = lbl_wrap("Czekam na drugie urządzenie…", "muted2"); d.body.addWidget(state); d.body.addStretch_i(1); d.footer(vec![], vec![btn("Zamknij", move || w.reject())]); d.fit();
     // słaby uchwyt zamiast samych wskaźników: Qt potrafi dać nowemu oknu adres zamkniętego
     let me = Pairing::make(w, state, lm.clone());
     lm.peers_sig.connect(w, bind!(me, |_x| if let Some(p) = me.lm.peers().into_iter().find(|p| !before.contains(&p.id)) { me.state.setText(&format!("Sparowano: {} ✓", p.name)); single_shot(1200, bind!(me, | | me.w.accept())); })); d

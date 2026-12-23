@@ -75,6 +75,9 @@ for c in (0, 1):
         for _ in range(14): s.append(["los", "B", r.randrange(1000), omit + ["CLOSE"]])
         for k in range(2): s += [["combo", 0, r.randrange(5)], ["slider", 0, 60 + r.randrange(170)]]
         S[f"ust_{p}_{c}"] = s + [["shot", f"ust_po_{p}_{c}"], ["flush"]]
+if "--nowe" in sys.argv:   # tylko wersja w Rust: wyszukiwarka ustawień i animacje okien
+    S["nowe_szukaj"] = [["reset", 1], ["open", "settings"], ["szukaj", "anim", 600], ["shot", "szukaj_anim"], ["szukaj", "zolw nic takiego", 100], ["shot", "szukaj_brak"], ["szukaj", "przegladarki", 60], ["szukaj", "polaczen", 60], ["szukaj", "Ctrl+T", 60], ["szukaj", "karty usypiaj", 60], ["szukaj", "generator", 60], ["key", "Return"], ["wait", 120], ["shot", "szukaj_otwarte"], ["wait", 1500], ["shot", "szukaj_po"]]
+    S["nowe_ruch"] = [["reset", 1], ["ruch"]]
 S["ust_wyglad"] = [["reset", 1], ["open", "settings"], ["page", "look"], click("Usuń zaznaczoną (ciemny tryb wróci)"), ["row", 1, 1], click("Usuń zaznaczoną (ciemny tryb wróci)"), ["row", 1, 0], click("Usuń zaznaczoną (ciemny tryb wróci)"), ["shot", "ust_wyglad_puste"], ["flush"]]
 S["ust_prywatnosc"] = [["reset", 1], ["open", "settings"], ["page", "privacy"], ["scroll", 1], click("Usuń zaznaczoną (włącz blokadę)"), ["row", 1, 0], click("Usuń zaznaczoną (włącz blokadę)"), click("Usuń zaznaczony wyjątek (blokuj znowu)"), ["row", 2, 1], click("Usuń zaznaczony wyjątek (blokuj znowu)"),
     click("Usuń zaznaczone (strona zapyta ponownie)"), ["row", 3, 0], click("Usuń zaznaczone (strona zapyta ponownie)"), ["row", 3, 0], click("Usuń zaznaczone (strona zapyta ponownie)"), ["row", 3, 0], click("Usuń zaznaczone (strona zapyta ponownie)"), ["shot", "ust_prywatnosc_po"],

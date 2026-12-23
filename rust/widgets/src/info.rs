@@ -1,5 +1,5 @@
 //! Widgety informacyjne: seria, zegar, pogoda, rynki, waluty, RSS, paczki, ping, system.
-use crate::{basic::*, feed::parse_feed, fmt::*, hooks::*, kit::{now, *}, place::WeatherPlaceDialog, sysinfo::read_system};
+use crate::{basic::{self, *}, feed::parse_feed, fmt::*, hooks::*, kit::{now, *}, place::WeatherPlaceDialog, sysinfo::read_system};
 use luna_base::*;
 use luna_core::{qt::*, *};
 use luna_ui::*;
@@ -14,7 +14,7 @@ impl StreakWidget {
         let l = f.lay; let row = hbox(8); let num = lbl("0", "bignum"); let unit = lbl("dni z rzędu", "muted2");
         row.addWidget(num); row.addWidget_Widget_i_AlignmentFlag(unit, 0, Al::AlignBottom); row.addStretch(); l.addLayout(row);
         let best = lbl("", "muted"); l.addWidget(best); l.addSpacing(4); let strip = week_strip(&f.store); l.addWidget(strip); l.addSpacing(4);
-        l.addWidget(section("Aktywność")); let map = heatmap(&f.store); l.addWidget_Widget_i_AlignmentFlag(map, 0, Al::AlignHCenter); l.addSpacing(4); l.addWidget(sep());
+        l.addWidget(basic::section("Aktywność")); let map = heatmap(&f.store); l.addWidget_Widget_i_AlignmentFlag(map, 0, Al::AlignHCenter); l.addSpacing(4); l.addWidget(sep());
         let vals = ["Ten tydzień", "Ten miesiąc", "Dni aktywne łącznie", "Wszystkie aktywności"].map(|t| stat_row(&l, t)); let t = timer(&f.w, true);
         let me = Rc::new(StreakWidget { f: f.weak(), num, unit, best, strip, map, vals, t, sub: Cell::new(0) }); t.on_timeout(wk!(me, | | me.refresh())); me
     }
@@ -51,7 +51,7 @@ impl WeatherWidget {
         let l = f.lay; let city = lbl("Pogoda", "h3"); l.addWidget(city); hand(&city); city.setToolTip("Zmień lokalizację pogody");
         let row = hbox(10); let icon = QLabel::new(); icon.setFixedSize_i_i(60, 60); let c = vbox(0); let temp = lbl("…", "temp"); let desc = lbl_wrap("", "muted2");
         c.addWidget(temp); c.addWidget(desc); row.addWidget(icon); row.addLayout_Layout_i(c, 1); l.addLayout(row);
-        let det = ["Odczuwalna", "Wiatr", "Wilgotność", "Min / max"].map(|t| stat_row(&l, t)); l.addSpacing(4); l.addWidget(section("Kolejne dni"));
+        let det = ["Odczuwalna", "Wiatr", "Wilgotność", "Min / max"].map(|t| stat_row(&l, t)); l.addSpacing(4); l.addWidget(basic::section("Kolejne dni"));
         let fc = (0..5).map(|_| {
             let h = hbox(8); let d = lbl("", "muted2"); d.setFixedWidth(48); let ic = QLabel::new(); ic.setFixedSize_i_i(24, 24); let r = lbl("", "h3");
             h.addWidget(d); h.addWidget(ic); h.addStretch(); h.addWidget(r); l.addLayout(h); [d, ic, r]

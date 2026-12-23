@@ -1,5 +1,5 @@
 //! Okna w stylu Luny: `LunaDialog`, pytania, pole tekstowe, „O Lunie”, pasek powiadomień, podpis na ekranie głównym, elementy ustawień.
-use crate::{anim::FluidAnimation, ext::*, frame::SmoothScroll, icons::*, rnd::PyRandom, rows::EmptyState, text::*};
+use crate::{anim::FluidAnimation, ext::*, frame::SmoothScroll, icons::*, layout::*, rnd::PyRandom, rows::EmptyState, text::*};
 use luna_base::{fit_size, fit_size_frac, strip, txt};
 use luna_core::{qt::*, *};
 use std::{cell::{Cell, RefCell}, rc::Rc};
@@ -41,16 +41,16 @@ impl LunaDialog {
         w.setWindowFlag_WindowType_b(Qt::WindowType::FramelessWindowHint, true); w.setModal(o.modal);
         w.resize(&fit_size(o.size.0, o.size.1)); w.setMinimumSize(&fit_size_frac(o.size.0.min(440), o.size.1.min(260), 0.8));
         let root = QVBoxLayout::new_Widget(w); root.setContentsMargins(1, 1, 1, 1); root.setSpacing(0);
-        let bar = drag_bar(); let head = QHBoxLayout::new_Widget(bar); head.setContentsMargins(18, 8, 8, 8); head.setSpacing(8);
+        let bar = drag_bar(); let head = QHBoxLayout::new_Widget(bar); head.setContentsMargins(EDGE, 8, 18, 8); head.setSpacing(8);
         let pm = match icon.into() { DlgIcon::None => None, DlgIcon::Glyph(g) => Some(glyph_c(&g, "#ececec").pixmap_i_i(20, 20)), DlgIcon::Pixmap(p) => Some(p) };
         if let Some(pm) = pm { let ic = QLabel::new(); ic.setFixedSize_i_i(20, 20); ic.setPixmap(&pm); head.addWidget(ic); head.addSpacing(2); }
         let title_lbl = lbl(title, "h1"); head.addWidget(title_lbl); head.addSpacing(10); head.addStretch_i(1);
         let xbtn = QToolButton::new(); xbtn.setIcon(&glyph("close")); xbtn.setIconSize(&QSize::new_i_i(20, 20)); xbtn.setFixedSize_i_i(32, 32); xbtn.setToolTip("Zamknij (Esc)"); hand(&xbtn);
         xbtn.on_clicked(move |_| w.reject()); head.addWidget(xbtn); root.addWidget(bar);
-        let body = QVBoxLayout::new(); body.setContentsMargins(20, 14, 20, 16); body.setSpacing(10);
+        let body = QVBoxLayout::new(); body.setContentsMargins(EDGE, 20, EDGE, 20); body.setSpacing(12);
         let sub = lbl_wrap(o.subtitle, "muted2"); body.addWidget(sub); root.addLayout_Layout_i(body, 1); sub.setVisible(!o.subtitle.is_empty());
         let grip = QSizeGrip::new(w); grip.setFixedSize_i_i(16, 16);
-        w.set_resizeEvent(move |e| { w.base_resizeEvent(e); grip.move_i_i(w.width() - 17, w.height() - 17); grip.raise_(); });
+        w.set_resizeEvent(move |e| { w.base_resizeEvent(e); grip.move_i_i(w.width() - 17, w.height() - 17); grip.raise_(); }); animate_window(&w);
         LunaDialog::make(w, head, title_lbl, xbtn, body, sub, grip, Cell::new(true), Cell::new(QStackedWidget::null()), RefCell::default())
     }
     /// Pole w nagłówku przed krzyżykiem (fill – zajmuje wolne miejsce, np. wyszukiwarka).
@@ -63,10 +63,10 @@ impl LunaDialog {
     }
     /// Lista / drzewo w zaokrąglonym panelu z pustym stanem (`show_empty`).
     pub fn panel(&self, widget: &QWidget, empty_kind: &str, empty_title: &str, empty_hint: &str) -> QFrame {
-        let fr = QFrame::new(); fr.setObjectName(b"dlgpanel"); let lay = QVBoxLayout::new_Widget(fr); lay.setContentsMargins(6, 6, 6, 6);
+        let fr = QFrame::new(); fr.setObjectName(b"dlgpanel"); let lay = QVBoxLayout::new_Widget(fr); lay.setContentsMargins(8, 8, 8, 8);
         let st = QStackedWidget::new(); st.setObjectName(b"clear"); let e = EmptyState::new(empty_kind, empty_title, empty_hint);
         st.addWidget(widget); st.addWidget(e.w); lay.addWidget(st); self.body.addWidget_Widget_i(fr, 1);
-        self.stack.set(st); *self.empty.borrow_mut() = Some(e); fr
+        if widget.inherits("QAbstractScrollArea") { gutter(&QAbstractScrollArea(widget.0), &lay, 8); } self.stack.set(st); *self.empty.borrow_mut() = Some(e); fr
     }
     pub fn empty(&self) -> Option<EmptyState> { self.empty.borrow().clone() }
     /// Pokazuje pusty stan zamiast listy; `text` = (tytuł, podpowiedź).
@@ -74,10 +74,10 @@ impl LunaDialog {
         if let (Some((t, h)), Some(e)) = (text, self.empty()) { e.set_text(t, h); }
         self.stack.get().setCurrentIndex(on as i64);
     }
-    pub fn section(&self, text: &str) -> QLabel { let w = lbl(&text.to_uppercase(), "seclabel"); self.body.addWidget(w); w }
+    pub fn section(&self, text: &str) -> QLabel { if self.body.count() > 1 { self.body.addSpacing(12); } let w = lbl(&text.to_uppercase(), "seclabel"); self.body.addWidget(w); w }
     /// Przyciski na dole: lewa grupa, odstęp, prawa grupa. Zwraca same przyciski, po kolei.
     pub fn footer(&self, left: Vec<Foot>, right: Vec<Foot>) -> Vec<QPushButton> {
-        let row = QHBoxLayout::new(); row.setSpacing(8); let mut out = vec![]; let none = right.is_empty();
+        self.body.addSpacing(8); let row = QHBoxLayout::new(); row.setSpacing(8); let mut out = vec![]; let none = right.is_empty();
         for (i, g) in [left, right].into_iter().enumerate() {
             if i == 1 { row.addStretch_i(1); }
             for s in g { match s {
@@ -88,6 +88,10 @@ impl LunaDialog {
         if none { row.addStretch_i(1); }
         self.body.addLayout(row); out
     }
+    /// Wysokość okna według treści (nie większa niż ekran).
+    pub fn fit(&self) { fit_height(&self.w, false); self.w.setMinimumSize_i_i(self.w.width(), self.w.height()); }
+    /// Powiększa okno, gdy treść urosła (np. pojawił się komunikat).
+    pub fn grow(&self) { fit_height(&self.w, true); self.w.setMinimumHeight(self.w.height()); }
     /// Pokazuje okno i czeka; true – zaakceptowane.
     pub fn exec(&self) -> bool { self.w.exec() == QDialogE::DialogCode::Accepted }
 }
@@ -95,19 +99,19 @@ impl LunaDialog {
 /// Okno pytania bez pokazywania (do `luna_confirm` i podglądu).
 pub fn confirm_dialog(parent: impl Ptr<QWidget>, title: &str, text: &str, yes: &str, icon: &str) -> LunaDialog {
     let d = LunaDialog::new(parent, title, icon, DlgOpts { size: (460, 210), ..DlgOpts::default() }); let w = d.w;
-    d.sub.setText(text); d.sub.setVisible(true); d.body.addStretch_i(1); d.footer(vec![], vec![btn("Anuluj", move || w.reject()), primary(yes, move || w.accept())]); d
+    d.sub.setText(text); d.sub.setVisible(true); d.body.addStretch_i(1); d.footer(vec![], vec![btn("Anuluj", move || w.reject()), primary(yes, move || w.accept())]); d.fit(); d
 }
 /// Pytanie w stylu Luny (zamiast systemowego okienka). W Pythonie domyślnie yes="Tak", icon="help".
 pub fn luna_confirm(parent: impl Ptr<QWidget>, title: &str, text: &str, yes: &str, icon: &str) -> bool { let d = confirm_dialog(parent, title, text, yes, icon); let ok = d.exec(); d.w.deleteLater(); ok }
 /// Okno z polem tekstowym bez pokazywania: (okno, pole).
 pub fn prompt_dialog(parent: impl Ptr<QWidget>, title: &str, label: &str, text: &str, icon: &str) -> (LunaDialog, QLineEdit) {
     let d = LunaDialog::new(parent, title, icon, DlgOpts { size: (480, 230), ..DlgOpts::default() }); let w = d.w;
-    d.sub.setText(label); d.sub.setVisible(true);
+    d.sub.setText(label); d.sub.setVisible(true); d.body.setSpacing(6);
     let e = QLineEdit::new_s(text); e.setObjectName(b"glassin"); e.selectAll(); d.body.addWidget(e); d.body.addStretch_i(1);
     let b = d.footer(vec![], vec![btn("Anuluj", move || w.reject()), primary("Zapisz", move || w.accept())]);
     e.on_returnPressed(move || w.accept());
     if let Some(&ok) = b.get(1) { ok.setEnabled(!strip(text).is_empty()); e.on_textChanged(move |s| ok.setEnabled(!strip(&s).is_empty())); }
-    e.setFocus(); (d, e)
+    d.fit(); e.setFocus(); (d, e)
 }
 /// Pole tekstowe w stylu Luny (zamiast systemowego okienka); zwraca tekst albo None. W Pythonie domyślnie text="", icon="edit".
 pub fn luna_prompt(parent: impl Ptr<QWidget>, title: &str, label: &str, text: &str, icon: &str) -> Option<String> {
@@ -121,25 +125,21 @@ pub fn about_dialog(parent: impl Ptr<QWidget>, open: impl Fn(&str) + 'static) ->
     for (text, cls) in [("Lekka przeglądarka z kafelkami, widgetami, blokadą reklam i asystentem AI.".to_owned(), "muted2"), (format!("Silnik Chromium {} (Qt WebEngine)", chromium_version()), "muted"),
         ("Wolne oprogramowanie na licencji GNU GPL v3 – bez żadnej gwarancji. Korzystając z Luny, akceptujesz regulamin.".to_owned(), "muted")] { let l = lbl_wrap(&text, cls); l.setAlignment(Al::AlignCenter); d.body.addWidget(l); }
     d.body.addStretch_i(1); let open = Rc::new(open); let o2 = open.clone();
-    d.footer(vec![btn("Polityka prywatności", move || { open(txt::PRIVACY_URL); w.accept(); }), btn("Regulamin i licencje", move || { o2(txt::TERMS_URL); w.accept(); })], vec![primary("OK", move || w.accept())]); d
+    d.footer(vec![btn("Polityka prywatności", move || { open(txt::PRIVACY_URL); w.accept(); }), btn("Regulamin i licencje", move || { o2(txt::TERMS_URL); w.accept(); })], vec![primary("OK", move || w.accept())]); d.fit(); d
 }
 
 /// Wiersz ustawień: tytuł, opis i przełącznik.
-pub fn switch_row(title: &str, desc: &str, checked: bool, on_toggle: impl Fn(bool) + 'static) -> QWidget {
-    let w = QWidget::new(); w.setObjectName(b"clear"); let h = QHBoxLayout::new_Widget(w); h.setContentsMargins(0, 8, 0, 8); h.setSpacing(14);
-    let c = QVBoxLayout::new(); c.setSpacing(2); c.addWidget(lbl(title, "h3")); c.addWidget(lbl_wrap(desc, "muted"));
-    let cb = QCheckBox::new(); cb.setObjectName(b"switch"); cb.setChecked(checked); cb.on_toggled(on_toggle);
-    h.addLayout_Layout_i(c, 1); h.addWidget_Widget_i_AlignmentFlag(cb, 0, Al::AlignVCenter); w
-}
-/// Przewijana strona ustawień.
-pub fn scroll_page(inner: &QWidget) -> SmoothScroll {
+pub fn switch_row(title: &str, desc: &str, checked: bool, on_toggle: impl Fn(bool) + 'static) -> QWidget { row(title, desc, switch(checked, on_toggle)) }
+pub(crate) fn scroll_area(inner: &QWidget) -> SmoothScroll {
     let s = SmoothScroll::new(); let a = s.w; a.setWidgetResizable(true); a.setFrameShape(QFrameE::Shape::NoFrame); a.setHorizontalScrollBarPolicy(Qt::ScrollBarPolicy::ScrollBarAlwaysOff);
     a.viewport().setAutoFillBackground(false); a.setWidget(inner); s
 }
-/// Treść strony ustawień z tytułem: (widget, układ).
+/// Przewijana strona ustawień; pasek przewijania mieści się w prawym marginesie strony.
+pub fn scroll_page(inner: &QWidget) -> SmoothScroll { let s = scroll_area(inner); gutter(&s.w, &inner.layout(), EDGE); s }
+/// Treść strony ustawień z tytułem: (widget, układ). Dalej: `section`, `add_row`.
 pub fn page_box(title: &str, subtitle: &str) -> (QWidget, QVBoxLayout) {
-    let w = QWidget::new(); w.setObjectName(b"clear"); let l = QVBoxLayout::new_Widget(w); l.setContentsMargins(24, 20, 24, 24); l.setSpacing(6);
-    l.addWidget(lbl(title, "h1")); if !subtitle.is_empty() { l.addWidget(lbl_wrap(subtitle, "muted2")); } l.addSpacing(8); (w, l)
+    let w = QWidget::new(); w.setObjectName(b"clear"); let l = QVBoxLayout::new_Widget(w); l.setContentsMargins(EDGE, EDGE, EDGE, EDGE); l.setSpacing(0);
+    l.addWidget(lbl(title, "h1")); if !subtitle.is_empty() { l.addSpacing(4); l.addWidget(lbl_wrap(subtitle, "muted2")); } (w, l)
 }
 
 /// Przycisk paska powiadomień: (tekst, funkcja albo None – tylko zamknij, główny).
