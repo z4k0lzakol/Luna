@@ -1,8 +1,6 @@
 # Luna w Rust
 
-Druga wersja Luny na komputer, pisana w Rust. Używa tego samego silnika stron (Qt WebEngine), tego samego wyglądu i tych samych plików danych co wersja w Pythonie (`luna.py`), która zostaje bez zmian.
-
-**Stan: w budowie.** Do codziennego używania jest nadal wersja z wydań.
+Luna na komputer (Windows, Linux i macOS), napisana w Rust. Używa silnika stron Qt WebEngine i tych samych plików danych co dawna wersja w Pythonie (`luna.py`), która została w repozytorium, ale nie jest rozwijana.
 
 ## Budowanie (Windows)
 
@@ -11,6 +9,8 @@ Potrzebne są: Rust (rustup), Visual Studio Build Tools z C++ oraz Qt 6.11.3 `ms
 ```
 cargo build --release
 ```
+
+Gotowy folder z Qt robi `packaging/zbuduj_rust.ps1`. Na Linuksie i macOS: `packaging/zbuduj_linux.sh` i `packaging/zbuduj_mac.sh`; Qt pobierze `packaging/pobierz_qt.py`.
 
 ## Układ
 
@@ -22,6 +22,13 @@ cargo build --release
 | `ui` | ikony, style, animacje, okna bazowe |
 | `secure` | hasła, szyfrowanie, połączone urządzenia |
 | `adblock` | blokada reklam |
-| `luna` | program |
+| `services` | aktualizacje, synchronizacja, połączone urządzenia |
+| `page` | strony: profile silnika, pobieranie, uprawnienia, wypełnianie pól |
+| `widgets` | widgety paneli bocznych |
+| `home` | ekran główny, podpowiedzi, paleta poleceń |
+| `tabs` | karty, podział ekranu, asystent |
+| `dialogs` | ustawienia i pozostałe okna |
+| `luna` | okno przeglądarki i start programu |
+| `budowa` | wspólna konfiguracja budowania z Qt |
 
 Autor: Kasper Stęclik. Licencja: GPL-3.0.

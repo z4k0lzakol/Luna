@@ -71,7 +71,7 @@ jobs:
         working-directory: rust
         run: |
           export HOME_PRAWDZIWY="$HOME" CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}" RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}" HOME="$RUNNER_TEMP/dom"; mkdir -p "$HOME"
-          QT_QPA_PLATFORM=offscreen cargo test --workspace --no-fail-fast
+          TZ=Europe/Warsaw QT_QPA_PLATFORM=offscreen cargo test --workspace --no-fail-fast
       - name: Próbne uruchomienie (wersja testowa)
         if: ${{ !cancelled() }}
         run: |
@@ -85,17 +85,18 @@ jobs:
           python -m pip install -q pillow
           if [ "$RUNNER_OS" = Linux ]; then bash packaging/zbuduj_linux.sh; else bash packaging/zbuduj_mac.sh; fi
       - name: Numer wersji
+        if: ${{ !cancelled() }}
         id: ver
         run: |
           echo "v=$(sed -nE 's/^pub const VERSION: &str = r#"([^"]+)"#;.*/\1/p' rust/base/src/txt.rs | tr -d '\r')" >> "$GITHUB_OUTPUT"
       - name: AppImage i archiwum (Linux)
-        if: runner.os == 'Linux'
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
         run: |
           bash packaging/build_appimage.sh "${{ steps.ver.outputs.v }}"
           tar -czf "dist/Luna-${{ steps.ver.outputs.v }}-Linux-x86_64.tar.gz" -C dist Luna
           ls -la dist
       - name: Obraz DMG (macOS)
-        if: runner.os == 'macOS'
+        if: ${{ !cancelled() && runner.os == 'macOS' }}
         # okno z tłem (packaging/dmg_background.py): „przeciągnij do Aplikacji” + jak otworzyć Lunę bez podpisu Apple,
         # obok plik „Jak otworzyć Lunę.txt”; gdy create-dmg zawiedzie (AppleScript w Finderze), zwykły .dmg bez tła
         run: |
@@ -118,6 +119,7 @@ jobs:
           fi
           hdiutil verify "$DMG"
       - name: Test gotowych plików i aktualizacji z Luny 1.0.20
+        if: ${{ !cancelled() }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

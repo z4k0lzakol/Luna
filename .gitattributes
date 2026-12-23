@@ -1,2 +1,4 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+# Blokada reklam: te same bajty na każdym systemie (wyniki testów są liczone dla CRLF)
+adblock/** text=auto eol=crlf
