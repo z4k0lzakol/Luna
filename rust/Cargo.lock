@@ -998,9 +998,9 @@ checksum = "47d9d19d1d6efa0109d2f65ff4c85cddd50bd572e5a00127ab10987290bcefae"
 name = "luna"
 version = "1.1.0"
 dependencies = [
- "cc",
  "luna-adblock",
  "luna-base",
+ "luna-budowa",
  "luna-core",
  "luna-dialogs",
  "luna-home",
@@ -1016,10 +1016,10 @@ dependencies = [
 name = "luna-adblock"
 version = "0.1.0"
 dependencies = [
- "cc",
  "fancy-regex",
  "getrandom 0.3.4",
  "indexmap",
+ "luna-budowa",
  "luna-core",
  "memchr",
  "regex",
@@ -1034,12 +1034,19 @@ dependencies = [
 name = "luna-base"
 version = "0.1.0"
 dependencies = [
- "cc",
  "libc",
+ "luna-budowa",
  "luna-core",
  "regex",
  "sha1",
  "windows",
+]
+
+[[package]]
+name = "luna-budowa"
+version = "0.1.0"
+dependencies = [
+ "cc",
 ]
 
 [[package]]
@@ -1054,9 +1061,9 @@ dependencies = [
 name = "luna-dialogs"
 version = "0.1.0"
 dependencies = [
- "cc",
  "luna-adblock",
  "luna-base",
+ "luna-budowa",
  "luna-core",
  "luna-secure",
  "luna-ui",
@@ -1069,8 +1076,8 @@ dependencies = [
 name = "luna-home"
 version = "0.1.0"
 dependencies = [
- "cc",
  "luna-base",
+ "luna-budowa",
  "luna-core",
  "luna-ui",
  "unicode-normalization",
@@ -1080,8 +1087,8 @@ dependencies = [
 name = "luna-page"
 version = "0.1.0"
 dependencies = [
- "cc",
  "luna-base",
+ "luna-budowa",
  "luna-core",
  "luna-secure",
  "luna-ui",
@@ -1095,7 +1102,7 @@ dependencies = [
 name = "luna-qt"
 version = "0.1.0"
 dependencies = [
- "cc",
+ "luna-budowa",
  "serde_json",
 ]
 
@@ -1129,9 +1136,9 @@ dependencies = [
 name = "luna-services"
 version = "0.1.0"
 dependencies = [
- "cc",
  "libc",
  "luna-base",
+ "luna-budowa",
  "luna-core",
  "luna-secure",
  "luna-ui",
@@ -1144,8 +1151,8 @@ dependencies = [
 name = "luna-tabs"
 version = "0.1.0"
 dependencies = [
- "cc",
  "luna-base",
+ "luna-budowa",
  "luna-core",
  "luna-dialogs",
  "luna-home",
@@ -1158,8 +1165,8 @@ dependencies = [
 name = "luna-ui"
 version = "0.1.0"
 dependencies = [
- "cc",
  "luna-base",
+ "luna-budowa",
  "luna-core",
 ]
 
@@ -1167,9 +1174,9 @@ dependencies = [
 name = "luna-widgets"
 version = "0.1.0"
 dependencies = [
- "cc",
  "encoding_rs",
  "luna-base",
+ "luna-budowa",
  "luna-core",
  "luna-ui",
  "num-bigint",

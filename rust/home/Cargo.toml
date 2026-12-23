@@ -11,4 +11,4 @@ luna-core = { path = "../core" }
 luna-ui = { path = "../ui" }
 unicode-normalization = "0.1"
 [build-dependencies]
-cc = { version = "1", features = ["parallel"] }
+luna-budowa = { path = "../budowa" }

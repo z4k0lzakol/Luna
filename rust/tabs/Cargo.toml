@@ -15,4 +15,4 @@ luna-home = { path = "../home" }
 [dev-dependencies]
 luna-dialogs = { path = "../dialogs" }
 [build-dependencies]
-cc = { version = "1", features = ["parallel"] }
+luna-budowa = { path = "../budowa" }

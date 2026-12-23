@@ -20,7 +20,7 @@ Wybierz **New issue → Pomysł na funkcję**. Napisz, jaki problem ma rozwiąza
 
 Rozwijana jest Luna w Rust (folder [`rust/`](rust/)). Dawna wersja w Pythonie (`luna.py`) zostaje w repozytorium bez dalszych zmian.
 
-Wymagania: Windows 10/11, [Rust](https://rustup.rs/), Visual Studio Build Tools (C++), Qt 6.11.2 (MSVC 2022) z modułem Qt WebEngine.
+Wymagania: Windows 10/11, [Rust](https://rustup.rs/), Visual Studio Build Tools (C++), Qt 6.11.3 (MSVC 2022) z modułem Qt WebEngine.
 
 ```powershell
 git clone https://github.com/z4k0lzakol/Luna.git

@@ -35,13 +35,8 @@ fn resources(ico: &[u8], ver: &str) -> Vec<u8> {
     res(&mut o, 16, 1, 0x415, &block("VS_VERSION_INFO", false, &fixed, &[strings, vars])); o
 }
 fn main() {
-    let qt = env::var("QT_DIR").unwrap_or_else(|_| r"C:\Qt\6.11.2\msvc2022_64".into()); let here = env::var("CARGO_MANIFEST_DIR").unwrap();
-    println!("cargo:rerun-if-env-changed=QT_DIR"); for f in ["build.rs", "cpp", "luna.manifest", "../../luna.ico", "../qt/cpp/most.h"] { println!("cargo:rerun-if-changed={f}"); }
-    let mut b = cc::Build::new();
-    b.cpp(true).std("c++17").warnings(false).define("QT_NO_DEBUG", None).include("../qt/cpp").include(format!("{qt}/include"));
-    for m in ["Core", "Gui", "Widgets", "Network", "Svg", "Multimedia", "PrintSupport", "WebEngineCore", "WebEngineWidgets", "Positioning", "WebChannel", "Qml", "Quick", "OpenGL"] { b.include(format!("{qt}/include/Qt{m}")); }
-    for f in ["/Zc:__cplusplus", "/permissive-", "/utf-8", "/bigobj", "/EHsc"] { b.flag_if_supported(f); }
-    b.file("cpp/dodatki.cpp").compile("lunaokno");
+    let here = env::var("CARGO_MANIFEST_DIR").unwrap(); for f in ["luna.manifest", "../../luna.ico"] { println!("cargo:rerun-if-changed={f}"); }
+    luna_budowa::dodatki("lunaokno"); luna_budowa::rpath();
     if env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
         let ico = fs::read(Path::new(&here).join("../../luna.ico")).expect("brak luna.ico"); let r = Path::new(&env::var("OUT_DIR").unwrap()).join("luna.res");
         fs::write(&r, resources(&ico, &env::var("CARGO_PKG_VERSION").unwrap())).unwrap();

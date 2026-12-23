@@ -8,4 +8,4 @@ description = "Połączenie Rusta z Qt WebEngine dla Luny"
 [dependencies]
 serde_json = { version = "1", features = ["preserve_order"] }
 [build-dependencies]
-cc = { version = "1", features = ["parallel"] }
+luna-budowa = { path = "../budowa" }

@@ -1,7 +1,7 @@
 # Gotowy folder Luny (Rust) dla Windows: program, Qt i biblioteki Visual C++.
 #   powershell -ExecutionPolicy Bypass -File packaging\zbuduj_rust.ps1 [-Cel dist\Luna]
 # Z tego folderu powstaja: instalator (luna.iss), archiwum .zip i pakiet dla Sklepu (msix\build_msix.py).
-param([string]$Cel = "", [string]$Qt = $(if ($env:QT_DIR) { $env:QT_DIR } else { "C:\Qt\6.11.2\msvc2022_64" }), [string]$Budowa = "")
+param([string]$Cel = "", [string]$Qt = $(if ($env:QT_DIR) { $env:QT_DIR } else { "C:\Qt\6.11.3\msvc2022_64" }), [string]$Budowa = "")
 $ErrorActionPreference = "Stop"
 $repo = Split-Path $PSScriptRoot -Parent
 if (-not $Cel) { $Cel = Join-Path $repo "dist\Luna" }

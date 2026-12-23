@@ -6,7 +6,7 @@ Druga wersja Luny na komputer, pisana w Rust. Używa tego samego silnika stron (
 
 ## Budowanie (Windows)
 
-Potrzebne są: Rust (rustup), Visual Studio Build Tools z C++ oraz Qt 6.11.2 `msvc2022_64` z modułami WebEngine, Multimedia, WebChannel i Positioning. Ścieżkę Qt podaje zmienna `QT_DIR` (domyślnie `C:\Qt\6.11.2\msvc2022_64`), a jej podfolder `bin` musi być w `PATH`.
+Potrzebne są: Rust (rustup), Visual Studio Build Tools z C++ oraz Qt 6.11.3 `msvc2022_64` z modułami WebEngine, Multimedia, WebChannel i Positioning. Ścieżkę Qt podaje zmienna `QT_DIR` (domyślnie `C:\Qt\6.11.3\msvc2022_64`), a jej podfolder `bin` musi być w `PATH`.
 
 ```
 cargo build --release

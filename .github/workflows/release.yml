@@ -17,7 +17,7 @@ jobs:
     # podpis SignPath czeka na dwa ręczne zatwierdzenia (Luna.exe, potem instalator) – do 2 godzin każde
     timeout-minutes: ${{ vars.SIGNPATH_PROJECT_SLUG != '' && 330 || 90 }}
     env:
-      QT_WERSJA: "6.11.2"
+      QT_WERSJA: "6.11.3"
       RUST_WERSJA: "1.100.1"
     steps:
       - uses: actions/checkout@v4

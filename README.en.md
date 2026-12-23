@@ -202,7 +202,7 @@ On first launch a **tour** opens: it brings over your bookmarks, history and pas
 <details>
 <summary><b>Running from source (for developers)</b></summary>
 
-Requirements: [Rust](https://rustup.rs/), Visual Studio Build Tools (C++) and Qt 6.11.2 for MSVC 2022 with the Qt WebEngine module (by default in `C:\Qt\6.11.2\msvc2022_64`; set `QT_DIR` for another path).
+Requirements: [Rust](https://rustup.rs/), Visual Studio Build Tools (C++) and Qt 6.11.3 for MSVC 2022 with the Qt WebEngine module (by default in `C:\Qt\6.11.3\msvc2022_64`; set `QT_DIR` for another path).
 
 ```powershell
 git clone https://github.com/z4k0lzakol/Luna.git

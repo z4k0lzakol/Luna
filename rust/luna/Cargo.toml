@@ -24,4 +24,4 @@ luna-dialogs = { path = "../dialogs" }
 luna-services = { path = "../services" }
 luna-tabs = { path = "../tabs" }
 [build-dependencies]
-cc = { version = "1", features = ["parallel"] }
+luna-budowa = { path = "../budowa" }

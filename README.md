@@ -202,7 +202,7 @@ Przy pierwszym uruchomieniu otworzy się **przewodnik**: przeniesie zakładki, h
 <details>
 <summary><b>Uruchomienie z kodu źródłowego (dla twórców)</b></summary>
 
-Wymagania: [Rust](https://rustup.rs/), Visual Studio Build Tools (C++) i Qt 6.11.2 dla MSVC 2022 z modułem Qt WebEngine (domyślnie w `C:\Qt\6.11.2\msvc2022_64`, inną ścieżkę podasz w zmiennej `QT_DIR`).
+Wymagania: [Rust](https://rustup.rs/), Visual Studio Build Tools (C++) i Qt 6.11.3 dla MSVC 2022 z modułem Qt WebEngine (domyślnie w `C:\Qt\6.11.3\msvc2022_64`, inną ścieżkę podasz w zmiennej `QT_DIR`).
 
 ```powershell
 git clone https://github.com/z4k0lzakol/Luna.git

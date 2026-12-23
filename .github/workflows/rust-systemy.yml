@@ -1,0 +1,82 @@
+# Luna w Rust na Linuksie i Macu: kompilacja, testy jednostkowe i próbne uruchomienie. Wydania robi release.yml.
+name: Rust na Linuksie i Macu
+
+on:
+  push:
+    branches: ['rust-*']
+    paths: ['rust/**', 'packaging/pobierz_qt.py', '.github/workflows/rust-systemy.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-systemy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  buduj:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-22.04, name: Linux, qt: gcc_64 }
+          - { os: macos-latest, name: macOS, qt: macos }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      QT_WERSJA: "6.11.3"
+      CARGO_TERM_COLOR: never
+      LUNA_NO_WELCOME: "1"
+      LUNA_NO_SOUND: "1"
+      QTWEBENGINE_DISABLE_SANDBOX: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Biblioteki systemowe (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y p7zip-full libgl1-mesa-dev libegl1-mesa-dev libxkbcommon-dev libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 \
+            libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-xinerama0 libxcb-xfixes0 libxcb-shape0 libxcb-xkb1 libegl1 \
+            libnss3 libxcomposite1 libxdamage1 libxrandr2 libxtst6 libxkbfile1 libasound2 libpulse0 libdbus-1-3 libdbus-1-dev xvfb
+      - name: Rust
+        run: rustup toolchain install 1.100.1 --profile minimal && rustup default 1.100.1
+      - name: Qt z pamięci podręcznej
+        id: qt
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/Qt
+          key: qt-${{ runner.os }}-${{ env.QT_WERSJA }}-${{ hashFiles('packaging/pobierz_qt.py') }}
+      - name: Qt z oficjalnego serwera
+        if: steps.qt.outputs.cache-hit != 'true'
+        run: python packaging/pobierz_qt.py "$RUNNER_TEMP/Qt" --wersja "$QT_WERSJA"
+      - name: Biblioteki Rust z pamięci podręcznej
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            rust/target
+          key: cargo-sys-${{ runner.os }}-${{ hashFiles('rust/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: cargo-sys-${{ runner.os }}-${{ hashFiles('rust/Cargo.lock') }}-
+      - name: Ścieżki Qt
+        run: |
+          Q="$RUNNER_TEMP/Qt/$QT_WERSJA/${{ matrix.qt }}"; echo "QT_DIR=$Q" >> "$GITHUB_ENV"
+          echo "LD_LIBRARY_PATH=$Q/lib" >> "$GITHUB_ENV"; echo "DYLD_FRAMEWORK_PATH=$Q/lib" >> "$GITHUB_ENV"; echo "$Q/bin" >> "$GITHUB_PATH"
+      - name: Kompilacja
+        working-directory: rust
+        run: cargo build --workspace --all-targets --keep-going
+      - name: Testy jednostkowe
+        working-directory: rust
+        run: |
+          export HOME_PRAWDZIWY="$HOME" CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}" RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}" HOME="$RUNNER_TEMP/dom"; mkdir -p "$HOME"
+          QT_QPA_PLATFORM=offscreen cargo test --workspace --no-fail-fast
+      - name: Próbne uruchomienie
+        if: always()
+        run: |
+          export HOME="$RUNNER_TEMP/dom2" LUNA_SMOKE_REPORT="$RUNNER_TEMP/raport.txt"; mkdir -p "$HOME"
+          X=""; [ "$RUNNER_OS" = Linux ] && X="xvfb-run -a"
+          $X rust/target/debug/luna --luna-smoke-test; echo "kod $?"; cat "$LUNA_SMOKE_REPORT"; grep -q "^OK " "$LUNA_SMOKE_REPORT"
