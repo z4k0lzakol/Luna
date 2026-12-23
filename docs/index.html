@@ -150,6 +150,7 @@
     .duo, .trio, .road { grid-template-columns:1fr; }
     header.hero { padding-top:56px; }
   }
+.pob{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}.pob .cmd{margin:10px 0 14px;scrollbar-width:thin;scrollbar-color:#3a3a3a transparent}@media(max-width:820px){.pob{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 <body>
@@ -326,7 +327,7 @@
     <h2>Pobierz i zainstaluj</h2>
     <p class="sub">Gotowe pliki dla Windows i Androida. Wszystkie są na stronie
       <a href="https://github.com/z4k0lzakol/Luna/releases/latest">najnowszego wydania</a>.</p>
-    <div class="grid">
+    <div class="grid pob">
       <div class="card"><div class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="8" height="7" rx="1"/><rect x="13" y="4" width="8" height="7" rx="1"/><rect x="3" y="13" width="8" height="7" rx="1"/><rect x="13" y="13" width="8" height="7" rx="1"/></svg></div>
         <h3>Windows 10 / 11</h3><p><b>Ze Sklepu Microsoft (zalecane)</b> – <a href="https://apps.microsoft.com/detail/9N8CKGTBW088">Luna Web Browser</a>. Podpisana przez Microsoft: bez ostrzeżeń, działa też z Inteligentną kontrolą aplikacji, a aktualizuje ją Sklep. To samo jednym poleceniem:</p><div class="cmd">winget install 9N8CKGTBW088 --source msstore<button class="copy">Kopiuj</button></div><p><b>Bez Sklepu</b> – <a href="https://github.com/z4k0lzakol/Luna/releases/latest/download/Luna-Windows-Setup.exe"><code>Luna-Windows-Setup.exe</code></a> (bez uprawnień administratora; aktualizuje się sama) albo <code>Luna-Windows.zip</code> do rozpakowania. Te pliki nie mają podpisu cyfrowego, więc Windows może ostrzec. Polecenie w PowerShellu pobierze instalator, sprawdzi sumę SHA-256 i zainstaluje Lunę:</p><div class="cmd">irm https://raw.githubusercontent.com/z4k0lzakol/Luna/main/packaging/install-windows.ps1 | iex<button class="copy">Kopiuj</button></div></div>
       <div class="card"><div class="ico"><svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10 18.5h4"/></svg></div>
