@@ -7,6 +7,10 @@ on:
     branches: ['rust-*']
     paths: ['rust/**', 'packaging/**', '.github/workflows/rust-systemy.yml']
   workflow_dispatch:
+    inputs:
+      mac:
+        description: 'Komputer dla macOS (gdy brakuje Maców z procesorem Apple, próba na Intelu: macos-15-intel)'
+        default: macos-latest
   workflow_call:
 
 permissions:
@@ -20,7 +24,7 @@ jobs:
       matrix:
         include:
           - { os: ubuntu-22.04, name: Linux, qt: gcc_64 }
-          - { os: macos-latest, name: macOS, qt: macos }
+          - { os: "${{ inputs.mac || 'macos-latest' }}", name: macOS, qt: macos }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     env:
