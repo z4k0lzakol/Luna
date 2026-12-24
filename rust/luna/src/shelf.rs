@@ -15,9 +15,9 @@ pub enum Kind { Text = 0, Link = 1, Image = 2, File = 3 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Item { pub id: i64, pub kind: Kind, /** Tekst albo adres linku. */ pub text: String, pub title: String, /** Strona, z której to jest. */ pub from: String, /** Plik: pełna ścieżka albo nazwa w folderze Półki. */ pub file: String, pub ts: i64 }
 impl Item {
-    fn path(&self) -> String { if self.file.is_empty() || Path::new(&self.file).is_absolute() { self.file.clone() } else { dir().join(&self.file).to_string_lossy().into_owned() } }
+    pub(crate) fn path(&self) -> String { if self.file.is_empty() || Path::new(&self.file).is_absolute() { self.file.clone() } else { dir().join(&self.file).to_string_lossy().into_owned() } }
     fn own_file(&self) -> bool { !self.file.is_empty() && !Path::new(&self.file).is_absolute() }
-    fn mime(&self) -> QMimeData { let p = self.path(); QMimeData(unsafe { l_mime_make(self.kind as i32, self.text.as_ptr(), self.text.len(), p.as_ptr(), p.len()) }) }
+    pub(crate) fn mime(&self) -> QMimeData { let p = self.path(); QMimeData(unsafe { l_mime_make(self.kind as i32, self.text.as_ptr(), self.text.len(), p.as_ptr(), p.len()) }) }
 }
 fn dir() -> PathBuf { data_file(".luna_polka") }
 fn file() -> PathBuf { data_file(".luna_polka.json") }
@@ -42,15 +42,35 @@ fn put(mut x: Item) {
     x.id = d.next.replace(d.next.get() + 1); x.ts = now() as i64; l.insert(0, x); let gone: Vec<Item> = if l.len() > MAX { l.drain(MAX..).collect() } else { vec![] }; drop(l); for g in &gone { drop_file(g); } save();
 }
 fn remove(id: i64) { let d = data(); let x = { let mut l = d.items.borrow_mut(); l.iter().position(|x| x.id == id).map(|i| l.remove(i)) }; if let Some(x) = x { drop_file(&x); save(); } }
-fn new_item(kind: Kind, text: &str, title: &str, from: &str, file: &str) -> Item { Item { id: 0, kind, text: text.into(), title: title.into(), from: from.into(), file: file.into(), ts: 0 } }
+pub(crate) fn new_item(kind: Kind, text: &str, title: &str, from: &str, file: &str) -> Item { Item { id: 0, kind, text: text.into(), title: title.into(), from: from.into(), file: file.into(), ts: 0 } }
 /// Zapisuje bajty obrazu w folderze Półki; None – to nie obraz albo za duży.
-fn keep_image(b: &[u8]) -> Option<String> {
-    if b.is_empty() || b.len() > MAX_FILE { return None; } let k = take_str(unsafe { l_image_kind(b.as_ptr(), b.len()) }); if k.is_empty() { return None; } let _ = std::fs::create_dir_all(dir());
-    let n = format!("obraz-{}.{}", (now() * 1000.0) as i64, if k == "jpeg" { "jpg" } else { &k }); std::fs::write(dir().join(&n), b).ok().map(|_| n)
+pub(crate) fn keep_image(dir: &Path, b: &[u8]) -> Option<String> {
+    if b.is_empty() || b.len() > MAX_FILE { return None; } let k = take_str(unsafe { l_image_kind(b.as_ptr(), b.len()) }); if k.is_empty() { return None; } let _ = std::fs::create_dir_all(dir);
+    let n = format!("obraz-{}.{}", (now() * 1000.0) as i64, if k == "jpeg" { "jpg" } else { &k }); std::fs::write(dir.join(&n), b).ok().map(|_| n)
 }
 /// Pierwszy obraz w przeciąganym kawałku strony.
 fn img_src(html: &str) -> Option<String> { let i = html.find("<img")?; let t = &html[i..]; let t = &t[..t.find('>')?]; let j = t.find("src=")?; let t = &t[j + 4..]; let q = t.chars().next().filter(|c| *c == '"' || *c == '\'')?; let t = &t[1..]; Some(t[..t.find(q)?].replace("&amp;", "&")) }
 fn is_image(p: &str) -> bool { let p = p.to_lowercase(); [".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg", ".ico"].iter().any(|e| p.ends_with(e)) }
+
+/// Co jest w przeciąganych albo wklejanych danych; Err – adres obrazu do pobrania.
+pub(crate) fn from_mime(m: &QMimeData, from: &str, title: &str, dir: &Path) -> Result<Vec<Item>, String> {
+    let mut out = vec![]; let d = json_loads(&take_str(unsafe { l_mime_read(m.0) })).unwrap_or_default();
+    let (urls, html, text) = (d.get("urls").l(), d.get("html").s(), d.get("text").s()); let files: Vec<String> = urls.iter().map(|u| u.get("file").s()).filter(|f| !f.is_empty()).collect(); let tmp = std::env::temp_dir().to_string_lossy().to_lowercase().replace('\\', "/");
+    if let Some(src) = img_src(&html).filter(|_| files.is_empty()) { return Err(src); }
+    if !files.is_empty() { for f in files { let name = Path::new(&f).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(); if is_image(&f) && f.to_lowercase().replace('\\', "/").starts_with(&tmp) && let Some(n) = std::fs::read(&f).ok().and_then(|x| keep_image(dir, &x)) { out.push(new_item(Kind::Image, "", &name, from, &n)); } else { out.push(new_item(if is_image(&f) { Kind::Image } else { Kind::File }, "", &name, from, &f)); } } return Ok(out); }
+    if d.get("image").truthy() { let _ = std::fs::create_dir_all(dir); let n = format!("obraz-{}.png", (now() * 1000.0) as i64); let p = dir.join(&n).to_string_lossy().into_owned(); if unsafe { l_mime_image(m.0, p.as_ptr(), p.len()) } != 0 { return Ok(vec![new_item(Kind::Image, "", title, from, &n)]); } }
+    let link = urls.iter().map(|u| u.get("url").s()).find(|u| u.starts_with("http://") || u.starts_with("https://")); if let Some(u) = link { let t = split_ws(&text).join(" "); return Ok(vec![new_item(Kind::Link, &u, if t.is_empty() || t.starts_with("http") { "" } else { &t }, from, "")]); }
+    if !strip(&text).is_empty() { out.push(new_item(Kind::Text, strip(&text), title, from, "")); } Ok(out)
+}
+/// Obraz ze strony: pobiera go i zapisuje w folderze; gdy się nie uda, oddaje sam link.
+pub(crate) fn fetch_image(b: &Browser, src: &str, from: &str, title: &str, dir: &Path, put: Rc<dyn Fn(Item)>) {
+    let sorry = || b.notice().info("Nie udało się pobrać tego obrazu.", 3500, "layers");
+    if src.starts_with("data:") { let mut n = 0; let d = unsafe { l_data_url(src.as_ptr(), src.len(), &mut n) }; let f = keep_image(dir, unsafe { std::slice::from_raw_parts(l_bytes(d), n) }); unsafe { l_bytes_free(d) } return match f { Some(f) => put(new_item(Kind::Image, "", title, from, &f)), None => sorry() }; }
+    let url = take_str(unsafe { l_resolve(from.as_ptr(), from.len(), src.as_ptr(), src.len()) }); if !url.starts_with("http") { return sorry(); }
+    // Referer jak w przeglądarkach: obca strona widzi tylko domenę
+    let (u, f, t, dir) = (url.clone(), from.to_owned(), title.to_owned(), dir.to_owned()); let org = take_str(unsafe { l_origin(from.as_ptr(), from.len()) }); let head = [("Referer", &org[..])]; b.store.http_ex(&url, if from.starts_with("http") { &head } else { &[] }, 20000, true, move |r| put(match keep_image(&dir, &r.data).filter(|_| r.err.is_none()) { Some(n) => new_item(Kind::Image, "", &t, &f, &n), None => new_item(Kind::Link, &u, &t, &f, "") }));
+}
+pub(crate) fn shelf_items() -> Vec<Item> { data().items.borrow().clone() }
 
 class! {
     /// Pasek Półki nad prawą krawędzią strony.
@@ -85,13 +105,7 @@ impl Shelf {
 
     // --- wkładanie ---
     fn take(&self, m: &QMimeData) {
-        let Some(b) = self.b.up() else { return }; let d = json_loads(&take_str(unsafe { l_mime_read(m.0) })).unwrap_or_default(); let v = b.web(); let (from, title) = v.map(|v| (v.url(), v.w.title())).unwrap_or_default();
-        let (urls, html, text) = (d.get("urls").l(), d.get("html").s(), d.get("text").s()); let files: Vec<String> = urls.iter().map(|u| u.get("file").s()).filter(|f| !f.is_empty()).collect(); let tmp = std::env::temp_dir().to_string_lossy().to_lowercase().replace('\\', "/");
-        if let Some(src) = img_src(&html).filter(|_| files.is_empty()) { return b.shelf_image(&src, &from, &title); }
-        if !files.is_empty() { for f in files { let name = Path::new(&f).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(); if is_image(&f) && f.to_lowercase().replace('\\', "/").starts_with(&tmp) && let Some(n) = std::fs::read(&f).ok().and_then(|x| keep_image(&x)) { put(new_item(Kind::Image, "", &name, &from, &n)); } else { put(new_item(if is_image(&f) { Kind::Image } else { Kind::File }, "", &name, &from, &f)); } } return; }
-        if d.get("image").truthy() { let _ = std::fs::create_dir_all(dir()); let n = format!("obraz-{}.png", (now() * 1000.0) as i64); let p = dir().join(&n).to_string_lossy().into_owned(); if unsafe { l_mime_image(m.0, p.as_ptr(), p.len()) } != 0 { return put(new_item(Kind::Image, "", &title, &from, &n)); } }
-        let link = urls.iter().map(|u| u.get("url").s()).find(|u| u.starts_with("http://") || u.starts_with("https://")); if let Some(u) = link { let t = split_ws(&text).join(" "); return put(new_item(Kind::Link, &u, if t.is_empty() || t.starts_with("http") { "" } else { &t }, &from, "")); }
-        if !strip(&text).is_empty() { put(new_item(Kind::Text, strip(&text), &title, &from, "")); }
+        let Some(b) = self.b.up() else { return }; let (from, title) = b.web().map(|v| (v.url(), v.w.title())).unwrap_or_default(); match from_mime(m, &from, &title, &dir()) { Ok(l) => for i in l { put(i); }, Err(src) => b.shelf_image(&src, &from, &title) }
     }
     fn drop_nr(&self, i: i64) { let id = data().items.borrow().get(i as usize).map(|x| x.id); if let Some(id) = id { remove(id); } }
 
@@ -150,7 +164,7 @@ impl Shelf {
     }
 }
 /// Tyle całych słów, ile mieści się w szerokości (choć jedno, w razie potrzeby urwane).
-fn cut_line(fm: &QFontMetrics, t: &str, w: i64) -> String {
+pub(crate) fn cut_line(fm: &QFontMetrics, t: &str, w: i64) -> String {
     let mut end = 0; for (i, c) in t.char_indices().chain([(t.len(), ' ')]) { if c == ' ' { if fm.horizontalAdvance(&t[..i]) > w { break; } end = i; } } if end > 0 { return t[..end].to_owned(); }
     let mut s = String::new(); for c in t.chars() { s.push(c); if fm.horizontalAdvance(&s) > w { s.pop(); break; } } s
 }
@@ -165,12 +179,7 @@ impl Browser {
     pub fn shelf_link(&self, url: &str, title: &str) { put(new_item(Kind::Link, url, title, &self.web().map(|v| v.url()).unwrap_or_default(), "")); self.shelf_told(); }
     fn shelf_told(&self) { if let Some(s) = self.shelf() { s.peek(); s.idle.set(0); } }
     /// Obraz ze strony: pobiera go i zapisuje na Półce; gdy się nie uda – odkłada sam link.
-    pub fn shelf_image(&self, src: &str, from: &str, title: &str) {
-        if src.starts_with("data:") { let mut n = 0; let b = unsafe { l_data_url(src.as_ptr(), src.len(), &mut n) }; let f = keep_image(unsafe { std::slice::from_raw_parts(l_bytes(b), n) }); unsafe { l_bytes_free(b) } match f { Some(f) => { put(new_item(Kind::Image, "", title, from, &f)); self.shelf_told(); } None => self.notice().info("Nie udało się odłożyć tego obrazu.", 3500, "layers") } return; }
-        let url = take_str(unsafe { l_resolve(from.as_ptr(), from.len(), src.as_ptr(), src.len()) }); if !url.starts_with("http") { return self.notice().info("Nie udało się odłożyć tego obrazu.", 3500, "layers"); }
-        // Referer jak w przeglądarkach: obca strona widzi tylko domenę
-        let (me, u, f, t) = (self, url.clone(), from.to_owned(), title.to_owned()); let org = take_str(unsafe { l_origin(from.as_ptr(), from.len()) }); let head = [("Referer", &org[..])]; self.store.http_ex(&url, if from.starts_with("http") { &head } else { &[] }, 20000, true, bind!(me, |r| { match keep_image(&r.data).filter(|_| r.err.is_none()) { Some(n) => put(new_item(Kind::Image, "", &t, &f, &n)), None => put(new_item(Kind::Link, &u, &t, &f, "")) } me.shelf_told(); }));
-    }
+    pub fn shelf_image(&self, src: &str, from: &str, title: &str) { let me = self.weak(); fetch_image(self, src, from, title, &dir(), Rc::new(move |i| { put(i); if let Some(b) = me.up() { b.shelf_told(); } })); }
     pub fn shelf_pixmap(&self, pm: &QPixmap) { let _ = std::fs::create_dir_all(dir()); let n = format!("obraz-{}.png", (now() * 1000.0) as i64); let p = dir().join(&n).to_string_lossy().into_owned(); if unsafe { l_pixmap_save(pm.0, p.as_ptr(), p.len()) } != 0 { let (u, t) = self.web().map(|v| (v.url(), v.w.title())).unwrap_or_default(); put(new_item(Kind::Image, "", &t, &u, &n)); self.shelf_told(); } }
 }
 /// Przeciąganie nad dowolnym oknem wysuwa jego Półkę.

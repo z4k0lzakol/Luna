@@ -11,9 +11,9 @@ pub(crate) fn feature_row(dlg: &SettingsDialog, id: &str, extra: &str) -> QWidge
     switch_row(&f.at(0).s(), &(f.at(1).s() + extra), dlg.store.feature(id), move |v| st.set_feature(&k, v))
 }
 const GROUPS: [(&str, &[&str]); 6] = [
-    ("Wygląd i wygoda", &["animations", "window_animations", "ui_sounds", "focus_pomodoro", "dark_pages", "tab_preview", "sidebars_start_hidden", "left", "right", "everywhere", "vertical_tabs", "workspaces"]),
+    ("Wygląd i wygoda", &["animations", "window_animations", "ui_sounds", "focus_pomodoro", "dark_pages", "night_light", "calm", "tab_preview", "sidebars_start_hidden", "left", "right", "everywhere", "vertical_tabs", "workspaces"]),
     ("Pasek adresu i wyszukiwanie", &["app_keywords", "suggest", "suggest_net"]),
-    ("Karty i strony", &["tab_drag_split", "link_peek", "later_tabs", "page_notes", "history_thumbs", "restore_tabs", "sleep_tabs", "instant_back", "battery_saver", "translate_offer", "text_rescue", "shelf", "watch", "year", "spellcheck", "sponsorblock", "shortcuts"]),
+    ("Karty i strony", &["tab_drag_split", "link_peek", "later_tabs", "page_notes", "history_thumbs", "restore_tabs", "sleep_tabs", "instant_back", "battery_saver", "translate_offer", "text_rescue", "shelf", "board", "watch", "year", "page_map", "mixer", "trail", "tide", "spellcheck", "sponsorblock", "shortcuts"]),
     ("Prywatność i bezpieczeństwo", &["adblock", "privacy_report", "passwords", "autofill", "login_guard", "otp_offer"]),
     ("AI i komunikatory", &["assistant", "webapps"]),
     ("Aktualizacje", &["updates", "auto_update", "whats_new"])];
@@ -39,7 +39,7 @@ pub(crate) fn page_features(dlg: &SettingsDialog) -> SmoothScroll {
         if ids.is_empty() { continue; }
         section(&l, title, ""); for id in ids { add_row(&l, feature_row(dlg, &id, "")); }
     }
-    section(&l, "Tłumaczenie i historia", "");
+    crate::extras::tide_section(dlg, &l); section(&l, "Tłumaczenie i historia", "");
     let lc = QComboBox::new(); let langs = txt::LANGS().d(); let mut v: Vec<_> = langs.items().into_iter().map(|(k, n)| (fold(&n.s()), n.s(), k)).collect(); v.sort_by(|a, b| a.0.cmp(&b.0));
     for (_, name, code) in v { lc.addItem_s_v(&name, &code[..].into()); }
     let t = st.settings.get("translate_target").s(); lc.setCurrentIndex(lc.findData(&(if langs.has(&t) { &t[..] } else { "pl" }).into()).max(0));
@@ -61,7 +61,7 @@ pub(crate) fn page_look(dlg: &SettingsDialog) -> SmoothScroll {
     let sl = QSlider::new_Orientation(Qt::Orientation::Horizontal); sl.setRange(60, 235); sl.setValue(glass_alpha());
     let (s, br) = (st.clone(), b.clone()); sl.on_valueChanged(move |v| { set_glass_alpha(v); s.settings.set("glass", v); s.save_soon(); br.repaint_panels(); });
     section(&l, "Tło i panele", ""); let (r, v) = block("Tło", ""); v.addWidget(combo); add_row(&l, r); add_row(&l, row("Nieprzezroczystość paneli (szkło)", "", in_column(sl)));
-    crate::moon::moon_section(dlg, &l);
+    crate::moon::moon_section(dlg, &l); crate::extras::evening_section(dlg, &l);
     section(&l, "Ciemny tryb stron", ""); add_row(&l, feature_row(dlg, "dark_pages", " Skrót: Ctrl+Shift+D.")); let (r, v) = block("Strony bez ciemnego trybu", "");
     let ex = wlist(120); add_items(&ex, &st.settings.get("dark_except")); v.addWidget(ex);
     add_left(&v, push("Usuń zaznaczoną (ciemny tryb wróci)", move || { let it = ex.currentItem(); if !it.is_null() { b.set_dark_except(&it.text(), false); take_current(&ex); } })); add_row(&l, r); l.addStretch_i(1);

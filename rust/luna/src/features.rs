@@ -29,7 +29,7 @@ impl Browser {
         u.ws_btn.setVisible(false);   // jak w filmie: przestrzenie robocze są w menu Luny i w menu karty
         self.apply_dark(); self.adopt_orphans(); self.dock_tabpanel(f("vertical_tabs")); self.apply_focus_ui(); self.apply_pins(); if let Some(s) = crate::shield() { s.reload(false); }
         let bf = f("instant_back"); if bf != txt::BFCACHE().get("on").truthy() || !self.s.bf_init.replace(true) { self.s.bf_init.set(true); set_bfcache(bf); }
-        set_drafts(f("text_rescue")); self.apply_shelf(); year_log().set_on(f("year")); let sp = f("spellcheck");
+        set_drafts(f("text_rescue")); self.apply_shelf(); year_log().set_on(f("year")); set_page_map(f("page_map")); self.apply_extras(); if !f("board") { self.close_board(); } let sp = f("spellcheck");
         if sp != txt::SPELL().get("on").truthy() || !self.s.spell_init.get() {
             self.s.spell_init.set(true); set_spellcheck(sp); if sp && spell_langs().len() < txt::DICTS().d().len() { self.later(6000, |me| ensure_dictionaries(&me.store, None)); }   // pierwsze uruchomienie: pobierz słowniki w tle, po starcie
         }
@@ -203,7 +203,7 @@ impl Browser {
     pub fn open_url_new_tab(&self, url: &str, container: &str) {
         if self.ai_login_link(url) { return; }
         let g = self.cur().filter(|c| *c.container.borrow() == container).map(|c| c.group.borrow().clone()).unwrap_or_default();   // link z karty w grupie trafia do tej samej grupy
-        self.new_tab(NewTab { container: container.into(), group: g, activate: true, ..NewTab::default() }).go(url);
+        let from = self.cur().filter(|c| !c.on_home()); let t = self.new_tab(NewTab { container: container.into(), group: g, activate: true, ..NewTab::default() }); self.trail_from(&t, from.as_ref()); t.go(url);
     }
     /// Panele z widgetami: „on” – także na stronach, „auto” – tylko na ekranie głównym, „off” – bez paneli.
     pub fn sidebar_mode(&self) -> &'static str { if !(self.feature("left") || self.feature("right")) { "off" } else if self.feature("everywhere") { "on" } else { "auto" } }

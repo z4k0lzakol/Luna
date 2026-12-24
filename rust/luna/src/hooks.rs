@@ -22,7 +22,7 @@ impl PageBrowser for Browser {
     fn go_home(&self) { B::go_home(self) } fn open_url_new_tab(&self, u: &str, c: &str) { B::open_url_new_tab(self, u, c) } fn raise_window(&self) { self.w.raise_(); self.w.activateWindow(); }
     /// Strona otworzyła nowe okno (window.open, target=_blank): gotowy widok trafia do nowej karty obok.
     fn adopt_popup(&self, v: &WebView, o: &Rc<dyn TabOwner>) {
-        let (c, g) = o.as_any().downcast_ref::<TabLink>().and_then(|l| l.0.up()).map(|t| (t.container.borrow().clone(), t.group.borrow().clone())).unwrap_or_default(); let t = self.new_tab(NewTab { container: c, group: g, activate: true, ..NewTab::default() }); t.wire(v); t.adopt_view(v);
+        let (c, g) = o.as_any().downcast_ref::<TabLink>().and_then(|l| l.0.up()).map(|t| (t.container.borrow().clone(), t.group.borrow().clone())).unwrap_or_default(); let from = o.as_any().downcast_ref::<TabLink>().and_then(|l| l.0.up()); let t = self.new_tab(NewTab { container: c, group: g, activate: true, ..NewTab::default() }); self.trail_from(&t, from.as_ref()); t.wire(v); t.adopt_view(v);
         let u = v.w.url(); if !u.isEmpty() { self.on_url(&t, &u); B::on_view_url(self, v, &u, false); }   // adres, który strona dostała, zanim karta zaczęła słuchać
     }
     fn page_context_menu(&self, v: &WebView, d: &PageMenu, hl: &str, p: &QPoint) { B::page_context_menu(self, v, d, hl, p) }
@@ -35,7 +35,7 @@ impl TabBrowser for Browser {
     fn split_candidates(&self, t: &Tab) -> Vec<(Tab, String)> { B::split_candidates(self, t) } fn split_drop(&self, a: &Tab, t: &Tab, z: i64, v: bool) { B::split_drop(self, a, t, z, v) }
     fn on_title(&self, t: &Tab, s: &str) { B::on_title(self, t, s) } fn on_icon(&self, t: &Tab, i: &QIcon) { B::on_icon(self, t, i) } fn on_url(&self, t: &Tab, u: &QUrl) { B::on_url(self, t, u) } fn on_view_url(&self, v: &WebView, u: &QUrl) { B::on_view_url(self, v, u, false) }
     fn on_load_started(&self, t: &Tab, v: &WebView) { B::on_load_started(self, t, v) } fn on_loaded(&self, t: &Tab, ok: bool, v: &WebView) { B::on_loaded(self, t, ok, v) } fn audio_changed(&self) { self.audio.emit(()) }
-    fn on_sponsor_skipped(&self, v: &WebView, d: &Dict) { B::on_sponsor_skipped(self, v, d) } fn on_pw(&self, d: &Dict) { B::on_pw(self, d) } fn on_form(&self, v: &WebView, d: &Dict) { luna_tabs::on_form(self, &self.ui.notice, v, d) } fn on_draft(&self, v: &WebView, d: &Dict) { B::on_draft(self, v, d) } fn on_reader(&self, v: &WebView, d: &Dict) { B::on_reader(self, v, d) }
+    fn on_sponsor_skipped(&self, v: &WebView, d: &Dict) { B::on_sponsor_skipped(self, v, d) } fn on_pw(&self, d: &Dict) { B::on_pw(self, d) } fn on_form(&self, v: &WebView, d: &Dict) { luna_tabs::on_form(self, &self.ui.notice, v, d) } fn on_call(&self, v: &WebView, on: bool) { self.mixer_call(v, on) } fn on_draft(&self, v: &WebView, d: &Dict) { B::on_draft(self, v, d) } fn on_reader(&self, v: &WebView, d: &Dict) { B::on_reader(self, v, d) }
     fn peek(&self, u: &str, c: &str) { B::peek(self, u, c) } fn sync_address(&self) { B::sync_address(self) } fn update_sidebars_soon(&self) { B::update_sidebars_soon(self) } fn view_change(&self, t: &Tab, done: bool) { if self.is_cur(t) { B::view_change(self, done); } } fn update_page_bg(&self) { B::update_page_bg(self) } fn split_focus_changed(&self, t: &Tab) { if self.is_cur(t) { B::sync_address(self); B::update_page_bg(self); } }
     fn container_color(&self, id: &str) -> Option<String> { B::container_color(self, id) } fn container_name(&self, id: &str) -> String { B::container_name(self, id) } fn group_dialog(&self, t: Option<&Tab>) { B::group_dialog(self, t) }
     fn container_menu(&self, p: &QPoint) { B::container_menu(self, p, None) } fn group_menu(&self, g: &str, p: &QPoint) { B::group_menu(self, g, p) } fn tab_menu(&self, t: &Tab, p: &QPoint) { B::tab_menu(self, t, p) }
@@ -52,6 +52,7 @@ impl DialogBrowser for Browser {
         luna_dialogs::TabInfo { title: t.title_text(), url: t.main().map(|v| v.url()), icon: t.icon(), asleep: t.asleep.get(), pending: !t.pending.borrow().is_empty(), split: !t.sides().is_empty(), audible: t.audible(), ws: t.ws.borrow().clone(), container: t.container.borrow().clone(), pids: t.views().iter().map(|v| v.page.w.renderProcessPid()).collect() }
     }
     fn reopen_in(&self, t: &QWidget, c: &str) { if let Some(t) = tw(t) { B::reopen_in(self, &t, c); } } fn tabs_changed(&self) { B::tabs_changed(self) } fn ws(&self) -> String { B::ws(self) } fn workspaces(&self) -> Vec<String> { B::workspaces(self) } fn switch_ws(&self, n: &str) { B::switch_ws(self, n) }
+    fn apply_extras(&self) { B::apply_extras(self) }
     fn new_ws(&self) { B::new_ws(self) } fn rename_ws(&self) { B::rename_ws(self) } fn delete_ws(&self) { B::delete_ws(self) } fn containers(&self) -> List { B::containers(self) } fn new_container(&self) { B::new_container(self); }
 }
 impl LunaWindow for Browser {

@@ -37,14 +37,14 @@ fn dumps(v: impl Into<V>) -> String { json_dumps(&v.into(), None) }
 pub fn apply_highlights(view: &WebView) {
     let u = view.url(); let (key, items) = (Highlights::key(&u), Highlights::for_url(&u)); if items.is_empty() { return; }
     let src = js_fmt(txt::HL_APPLY, &[&dumps(items)]);
-    for ms in [0, 2500] { let (view, key, src) = (view.clone(), key.clone(), src.clone()); luna_core::qt::single_shot(ms, bind!(view, | | if Highlights::key(&view.url()) == key { safe_js(&view.w, &src); })); }   // w międzyczasie mogła się otworzyć inna strona – prywatne notatki nie mogą na nią trafić
+    for ms in [0, 2500] { let (view, key, src) = (view.clone(), key.clone(), src.clone()); luna_core::qt::single_shot(ms, bind!(view, | | if Highlights::key(&view.url()) == key { safe_js(&view.w, &src); map_fresh(&view); })); }   // w międzyczasie mogła się otworzyć inna strona – prywatne notatki nie mogą na nią trafić
 }
 /// Zakreśla zaznaczony tekst i zapisuje; `done(true)` – zapisano (w Pythonie wnętrze `Browser.highlight`).
 pub fn capture_highlight(view: &WebView, color: &str, note: &str, done: impl Fn(bool) + 'static) {
     let (v, url, color, note) = (view.clone(), view.url(), color.to_owned(), luna_base::strip(note).to_owned());
     safe_js_cb(&view.w, &js_fmt(txt::HL_CAPTURE, &[&js_str(color.as_str()), &js_str(note.as_str())]), bind!(v, |r| {
         let h = r.str().and_then(luna_base::json_loads).and_then(|x| x.dict()).filter(|d| !d.is_empty());
-        if let Some(h) = &h { h.set("color", color.as_str()); h.set("note", note.as_str()); Highlights::add(&url, h, &v.w.title()); } done(h.is_some());
+        if let Some(h) = &h { h.set("color", color.as_str()); h.set("note", note.as_str()); Highlights::add(&url, h, &v.w.title()); map_fresh(&v); } done(h.is_some());
     }));
 }
 /// Zmienia notatkę zakreślenia w danych i na stronie.
@@ -53,4 +53,4 @@ pub fn note_highlight(view: &WebView, id: &str, note: &str) {
     safe_js(&view.w, &js_fmt("document.querySelectorAll('mark[data-lhl=%s]').forEach(function(m){m.title=%s;m.style.cursor=%s})", &[&js_str(id), &js_str(note), &js_str(if note.is_empty() { "auto" } else { "help" })]));
 }
 /// Usuwa zakreślenie z danych i ze strony.
-pub fn remove_highlight(view: &WebView, id: &str) { Highlights::remove(&view.url(), id); safe_js(&view.w, &js_fmt(txt::HL_REMOVE, &[&js_str(id)])); }
+pub fn remove_highlight(view: &WebView, id: &str) { Highlights::remove(&view.url(), id); safe_js(&view.w, &js_fmt(txt::HL_REMOVE, &[&js_str(id)])); map_fresh(view); }

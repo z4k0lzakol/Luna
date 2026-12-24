@@ -94,6 +94,7 @@ impl Tab {
         p.pw_captured.connect(w, bind!(v, |d| on(&v, |_, b| b.on_pw(&d))));
         p.form_event.connect(w, bind!(v, |d| on(&v, |_, b| b.on_form(&v, &d))));
         p.draft_event.connect(w, bind!(v, |d| on(&v, |_, b| b.on_draft(&v, &d))));
+        p.call_event.connect(w, bind!(v, |c| on(&v, |_, b| b.on_call(&v, c))));
         p.reader_state.connect(w, bind!(v, |d| on(&v, |_, b| b.on_reader(&v, &d))));
     }
     /// Główna strona karty = lewa/górna strona podziału (po podmianie tej strony – nowy tytuł i ikona karty).
@@ -115,7 +116,7 @@ impl Tab {
             match s.view() { None => self.load_side(&s, url), Some(v) => { v.w.setUrl(&QUrl::new_s(&normalize(url))); self.w.setCurrentWidget(self.split.get()); } }
             self.sidebars_soon(); return;
         }
-        self.ensure_main().w.setUrl(&QUrl::new_s(&normalize(url))); self.show_web(); self.sidebars_soon();
+        let v = self.ensure_main(); v.w.setUrl(&QUrl::new_s(&normalize(url))); self.show_web(); self.sidebars_soon(); if let Some(b) = self.browser() { b.on_url(self, &v.w.url()); }   // adres przyszedł, gdy widać było jeszcze ekran główny
     }
     /// Strona z zapytaniem POST (np. obraz do Google Lens).
     pub fn load_request(&self, req: &QWebEngineHttpRequest) {

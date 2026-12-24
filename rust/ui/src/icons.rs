@@ -36,7 +36,7 @@ fn path(pts: &[(f64, f64)], close: bool) -> QPainterPath {
 /// Wszystkie rodzaje ikon `glyph`.
 pub const GLYPHS: &[&str] = &["back", "forward", "reload", "home", "star", "starfill", "plus", "min", "max", "restore", "gear", "chev_down", "chev_right", "history", "tabs", "app",
     "external", "copy", "close", "assistant", "assistantfill", "send", "search", "shield", "lock", "card", "key", "split", "book", "splitv", "folder", "swap", "scrollsync", "layouts", "layers",
-    "moon", "sun", "dots", "volume", "mute", "up", "grid", "timer", "ruler", "text", "qr", "droplet", "package", "signal", "menu", "window", "private", "sidebar", "bookmark", "download", "shelf", "year",
+    "moon", "sun", "dots", "volume", "mute", "up", "grid", "timer", "ruler", "text", "qr", "droplet", "package", "signal", "menu", "window", "private", "sidebar", "bookmark", "download", "shelf", "year", "board", "sliders", "trail", "waves", "lamp",
     "puzzle", "trash", "zoom", "fullscreen", "pin", "print", "cut", "paste", "select", "share", "save", "tools", "help", "exit", "play", "pause", "prev", "next", "chat", "chatfill",
     "edit", "eye", "target"];
 /// `glyph(kind)` w domyślnym kolorze #c9c9c9.
@@ -122,6 +122,11 @@ pub fn glyph_c(kind: &str, color: &str) -> QIcon {
         "sidebar" => { rr(8., 10., 28., 24., 4.); ln(17, 10, 17, 34); }
         "shelf" => { pl(&[(6., 33.), (38., 33.)]); pl(&[(11., 33.), (11., 12.), (18., 12.), (18., 33.)]); pl(&[(18., 17.), (25., 17.), (25., 33.)]); pl(&[(28.5, 33.), (32.5, 15.5)]); }
         "year" => { pg(&[(8., 11.), (36., 11.), (36., 36.), (8., 36.)]); pl(&[(8., 18.), (36., 18.)]); pl(&[(15., 7.), (15., 13.)]); pl(&[(29., 7.), (29., 13.)]); ec(22., 27., 4.); }
+        "board" => { rr(7., 8., 30., 28., 4.); rr(12., 13., 10., 9., 1.5); rr(26., 13., 6., 6., 1.5); rr(12., 26., 6., 5., 1.5); rr(22., 23., 10., 8., 1.5); }
+        "sliders" => for (x, y) in [(13, 27.), (22, 16.), (31, 23.)] { ln(x, 9, x, y as i64 - 4); ln(x, y as i64 + 4, x, 35); ec(x as f64, y, 3.2); },
+        "trail" => { pl(&[(9., 33.), (17., 21.), (28., 25.), (35., 10.)]); pl(&[(17., 21.), (15., 10.)]); fill(); for (x, y, r) in [(9., 33., 2.4), (17., 21., 2.4), (28., 25., 2.4), (35., 10., 3.4), (15., 10., 1.8)] { ec(x, y, r); } }
+        "waves" => for y in [14., 23., 32.] { let a = QPainterPath::new(); a.moveTo(&pf(7., y)); a.quadTo_f_f_f_f(12., y - 7., 17., y); a.quadTo_f_f_f_f(22., y + 7., 27., y); a.quadTo_f_f_f_f(32., y - 7., 37., y); p.drawPath(&a); },
+        "lamp" => { ec(22., 24., 7.); ln(8, 35, 36, 35); for (a, b, c, d) in [(22, 8, 22, 12), (10, 13, 13, 16), (34, 13, 31, 16)] { ln(a, b, c, d); } }
         "bookmark" => p.drawPath(&path(&[(13., 8.), (31., 8.), (31., 36.), (22., 29.), (13., 36.)], true)),
         "download" => { ln(22, 8, 22, 28); pl(&[(14., 21.), (22., 29.), (30., 21.)]); ln(10, 35, 34, 35); }
         "puzzle" => p.drawPath(&path(&[(10., 14.), (19., 14.), (19., 10.), (25., 10.), (25., 14.), (34., 14.), (34., 34.), (10., 34.)], true)),

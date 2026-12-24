@@ -216,3 +216,23 @@ E int l_idle_sec() {
     return -1;
 #endif
 }
+// Sekundy od ostatniego ruchu myszą albo klawisza w oknach Luny (każdy system).
+struct IdleFilter : QObject {
+    qint64 last = QDateTime::currentMSecsSinceEpoch(); QPoint pos;
+    bool eventFilter(QObject*, QEvent* e) override {
+        auto t = e->type(); if (t == QEvent::MouseMove) { auto p = QCursor::pos(); if (p == pos) return false; pos = p; } else if (t != QEvent::KeyPress && t != QEvent::MouseButtonPress && t != QEvent::Wheel && t != QEvent::TouchBegin && t != QEvent::TouchUpdate && t != QEvent::ApplicationActivate) return false;
+        last = QDateTime::currentMSecsSinceEpoch(); return false;
+    }
+};
+static QPointer<IdleFilter> IDLE;
+E int l_app_idle() { if (!IDLE) { IDLE = new IdleFilter; IDLE->setParent(qApp); qApp->installEventFilter(IDLE); } return int((QDateTime::currentMSecsSinceEpoch() - IDLE->last) / 1000); }
+E void l_test_idle(int sec) { l_app_idle(); IDLE->last -= qint64(sec) * 1000; }
+// Historia karty: {"i": bieżący wpis, "u": [adresy]}.
+E void* l_history(void* page) { auto* h = ((QWebEnginePage*)page)->history(); QJsonArray a; for (auto& x : h->items()) a << QString::fromUtf8(x.url().toEncoded()); return new QString(QString::fromUtf8(QJsonDocument(QJsonObject{{"i", h->currentItemIndex()}, {"u", a}}).toJson(QJsonDocument::Compact))); }
+E void l_history_go(void* page, int i) { auto* h = ((QWebEnginePage*)page)->history(); if (i >= 0 && i < h->count()) h->goToItem(h->itemAt(i)); }
+// Tablica: wymiary obrazu (po obrocie z EXIF) i wysokość zawiniętego tekstu.
+E qint64 l_image_size(const char* p, size_t n) { QImageReader r(u(p, n)); r.setDecideFormatFromContent(true); auto s = r.size(); if (!s.isValid()) s = r.read().size(); if (s.isEmpty()) return 0; if (r.transformation() & QImageIOHandler::TransformationRotate90) s.transpose(); return (qint64(s.width()) << 32) | s.height(); }
+E int l_text_height(const char* t, size_t n, int w, int px, int wt) { QFont f(QStringLiteral("Inter, Segoe UI, Noto Sans")); f.setPixelSize(px); f.setWeight(QFont::Weight(wt)); auto r = QFontMetrics(f).boundingRect(QRect(0, 0, qMax(20, w), 100000), Qt::TextWordWrap, u(t, n)); return int(qCeil(r.height() / double(QFontMetrics(f).height()) * px * 1.42)) + 4; }
+E void* l_focus() { return reg(QApplication::focusWidget()); }
+E void* l_test_top(const char* t, size_t n) { for (auto* w : QApplication::topLevelWidgets()) if (w->isVisible() && w->windowTitle() == u(t, n)) return reg(w); return nullptr; }
+E int l_test_scroll(void* w, int v) { int n = 0; for (auto* s : ((QWidget*)w)->findChildren<QScrollArea*>()) if (s->isVisible() && s->verticalScrollBar()->maximum() > 0) { auto* b = s->verticalScrollBar(); b->setValue(v < 0 ? b->maximum() + v + 1 : v); n = b->maximum(); } return n; }

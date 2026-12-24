@@ -47,6 +47,8 @@ pub trait DialogBrowser {
 
     /// `bgframe._recompute(); host.repaint_all()`
     fn repaint_background(&self);
+    /// Nocne światło, Przypływ i Mikser po zmianie ustawień.
+    fn apply_extras(&self) {}
     /// `host.repaint_all()`
     fn repaint_panels(&self);
     /// Dla każdej karty: `_frame_margins()` i rogi stron – po zmianie tła w innym oknie.

@@ -10,7 +10,7 @@ impl Browser {
     pub fn go_home(&self) {
         let Some(t) = self.cur() else { return }; t.show_home(); t.title.borrow_mut().clear(); let old = t.icon.take(); drop(old); self.set_tab_text(&t, HOME_TAB); self.decorate(&t); self.tabs_changed(); self.ui.address.clear(); self.update_sidebars_soon();
     }
-    pub fn submit(&self) { let s = strip(&self.ui.address.text()).to_owned(); self.ui.address.setModified(false); if !s.is_empty() && !self.ai_login_link(&s) && let Some(t) = self.cur() { t.go(&s); } }
+    pub fn submit(&self) { let s = strip(&self.ui.address.text()).to_owned(); self.ui.address.setModified(false); if !s.is_empty() && !self.ai_login_link(&s) && let Some(t) = self.cur() { self.trail_root(); t.go(&s); } }
     pub fn show_bookmarks(&self) { BookmarksDialog::new(&self.br()).exec(); }
     pub fn bookmark_current(&self) {
         let Some(v) = self.web() else { return }; let u = v.url(); if !u.starts_with("http://") && !u.starts_with("https://") { return; } let t = v.w.title(); let new = !Bookmarks::has(&u) && Bookmarks::add(&cut(&if t.is_empty() { host_of(&u) } else { t }, 120), &u, "Luna");   // zapisana zostaje, jaka była
@@ -23,17 +23,17 @@ impl Browser {
     }
 
     // --- zdarzenia strony ---
-    pub fn on_title(&self, t: &Tab, s: &str) { *t.title.borrow_mut() = s.into(); if self.is_cur(t) && self.ai().w.isVisible() { self.ai().update_ctx(); } if self.has(t) { self.set_tab_text(t, s); self.decorate(t); } self.tabs_changed(); }
+    pub fn on_title(&self, t: &Tab, s: &str) { self.trail_later(t); *t.title.borrow_mut() = s.into(); if self.is_cur(t) && self.ai().w.isVisible() { self.ai().update_ctx(); } if self.has(t) { self.set_tab_text(t, s); self.decorate(t); } self.tabs_changed(); }
     pub fn on_icon(&self, t: &Tab, i: &QIcon) { let old = t.icon.replace(Some(i.clone())); drop(old); self.decorate(t); self.tabs_changed(); }
     pub fn on_load_started(&self, _t: &Tab, v: &WebView) {
         if self.reader_on(v) { set_attr(&v.w, "reader_on", false); if self.web().as_ref() == Some(v) { self.update_reader_btn(); } }   // nowa strona – nakładka czytania znika razem ze starą
-        if let Some(s) = crate::shield() { s.reset(&v.url()); }
+        if let Some(s) = crate::shield() { s.reset(&v.url()); } self.mixer_left(v);
     }
     pub fn on_loaded(&self, t: &Tab, ok: bool, v: &WebView) {
         if !v.exists() { return; } let cur = self.is_cur(t); let main = t.main().as_ref() == Some(v);
         if cur && t.web().as_ref() == Some(v) { self.update_shield(); self.update_page_bg(); if ok { self.offer_translation(v); } else if !self.ui.address.hasFocus() { self.sync_address(); } }   // strona błędu: adres zostaje widoczny (literówkę można poprawić)
         else if cur && !t.sides().is_empty() { self.update_page_bg(); }   // inna strona podziału – jej kolor ma swój panel boczny
-        self.drafts_loaded(v, ok); if !ok { return; } if t.scroll_sync.get() && !t.sides().is_empty() { scroll_sync(&v.w, true); } let sch = v.w.url().scheme(); let web = sch == "http" || sch == "https";
+        self.drafts_loaded(v, ok); self.tide_show(v, true); if !ok { return; } self.mixer_loaded(v); self.trail_later(t); if t.scroll_sync.get() && !t.sides().is_empty() { scroll_sync(&v.w, true); } let sch = v.w.url().scheme(); let web = sch == "http" || sch == "https";
         if web || sch == "file" {
             apply_highlights(v); self.apply_site_zoom(v); self.on_view_url(v, &v.w.url(), true); if !addresses().is_empty() { self.offer_address(v); }
             if web {
@@ -44,6 +44,7 @@ impl Browser {
         self.autofill(v); let u = v.url(); if self.private || !u.starts_with("http") { return; } let n = v.w.title(); self.store.add_recent(&cut(&if n.is_empty() { host_of(&u) } else { n }, 40), &u);
     }
     pub fn on_url(&self, t: &Tab, u: &QUrl) {
+        self.trail_later(t);
         if !self.is_cur(t) || t.on_home() || (self.ui.address.hasFocus() && self.ui.address.isModified()) { return; } self.ui.address.setText(&u.toString()); self.update_star();   // ktoś właśnie wpisuje adres – nie kasuj mu tekstu
     }
     pub fn sync_address(&self) {

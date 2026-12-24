@@ -215,7 +215,7 @@ impl Store {
     }
     pub fn clear_history(&self) {
         for f in fs::read_dir(thumbs_dir()).into_iter().flatten().flatten() { if has_ext(&f.path(), &["jpg"]) { let _ = fs::remove_file(f.path()); } }
-        self.set_history(List::new()); self.set_recent(List::new()); self.hist_dirty.set(true); year_log().clear_sites();
+        self.set_history(List::new()); self.set_recent(List::new()); self.hist_dirty.set(true); year_log().clear_sites(); clear_trail();
         write_json(&recent_path(), List::new()); self.save_settings(); self.changed.emit(());
     }
     /// Zapis samych notatek synchronizacji (czasy, stan) – bez uruchamiania kolejnej synchronizacji.

@@ -61,6 +61,11 @@ impl Browser {
         self.tile(&r, "history", "Historia", |_| {}, menu("Historia, ostatnio zamknięte karty (Ctrl+H, Ctrl+Shift+T)", hm)); self.tile(&r, "bookmark", "Zakładki", |_| {}, menu("Zakładki i listy (Ctrl+Shift+B)", bm)); self.tile(&r, "book", "Do czytania", |_| {}, menu("Do przeczytania (Ctrl+Shift+O)", rl));
         self.tile(&r, "edit", "Zakreślenia", |b| b.show_highlights(), tip("Zakreślenia i notatki")); self.tile(&r, "key", "Hasła", |_| {}, menu("Hasła i autouzupełnianie", pw)); self.tile(&r, "star", "Na ekran", |b| b.pin_current(), on_web("Dodaj stronę do ekranu głównego (Ctrl+D)")); menu_row_action(m, &r.w);
         let (shelf, watch, text, year, lock) = (f("shelf") && !self.private, f("watch") && !self.private, f("text_rescue") && !self.private, f("year") && !self.private, luna_lock().on());
+        let r = MenuTiles::new(m);   // miejsca i okna Luny
+        if self.board_on() { self.tile(&r, "board", "Tablica", |b| b.show_board(), tip("Tablica – obrazy, cytaty i notatki na jeden temat")); }
+        if f("mixer") { self.tile(&r, "sliders", "Mikser", |b| b.show_mixer(), tip("Głośność każdej karty osobno")); } if f("calm") { self.tile(&r, "moon", "Spokojnie", |b| b.show_calm(), tip("Spokojny ekran – pokaż teraz")); }
+        if f("trail") && !self.private { self.tile(&r, "trail", "Szlak", |b| b.show_trail(), tip("Szlak – droga między stronami")); }
+        if self.board_on() || f("mixer") || f("calm") || f("trail") && !self.private { menu_row_action(m, &r.w); } else { r.w.deleteLater(); }
         if shelf || watch || text || year || lock {
             let r = MenuTiles::new(m); let news = watcher().news(); if shelf { self.tile(&r, "shelf", "Półka", |b| b.toggle_shelf(), Tile { checked: self.shelf().map(|s| s.open.get()), ..tip("Półka na linki, teksty, obrazy i pliki (Ctrl+Shift+H)") }); }
             if watch { let t = if news > 0 { format!("Śledzone ({news})") } else { "Śledzone".into() }; self.tile(&r, "eye", &t, |b| b.show_watched(), tip("Obserwowane fragmenty stron – ceny, terminy, wyniki")); } if text { self.tile(&r, "text", "Teksty", |b| b.show_drafts(), tip("Teksty z formularzy, które Luna zachowała")); }
@@ -75,6 +80,7 @@ impl Browser {
         self.tile(&r, "book", "Czytanie", |b| b.toggle_reader(), Tile { checked: Some(web.as_ref().is_some_and(|v| self.reader_on(v))), ..on_web("Tryb czytania (F9)") });
         self.tile(&r, "swap", if tr { "Oryginał" } else { "Tłumacz" }, |b| b.translate_page(), Tile { checked: Some(tr), ..on_web(if tr { "Pokaż oryginał strony (Ctrl+Shift+L)" } else { "Przetłumacz stronę na polski (Ctrl+Shift+L)" }) });
         self.tile(&r, "external", "Okienko", |b| b.pip(), on_web("Obraz w obrazie – film w okienku (Ctrl+Shift+P)")); self.tile(&r, "moon", "Ciemny tryb", |b| b.toggle_dark(), Tile { checked: Some(f("dark_pages")), ..tip("Ciemny tryb stron (Ctrl+Shift+D)") });
+        self.tile(&r, "lamp", "Nocne światło", |b| { let on = !b.feature("night_light"); b.store.set_feature("night_light", on); }, Tile { checked: Some(f("night_light")), ..tip("Cieplejsze kolory stron po zachodzie słońca") });
         self.tile(&r, "search", "Obrazem", |b| b.image_search(), on_web("Szukaj obrazem – zaznacz fragment (Ctrl+Shift+X)")); self.tile(&r, "print", "Drukuj", |b| b.print_page(), on_web("Drukuj (Ctrl+P)")); menu_row_action(m, &r.w); let url = web.as_ref().map(|v| v.w.url());
         if f("page_notes") { let has = web.as_ref().is_some_and(|v| !self.page_note(&v.url()).is_empty()); self.act(m, "edit", if has { "Edytuj notatkę do tej strony…" } else { "Notatka do tej strony…" }, "", url.as_ref().is_some_and(|u| ["http", "https"].contains(&&u.scheme()[..])), |b| b.edit_page_note()); }
         if let Some(u) = &url && f("dark_pages") {
