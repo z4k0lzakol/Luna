@@ -131,19 +131,19 @@
 
 <table>
 <tr>
-<td width="40%"><img src="docs/img/menu.png" alt="Luna's menu with command tiles"></td>
-<td width="60%" valign="top"><img src="docs/img/palette.png" alt="The Ctrl+K command palette"><br><br><img src="docs/img/ustawienia.png" alt="Luna's settings: passwords, cards, addresses and the keychain"></td>
+<td width="40%"><img src="docs/img/menu.png" alt="Luna's menu: a command search box, three large buttons and a list of common actions"></td>
+<td width="60%" valign="top"><img src="docs/img/palette.png" alt="The Ctrl+K command palette"><br><br><img src="docs/img/ustawienia.png" alt="Luna's settings with search, showing Appearance with the Moon variants"></td>
 </tr>
 <tr>
-<td>Luna's tiled menu – common actions, your stuff and page tools.</td>
-<td>The Ctrl+K palette – commands, tabs and history in a single box. Below it, searchable settings with the keychain.</td>
+<td>Luna's searchable menu – common actions, your stuff and page tools.</td>
+<td>The Ctrl+K palette – commands, tabs and history in a single box. Below it, searchable settings with appearance choices.</td>
 </tr>
 </table>
 
 ## Luna on your phone
 
 <p align="center">
-  <a href="https://z4k0lzakol.github.io/Luna/en/#telefon"><img src="docs/img/podglad-telefon.gif" width="300" alt="Film preview: the Luna menu on a phone and two pages on one screen – click to watch the whole film"></a><br>
+  <a href="https://z4k0lzakol.github.io/Luna/en/#telefon"><img src="docs/img/podglad-telefon.gif" width="300" alt="Film preview: tabs, two pages on one screen and widgets on a phone – click to watch the whole film"></a><br>
   <img src="docs/img/ikony/play.svg" width="16" height="16" alt="" align="absmiddle"> <b><a href="https://z4k0lzakol.github.io/Luna/en/#telefon">Watch the film: Luna on your phone</a></b> (with sound)
 </p>
 
@@ -154,7 +154,7 @@ The same Luna on Android – **[download `Luna-Android.apk`](https://github.com/
 ## Connected devices
 
 <p align="center">
-  <a href="https://z4k0lzakol.github.io/Luna/en/#polaczenie"><img src="docs/img/podglad-polaczenie.gif" width="720" alt="Film preview: photos from the phone fly to the computer, bookmarks and tabs reach the other device – click to watch the whole film"></a><br>
+  <a href="https://z4k0lzakol.github.io/Luna/en/#polaczenie"><img src="docs/img/podglad-polaczenie.gif" width="720" alt="Film preview: a page and a photo sent from the phone show up on the computer – click to watch the whole film"></a><br>
   <img src="docs/img/ikony/play.svg" width="16" height="16" alt="" align="absmiddle"> <b><a href="https://z4k0lzakol.github.io/Luna/en/#polaczenie">Watch the film: connected devices</a></b> (with sound)
 </p>
 

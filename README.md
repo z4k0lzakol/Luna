@@ -131,19 +131,19 @@
 
 <table>
 <tr>
-<td width="40%"><img src="docs/img/menu.png" alt="Menu Luny z kafelkami poleceń"></td>
-<td width="60%" valign="top"><img src="docs/img/palette.png" alt="Paleta poleceń Ctrl+K"><br><br><img src="docs/img/ustawienia.png" alt="Ustawienia Luny: hasła, karty, adresy i pęk kluczy"></td>
+<td width="40%"><img src="docs/img/menu.png" alt="Menu Luny: wyszukiwarka poleceń, trzy duże przyciski i lista najczęstszych akcji"></td>
+<td width="60%" valign="top"><img src="docs/img/palette.png" alt="Paleta poleceń Ctrl+K"><br><br><img src="docs/img/ustawienia.png" alt="Ustawienia Luny z wyszukiwarką, otwarty dział Wygląd z wariantami Księżyca"></td>
 </tr>
 <tr>
-<td>Menu Luny w kafelkach – najczęstsze akcje, Twoje rzeczy i narzędzia strony.</td>
-<td>Paleta Ctrl+K – polecenia, karty i historia w jednym polu. Niżej ustawienia z wyszukiwarką i pękiem kluczy.</td>
+<td>Menu Luny z wyszukiwarką – najczęstsze akcje, Twoje rzeczy i narzędzia strony.</td>
+<td>Paleta Ctrl+K – polecenia, karty i historia w jednym polu. Niżej ustawienia z wyszukiwarką i wyborem wyglądu.</td>
 </tr>
 </table>
 
 ## Luna na telefonie
 
 <p align="center">
-  <a href="https://z4k0lzakol.github.io/Luna/#telefon"><img src="docs/img/podglad-telefon.gif" width="300" alt="Podgląd filmu: menu Luny na telefonie i dwie strony na jednym ekranie – kliknij, aby obejrzeć cały film"></a><br>
+  <a href="https://z4k0lzakol.github.io/Luna/#telefon"><img src="docs/img/podglad-telefon.gif" width="300" alt="Podgląd filmu: karty, dwie strony na jednym ekranie i widgety na telefonie – kliknij, aby obejrzeć cały film"></a><br>
   <img src="docs/img/ikony/play.svg" width="16" height="16" alt="" align="absmiddle"> <b><a href="https://z4k0lzakol.github.io/Luna/#telefon">Obejrzyj film: Luna na telefonie</a></b> (z dźwiękiem)
 </p>
 
@@ -154,7 +154,7 @@ Ta sama Luna na Androidzie – **[pobierz `Luna-Android.apk`](https://github.com
 ## Połączone urządzenia
 
 <p align="center">
-  <a href="https://z4k0lzakol.github.io/Luna/#polaczenie"><img src="docs/img/podglad-polaczenie.gif" width="720" alt="Podgląd filmu: zdjęcia z telefonu lecą na komputer, a zakładki i karty trafiają na drugie urządzenie – kliknij, aby obejrzeć cały film"></a><br>
+  <a href="https://z4k0lzakol.github.io/Luna/#polaczenie"><img src="docs/img/podglad-polaczenie.gif" width="720" alt="Podgląd filmu: strona i zdjęcie wysłane z telefonu pojawiają się na komputerze – kliknij, aby obejrzeć cały film"></a><br>
   <img src="docs/img/ikony/play.svg" width="16" height="16" alt="" align="absmiddle"> <b><a href="https://z4k0lzakol.github.io/Luna/#polaczenie">Obejrzyj film: połączone urządzenia</a></b> (z dźwiękiem)
 </p>
 
