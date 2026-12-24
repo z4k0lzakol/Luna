@@ -8,7 +8,7 @@ fn tw(t: &QWidget) -> Option<Tab> { tab_of(t) }
 impl HomeBrowser for Browser {
     fn window(&self) -> QWidget { *self.w } fn store(&self) -> Store { self.store.clone() } fn private(&self) -> bool { self.private } fn suggest(&self) -> &SuggestSlot { &self.slot } fn address(&self) -> QLineEdit { self.ui.address }
     fn tabs(&self) -> Vec<QWidget> { let s = self.ui.stack; (0..s.count()).map(|i| s.widget(i)).collect() } fn cur(&self) -> QWidget { self.ui.stack.currentWidget() }
-    fn activate(&self, t: &QWidget) { if let Some(t) = tw(t) { B::activate(self, &t); } } fn go(&self, t: &QWidget, s: &str) { if let Some(t) = tw(t) { t.go(s); } }
+    fn activate(&self, t: &QWidget) { if let Some(t) = tw(t) { B::activate(self, &t); } } fn go(&self, t: &QWidget, s: &str) { if let Some(t) = tw(t) { if self.ui.stack.currentWidget().0 == t.w.0 { self.trail_root(); } t.go(s); } }
     fn tab_web(&self, t: &QWidget) -> Option<(String, String)> { tw(t).filter(|t| !t.on_home())?.web().map(|v| (v.w.title(), v.url())) }
     fn tab_info(&self, t: &QWidget) -> luna_home::TabInfo {
         let Some(t) = tw(t) else { return Default::default() }; let c = t.container.borrow().clone(); luna_home::TabInfo { title: t.title_text(), url: t.page_url(), ws: t.ws.borrow().clone(), group: t.group.borrow().clone(), icon: t.icon(), color: self.container_color(&c), asleep: t.asleep.get() || !t.pending.borrow().is_empty() }
@@ -106,7 +106,7 @@ pub fn install() {
             set_shield(Some(Rc::new(ShieldLink(a.clone())))); SHIELD.with(|s| *s.borrow_mut() = Some(a));
         }));
     });
-    home_hooks(|h| put(&h.add_dialog, Rc::new(|w, have| { let l: Vec<String> = have.iter().cloned().collect(); let d = luna_widgets::AddDialog::new(*w, &l); let r = d.exec().then(|| d.chosen()); d.w.deleteLater(); r })));
+    home_hooks(|h| { put(&h.bookmarks, Rc::new(Bookmarks::items)); put(&h.add_dialog, Rc::new(|w, have| { let l: Vec<String> = have.iter().cloned().collect(); let d = luna_widgets::AddDialog::new(*w, &l); let r = d.exec().then(|| d.chosen()); d.w.deleteLater(); r })); });
     lock_hooks(|h| { h.tabs.set(Some(|| windows().iter().filter(|b| !b.private).map(|b| b.tabs().len() as i64).sum())); h.audible.set(Some(|| windows().iter().any(|b| b.tabs().iter().any(|t| t.audible())))); });
     page_hooks(|h| { put(&h.notice, Rc::new(|w| window_of(w).map(|b| b.ui.notice.clone()))); put(&h.qr_pixmap, Rc::new(qr)); put(&h.notify_phones, Rc::new(phones)); });
     widget_hooks(|h| {

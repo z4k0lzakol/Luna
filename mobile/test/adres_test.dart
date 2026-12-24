@@ -27,7 +27,7 @@ void main() {
     }
   });
   Favicons.instance.enabled = false;
-  final both = TargetPlatformVariant({TargetPlatform.iOS, TargetPlatform.android});
+  final both = TargetPlatformVariant.mobile();
   late LunaState s;
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
@@ -42,7 +42,7 @@ void main() {
         theme: lunaTheme(),
         home: Scaffold(
             body: AddressEditor(
-                s: s, initial: 'https://onet.pl/wiadomosci', hint: 'Szukaj', private: false, top: true, onGo: (v) => sent = v, onOpen: (_) {}, onCancel: () {}))));
+                s: s, initial: 'https://onet.pl/wiadomosci', hint: 'Szukaj', private: false, top: true, onGo: (v) => sent = v, onOpen: (_) {}, onTab: (_) {}, onCancel: () {}))));
     await t.pumpAndSettle();
     final c = t.widget<TextField>(find.byType(TextField)).controller!;
     expect(c.selection, const TextSelection(baseOffset: 0, extentOffset: 26));
@@ -85,7 +85,7 @@ void main() {
       t.testTextInput.updateEditingValue(TextEditingValue(text: v, selection: TextSelection.collapsed(offset: v.length)));
       await t.pump(const Duration(milliseconds: 16));
     }
-    expect(find.text('kot i pies'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'kot i pies'), findsOneWidget);
     expect(identical(home, t.widget(find.byType(HomeView))), true, reason: 'pisanie');
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 15));

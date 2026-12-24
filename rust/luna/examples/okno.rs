@@ -23,6 +23,7 @@ fn listy_gotowe() { let t = Instant::now(); pump(|| t.elapsed().as_millis() < 25
 fn zapisz(x: &QWidget, n: &str) { let f = OUT.with(|o| o.borrow().join(format!("{:03}_{n}.png", NR.with(|n| n.get())))); x.grab().save_s_s(&f.to_string_lossy(), "PNG"); }
 fn js(s: String) -> V { json_loads(&s).unwrap_or_default() }
 thread_local! { static SERIA: Cell<bool> = const { Cell::new(false) }; }
+static LISTA: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 fn popup() -> QWidget { let p = testy::popup(); if alive(p.0) { p } else { testy::modal() } }
 fn pilnuj(ost: &Cell<(P, i32)>) {   // menu i okna modalne: opis, obraz, wybór z listy odpowiedzi (domyślnie zamknięcie)
     if SERIA.get() { return; } let x = popup(); if !alive(x.0) || !x.isVisible() { return ost.set((std::ptr::null_mut(), 0)); } let (p, n) = ost.get(); if p != x.0 { return ost.set((x.0, 0)); } if n + 1 < 6 { return ost.set((p, n + 1)); } ost.set((p, 0));
@@ -95,6 +96,11 @@ fn krok(s: &List) {
             match &a(0).s()[..] { "ustaw" => { l.set_secret(way(&a(1).s()), &a(2).s()); l.set_on(true); lock_refresh(); } "hello" => { *luna_base::hello::TEST.lock().unwrap() = Some(match &a(1).s()[..] { "tak" => luna_base::Hello::Ok, "nie" => luna_base::Hello::No, _ => luna_base::Hello::Missing }); l.set_hello(true); }
                 "zablokuj" => { zap(lock_luna(a(1).truthy())); } "start" => lock_at_start(), "po" => { l.set_after(a(1).i()); lock_refresh(); } "przerwa" => test_lock_idle(a(1).i()), "wpisz" => if let Some(f) = test_lock_face() { for c in a(1).s().chars() { testy::key(&f.w, c.to_ascii_uppercase() as i64, 0, &c.to_string()); } }, "klawisz" => testy::key(&w.w, a(1).i(), a(3).i(), &a(2).s()), "mysz" => if let Some(f) = test_lock_face() { for c in "du".chars() { mysz(&f.w, c, a(1).f(), a(2).f(), 1, 0); } }, _ => {} }
             zap(list!["blokada", luna_base::screen_locked(), l.on(), l.tries_left()]) }
+        "pisz" => {   // tekst litera po literze do paska adresu; „<” Backspace, „v”/„^” strzałki, „!” Enter, „~” Esc, „x” Shift+Delete – tylko w drugim polu
+            let e = QLineEdit(w.ui.address.0); e.setFocus(); if a(2).truthy() { e.selectAll(); } for c in a(0).s().chars() { luna_home::testy::key(&QWidget(e.0), c.to_uppercase().next().unwrap() as i64, 0, &c.to_string()); }
+            for c in a(1).s().chars() { let (k, m) = match c { '<' => (0x0100_0003, 0), 'v' => (0x0100_0015, 0), '^' => (0x0100_0013, 0), '!' => (0x0100_0004, 0), 'x' => (0x0100_0007, 0x0200_0000), _ => (0x0100_0000, 0) }; luna_home::testy::key(&QWidget(e.0), k, m, ""); }
+            zap(list!["pisz", e.text(), e.selectedText()]); if a(3).truthy() { wait(a(3).i() as u64); }
+            if let Some(p) = w.slot.get().filter(|p| p.w.isVisible()) { zap((0..p.list.count()).map(|i| V::from(p.list.item(i).text())).collect::<List>()); p.w.grab().save_s_s(&format!("{}/lista_{:02}.png", std::env::args().nth(2).unwrap(), LISTA.fetch_add(1, std::sync::atomic::Ordering::Relaxed)), "PNG"); } }
         "skroty" => zap(testy::shortcuts(&w.w).split('\n').collect::<Vec<_>>().into_iter().map(|x| x.to_owned()).lst()), "formularz" => { if let Some(v) = w.web() { let d = a(0).d(); d.set("origin", v.url().splitn(4, '/').take(3).collect::<Vec<_>>().join("/")); TabBrowser::on_form(&w, &v, &d); } } "js" => { if let Some(v) = w.web() { v.page.w.runJavaScript_s_cb(&a(0).s(), |_| {}); } } "czekaj" => wait(a(0).i() as u64), "paleta_lista" => zap(w.palette_commands().iter().map(|e| list![bez(&e.1), bez(&e.2)]).lst()), k => panic!("nieznany krok {k}"),
     }
 }
@@ -107,7 +113,7 @@ fn wycieki(n: i64) {   // przestrzeń na rozgrzewkę: pierwsze okna tworzą rzec
 }
 fn go() {
     let a: Vec<String> = std::env::args().collect(); assert!(paths().base_home.to_string_lossy().contains("Temp"), "tylko tymczasowy katalog domowy"); assert!(std::env::var("USERNAME").is_ok_and(|u| u.starts_with("test")), "USERNAME=test… – osobny kanał, nie ten z otwartej Luny");
-    ab::register_schemes(); let app = app_new(&a[..1]); testy::setup(9); let _l = match acquire_profile(&[], "") { Acquired::Locked(l) => l, _ => panic!("profil zajęty") };
+    ab::register_schemes(); let app = app_new(&a[..1]); if std::env::var("LUNA_SIEC").is_err() { testy::setup(9); } let _l = match acquire_profile(&[], "") { Acquired::Locked(l) => l, _ => panic!("profil zajęty") };
     install_crash_log(); migrate_old_data(); load_local_fonts(); QCoreApplication::setApplicationName("Luna"); QGuiApplication::setWindowIcon(&app_icon()); luna_app::hooks::install(); app.setStyleSheet(&full_style());
     if a[1] == "agent" { return agent::start(&json_loads(&std::fs::read_to_string(&a[2]).unwrap()).unwrap()); }
     if a[1] == "wycieki" { return wycieki(a[2].parse().unwrap_or(8)); }

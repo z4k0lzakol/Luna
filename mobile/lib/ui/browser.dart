@@ -1339,6 +1339,11 @@ f();document.addEventListener('DOMContentLoaded',f);})();''');
           _stopEditing();
           _openIn(target, url);
         },
+        onTab: (id) {
+          _stopEditing();
+          s.activate(id);
+        },
+        tab: t.id,
         onCancel: _stopEditing,
       );
     }

@@ -77,6 +77,8 @@ pub struct Hooks {
     pub add_dialog: Hook<dyn Fn(&QWidget, &HashSet<String>) -> Option<Vec<(String, String)>>>,
     /// `ReadLater.get().items`: lista „Do przeczytania” (słowniki id, url, title, t, read).
     pub read_later: Hook<dyn Fn() -> List>,
+    /// Zakładki (słowniki title, url) – do podpowiedzi.
+    pub bookmarks: Hook<dyn Fn() -> List>,
     /// Podmiana sieci w testach: (adres, odbiorca odpowiedzi) → true, gdy przejęto. W programie zostaje puste.
     #[allow(clippy::type_complexity)]
     pub http: Hook<dyn Fn(&str, Rc<dyn Fn(HttpReply)>) -> bool>,

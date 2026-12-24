@@ -233,6 +233,8 @@ class SettingsScreen extends StatefulWidget {
       ]),
       Section('search', Icons.search, 'Wyszukiwanie', '${s.engine}, podpowiedzi', opts: [
         Opt('Wyszukiwarka', words: engines.keys.join(' '), (c) => _choose<String>(c, 'Wyszukiwarka', s.engine, {for (final e in engines.keys) e: e}, (v) => set(() => s.engine = v))),
+        Opt('Dopełnianie adresów', words: 'podpowiedzi uzupełnianie pasek adresu pisanie',
+            (_) => _toggle('Dopełnianie adresów', 'Po pierwszych literach dopisuje adres strony, którą często otwierasz.', s.suggestInline, (v) => set(() => s.suggestInline = v))),
         Opt('Podpowiedzi z sieci', words: 'propozycje pasek adresu prywatność',
             (_) => _toggle('Podpowiedzi z sieci', 'Wpisywany tekst trafia do wyszukiwarki po propozycje (nigdy z karty prywatnej). Wyłącz dla pełnej prywatności.', s.suggestNet, (v) => set(() => s.suggestNet = v))),
       ]),

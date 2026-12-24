@@ -3,9 +3,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
-import '../state.dart';
+import '../rank.dart' hide Page;
 import '../region.dart';
+import '../state.dart';
 import '../suggest.dart';
 import 'common.dart';
 import 'private.dart';
@@ -24,6 +26,10 @@ class AddressEditor extends StatefulWidget {
   final bool top;
   final void Function(String text) onGo;
   final void Function(String url) onOpen;
+
+  /// Przejście do otwartej karty z listy podpowiedzi; `tab` to karta, której adres jest edytowany.
+  final void Function(String id) onTab;
+  final String tab;
   final VoidCallback onCancel;
   const AddressEditor(
       {super.key,
@@ -34,25 +40,62 @@ class AddressEditor extends StatefulWidget {
       required this.top,
       required this.onGo,
       required this.onOpen,
+      required this.onTab,
+      this.tab = '',
       required this.onCancel});
 
   @override
   State<AddressEditor> createState() => _AddressEditorState();
 }
 
+/// Dopełnia adres znanej strony w trakcie pisania: „yo” → „youtube.com” z zaznaczoną dopisaną częścią, więc następna
+/// litera ją zastępuje, a Backspace usuwa. Przy kasowaniu i wklejaniu nic nie dopisuje.
+class _Complete extends TextInputFormatter {
+  final (String, String)? Function(String typed) find;
+  _Complete(this.find);
+
+  /// To, co naprawdę wpisano, i dopełnienie stojące teraz w polu (tekst, adres strony).
+  String typed = '';
+  (String, String)? hit;
+
+  void set(String text) {
+    typed = text;
+    hit = null;
+  }
+
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue old, TextEditingValue v) {
+    if (v.text == old.text) return v;
+    final s = old.selection, was = s.isValid && !s.isCollapsed ? old.text.replaceRange(s.start, s.end, '') : old.text, n = v.text.length;
+    set(v.text);
+    if (n <= was.length || n - was.length > 2 || !v.text.startsWith(was) || !v.selection.isCollapsed || v.selection.end != n) return v;
+    hit = find(v.text);
+    final full = hit?.$1;
+    return full == null || full.length == n ? v : TextEditingValue(text: full, selection: TextSelection(baseOffset: full.length, extentOffset: n));
+  }
+}
+
 class _AddressEditorState extends State<AddressEditor> {
   late final _addr = TextEditingController.fromValue(
       TextEditingValue(text: widget.initial, selection: TextSelection(baseOffset: 0, extentOffset: widget.initial.length)));
   final _focus = FocusNode();
-  List<Entry> _sugg = [];
-  List<String> _net = [];
+  late Index _index = indexOf(widget.s);
+  late final _done = _Complete((t) => widget.s.suggestInline && !appKeywords.containsKey(t.toLowerCase()) ? _index.inline(t) : null);
+  late List<Hint> _hints = widget.private ? [] : startHints(_index);
+  List<Net> _net = [];
+  String _netFor = '', _seen = '';
   Timer? _netT;
+  DateTime _since = DateTime.now();
   Offset? _down;
   bool _wasAll = false;
+
+  /// Przytrzymana podpowiedź z historii – pokazuje „Usuń”.
+  Hint? _held;
 
   @override
   void initState() {
     super.initState();
+    _addr.addListener(_changed);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _focus.requestFocus();
     });
@@ -66,24 +109,121 @@ class _AddressEditorState extends State<AddressEditor> {
     super.dispose();
   }
 
-  void _typed(String v) {
-    final sugg = widget.s.suggest(v).take(3).toList();
-    final net = !widget.s.suggestNet || widget.private || v.trim().length < 2 || v.contains('://');
-    if (sugg.isNotEmpty || _sugg.isNotEmpty || (net && _net.isNotEmpty)) {
-      setState(() {
-        _sugg = sugg;
-        if (net) _net = [];
-      });
+  void _show() {
+    _held = null;
+    _hints = _done.typed.trim().isEmpty
+        ? (widget.private ? [] : startHints(_index))
+        : hintsFor(widget.s, _index, _done.typed, private: widget.private, self: widget.tab, done: _done.hit, net: _net);
+  }
+
+  /// Nie wystarczy samo „tekst się zmienił”: litera zgodna z dopełnieniem zostawia w polu ten sam tekst.
+  void _changed() {
+    if (_done.typed == _seen) return;
+    _seen = _done.typed;
+    _typed();
+  }
+
+  void _typed() {
+    final s = widget.s, q = netText(_done.typed);
+    final ask = s.suggestNet && !widget.private && q.length >= 2 && !q.contains('://') && (q.contains(' ') || !q.contains('.'));
+    final known = ask ? cachedNet(s.engine, q) : null;
+    if (known != null) {
+      _net = known;
+      _netFor = q;
+    } else if (ask && _netFor.isNotEmpty && q.startsWith(_netFor)) {
+      // zanim przyjdzie nowa odpowiedź, zostają poprzednie, pasujące na początku – lista nie miga
+      final k = fold(q);
+      _net = [..._net.where((x) => fold(x.text).startsWith(k)), ..._net.where((x) => !fold(x.text).startsWith(k))];
+    } else {
+      _net = [];
+      _netFor = '';
     }
+    setState(_show);
+    final waiting = _netT?.isActive ?? false;
     _netT?.cancel();
-    if (net) return;
-    _netT = Timer(const Duration(milliseconds: 180), () async {
-      final r = await netSuggestions(widget.s.engine, v, params: searchParams(widget.s.engine, languageOf(widget.s), countryOf(widget.s)));
-      if (mounted && _addr.text == v && (r.isNotEmpty || _net.isNotEmpty)) setState(() => _net = r);
+    if (!ask || known != null) return;
+    // pauza 90 ms w pisaniu, ale przy szybkim pisaniu bez przerw najwyżej 300 ms od ostatniego pytania
+    if (!waiting) _since = DateTime.now();
+    if (DateTime.now().difference(_since).inMilliseconds > 300) {
+      _fetch(q);
+    } else {
+      _netT = Timer(const Duration(milliseconds: 90), () => _fetch(q));
+    }
+  }
+
+  Future<void> _fetch(String q) async {
+    final s = widget.s, r = await netSuggestions(s.engine, q, params: suggestParams(s.engine, languageOf(s), countryOf(s)));
+    if (!mounted) return;
+    final now = netText(_done.typed);
+    if (!now.startsWith(q) || (now != q && _netFor.length > q.length)) return;   // tekst jest już inny albo jest nowsza odpowiedź
+    setState(() {
+      _net = r;
+      _netFor = q;
+      _show();
     });
   }
 
-  /// Dotknięcie w całości zaznaczonego adresu stawia kursor w tym miejscu (iPhone sam zostawiłby zaznaczenie).
+  void _submit(String v) {
+    final d = _done.hit;
+    d != null && v == d.$1 ? widget.onOpen(d.$2) : widget.onGo(v);
+  }
+
+  void _choose(Hint h) {
+    switch (h.kind) {
+      case HintKind.tab:
+        widget.onTab(h.url);
+      case HintKind.answer:
+        Clipboard.setData(ClipboardData(text: h.text));
+        toast(context, 'Skopiowano wynik: ${h.text}');
+      case HintKind.go:
+        widget.onGo(_done.typed);
+      default:
+        widget.onOpen(h.url.isEmpty ? widget.s.searchFor(h.text) : h.url);
+    }
+  }
+
+  void _insert(String text) {
+    _done.set('$text ');
+    _addr.value = TextEditingValue(text: '$text ', selection: TextSelection.collapsed(offset: text.length + 1));
+  }
+
+  void _remove(Hint h) {
+    removeHint(widget.s, h);
+    _index = indexOf(widget.s);
+    setState(_show);
+  }
+
+  Widget _row(Hint h, bool top) {
+    const style = TextStyle(fontSize: 14.5), muted = TextStyle(color: C.muted, fontSize: 12.5);
+    final page = h.kind == HintKind.url || h.kind == HintKind.tab, query = h.kind == HintKind.search || h.kind == HintKind.past;
+    final icon = switch (h.kind) {
+      HintKind.past => Icons.history,
+      HintKind.answer => Icons.content_copy,
+      HintKind.go when h.url.isNotEmpty => Icons.public,
+      _ => Icons.search,
+    };
+    final text = h.kind == HintKind.answer ? '= ${h.text}' : h.text;
+    return ListTile(
+      dense: true,
+      leading: page ? SiteLetter(h.kind == HintKind.tab ? hostOf(widget.s.byId(h.url)?.url ?? '') : hostOf(h.url), size: 22) : Icon(icon, size: 18, color: C.muted),
+      title: h.head == 0
+          ? Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: page ? null : style)
+          : Text.rich(TextSpan(text: text.substring(0, h.head), children: [TextSpan(text: text.substring(h.head), style: const TextStyle(fontWeight: FontWeight.w600))]),
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: page ? null : style),
+      subtitle: page && h.sub.isNotEmpty ? Text(h.sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.muted)) : null,
+      trailing: identical(h, _held)
+          ? TextButton(onPressed: () => _remove(h), child: const Text('Usuń', style: TextStyle(color: C.text)))
+          : query && h.url.isEmpty
+              ? IconButton(tooltip: 'Wstaw do pola', icon: Icon(top ? Icons.south_west : Icons.north_west, size: 16, color: C.muted), onPressed: () => _insert(h.text))
+              : page || h.sub.isEmpty
+                  ? null
+                  : Text(h.sub, style: muted),
+      onTap: () => _choose(h),
+      onLongPress: h.del ? () => setState(() => _held = h) : null,
+    );
+  }
+
+  /// Dotknięcie w całości zaznaczonego adresu stawia kursor w tym miejscu (sam system może zostawić zaznaczenie).
   void _tapped() {
     final at = _down;
     final ed = _focus.context?.findAncestorStateOfType<EditableTextState>();
@@ -95,37 +235,17 @@ class _AddressEditorState extends State<AddressEditor> {
   @override
   Widget build(BuildContext context) {
     final top = widget.top, line = widget.private ? P.border : C.border2;
-    final list = (_sugg.isNotEmpty || _net.isNotEmpty)
+    final list = _hints.isNotEmpty
         ? Container(
             key: const ValueKey('lista'),
             margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
             constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * (top ? 0.6 : 0.45)),
-            decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(16), border: Border.all(color: C.border)),
-            child: ListView(shrinkWrap: true, padding: const EdgeInsets.symmetric(vertical: 4), reverse: !top, children: [
-              for (final q in _net)
-                ListTile(
-                  dense: true,
-                  leading: const Icon(Icons.search, size: 18, color: C.muted),
-                  title: Text(q, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14.5)),
-                  trailing: IconButton(
-                    tooltip: 'Wstaw do pola',
-                    icon: Icon(top ? Icons.south_west : Icons.north_west, size: 16, color: C.muted),
-                    onPressed: () {
-                      _addr.value = TextEditingValue(text: '$q ', selection: TextSelection.collapsed(offset: q.length + 1));
-                      _typed(_addr.text);
-                    },
-                  ),
-                  onTap: () => widget.onGo(q),
-                ),
-              for (final e in _sugg)
-                ListTile(
-                  dense: true,
-                  leading: SiteLetter(hostOf(e.url), size: 22),
-                  title: Text(e.title.isEmpty ? e.url : e.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  subtitle: Text(hostOf(e.url), style: const TextStyle(color: C.muted)),
-                  onTap: () => widget.onOpen(e.url),
-                ),
-            ]),
+            child: Material(
+              color: C.card,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: C.border)),
+              clipBehavior: Clip.antiAlias,
+              child: ListView(shrinkWrap: true, padding: const EdgeInsets.symmetric(vertical: 4), reverse: !top, children: [for (final h in _hints) _row(h, top)]),
+            ),
           )
         : const SizedBox.shrink(key: ValueKey('lista'));
     final field = Padding(
@@ -144,15 +264,15 @@ class _AddressEditorState extends State<AddressEditor> {
               focusNode: _focus,
               selectAllOnFocus: true,
               onTap: _tapped,
-              // klawiatura do wyszukiwania: ma i spację, i kropkę (ta do samych adresów na iPhonie nie ma spacji)
+              // klawiatura do wyszukiwania: ma i spację, i kropkę (ta do samych adresów bywa bez spacji)
               keyboardType: TextInputType.webSearch,
               textInputAction: TextInputAction.go,
               autocorrect: false,
               smartQuotesType: SmartQuotesType.disabled,
               smartDashesType: SmartDashesType.disabled,
               autofillHints: null,   // bez szukania haseł i kontaktów do wypełnienia przy każdej literze
-              onChanged: _typed,
-              onSubmitted: widget.onGo,
+              inputFormatters: [_done],
+              onSubmitted: _submit,
               style: const TextStyle(fontSize: 15),
               decoration: InputDecoration(
                 hintText: widget.hint,

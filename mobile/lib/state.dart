@@ -31,9 +31,12 @@ class Entry {
   final String url;
   final String title;
   final int time;
-  Entry(this.url, this.title, [int? time]) : time = time ?? DateTime.now().millisecondsSinceEpoch;
-  Map<String, dynamic> toJson() => {'u': url, 't': title, 'd': time};
-  factory Entry.fromJson(Map m) => Entry(m['u'] as String, (m['t'] ?? '') as String, (m['d'] ?? 0) as int);
+
+  /// Ile razy strona była otwarta – podpowiedzi stawiają wyżej te używane często.
+  final int visits;
+  Entry(this.url, this.title, [int? time, this.visits = 1]) : time = time ?? DateTime.now().millisecondsSinceEpoch;
+  Map<String, dynamic> toJson() => {'u': url, 't': title, 'd': time, if (visits > 1) 'n': visits};
+  factory Entry.fromJson(Map m) => Entry(m['u'] as String, (m['t'] ?? '') as String, (m['d'] ?? 0) as int, (m['n'] ?? 1) as int);
   String get host => Uri.tryParse(url)?.host ?? url;
 }
 
@@ -91,7 +94,7 @@ class LunaState extends ChangeNotifier {
 
   String engine = 'Brave';
   bool adblock = true;
-  bool suggestNet = true;
+  bool suggestNet = true, suggestInline = true;
   int sleepMinutes = 10;   // usypianie kart nieużywanych tyle minut (0 = wyłączone)
   bool favicons = true;   // ikony stron pobierane z odwiedzanej strony (tylko zwykłe karty), trzymane na telefonie
   bool bgPlay = true;   // YouTube gra dalej po wyjściu z Luny albo w okienku (obraz w obrazie)
@@ -160,6 +163,7 @@ class LunaState extends ChangeNotifier {
         f('engine', (v) => engine = engines.containsKey(v) ? v as String : 'Brave');
         f('adblock', (v) => adblock = v as bool);
         f('suggestNet', (v) => suggestNet = v as bool);
+        f('suggestInline', (v) => suggestInline = v as bool);
         f('sleepMin', (v) => sleepMinutes = v as int);
         f('favicons', (v) => favicons = v as bool);
         f('bgPlay', (v) => bgPlay = v as bool);
@@ -226,6 +230,7 @@ class LunaState extends ChangeNotifier {
             'engine': engine,
             'adblock': adblock,
             'suggestNet': suggestNet,
+            'suggestInline': suggestInline,
             'sleepMin': sleepMinutes,
             'favicons': favicons,
             'bgPlay': bgPlay,
@@ -360,8 +365,9 @@ class LunaState extends ChangeNotifier {
     t.url = url;
     if (title.isNotEmpty) t.title = title;
     if (!t.private && url.startsWith('http')) {
+      final was = history.where((e) => e.url == url).firstOrNull, now = DateTime.now().millisecondsSinceEpoch;
       history.removeWhere((e) => e.url == url);
-      history.insert(0, Entry(url, t.title));
+      history.insert(0, Entry(url, t.title, now, was == null ? 1 : was.visits + (now - was.time > 60000 ? 1 : 0)));   // odświeżenie w tej samej minucie się nie liczy
       if (history.length > 1000) history.removeRange(1000, history.length);
     }
     changed();
@@ -454,20 +460,11 @@ class LunaState extends ChangeNotifier {
     if (RegExp(r'^(https?|about|data|file):', caseSensitive: false).hasMatch(s)) return s;
     final adr = _address(s);
     if (adr != null) return adr;
-    return engines[engine]! + Uri.encodeQueryComponent(s) + searchParams(engine, languageOf(this), countryOf(this));
+    return searchFor(s);
   }
 
-  List<Entry> suggest(String q) {
-    q = q.trim().toLowerCase();
-    if (q.isEmpty) return [];
-    final out = <Entry>[];
-    final seen = <String>{};
-    for (final e in [...bookmarks, ...history]) {
-      if ((e.url.toLowerCase().contains(q) || e.title.toLowerCase().contains(q)) && seen.add(e.url)) out.add(e);
-      if (out.length >= 5) break;
-    }
-    return out;
-  }
+  /// Adres wyników wybranej wyszukiwarki.
+  String searchFor(String s) => engines[engine]! + Uri.encodeQueryComponent(s) + searchParams(engine, languageOf(this), countryOf(this));
 
   @override
   void dispose() {

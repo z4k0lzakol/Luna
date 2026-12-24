@@ -337,8 +337,10 @@ impl Store {
         self.bump_day(1, false); year_log().page(url);
         let without = |l: List| l.iter().filter(|r| r.get("url") != url).collect::<List>();
         let r = without(self.recent()); r.insert(0, entry(name, url)); r.truncate(8); self.set_recent(r.clone()); write_json(&recent_path(), r);
+        // ile razy otwarta – podpowiedzi stawiają wyżej strony używane często; odświeżenie w tej samej minucie się nie liczy
+        let was = self.history().iter().find(|r| r.get("url") == url).unwrap_or_default(); let n = was.get("n").i().max(!was.is_null() as i64) + (now() - was.get("t").f() > 60.0) as i64;
         let h = without(self.history());   // pełna historia (podpowiedzi, Ctrl+H; max 1000)
-        let e = entry(name, url); e.set("t", now() as i64); h.insert(0, e); h.truncate(1000); self.set_history(h);
+        let e = entry(name, url); e.set("t", now() as i64); e.set("n", n.max(1)); h.insert(0, e); h.truncate(1000); self.set_history(h);
         self.hist_dirty.set(true); self.save_soon(); self.fetch_icon(url, false); self.changed.emit(());
     }
 

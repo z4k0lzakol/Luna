@@ -41,7 +41,7 @@ void main() {
     await t.tap(find.text('Podpowiedzi z sieci'));
     await t.pumpAndSettle();
     final was = s.suggestNet;
-    await t.tap(find.byType(SwitchListTile));
+    await t.tap(find.widgetWithText(SwitchListTile, 'Podpowiedzi z sieci'));
     await t.pumpAndSettle(const Duration(seconds: 1));
     expect(s.suggestNet, !was);
   });

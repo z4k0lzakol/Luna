@@ -14,7 +14,7 @@ const SHORT: &[(&str, &str, &str)] = &[
     ("animations", "Animacje", "Ruch paneli, kart i elementów Luny."), ("window_animations", "Animacje okien", "Otwieranie i zamykanie okien oraz ruch przełączników. Wymaga włączonych animacji."), ("ui_sounds", "Dźwięki", "Ciche dźwięki kart, paneli i przycisków."),
     ("vertical_tabs", "Karty po lewej", "Lista kart z boku zamiast paska u góry."), ("tab_preview", "Podgląd po najechaniu", "Miniatura strony nad kartą."), ("tab_drag_split", "Dzielenie przeciąganiem", "Upuść kartę na stronę, żeby podzielić ekran."), ("later_tabs", "Karty na później", "Odłożona karta wraca z przypomnieniem o wybranej porze."), ("workspaces", "Przestrzenie", "Osobne zestawy kart, na przykład Praca i Dom."),
     ("sleep_tabs", "Usypiaj nieużywane karty", "Zwalnia pamięć i oszczędza baterię. Karty z dźwiękiem działają dalej."), ("battery_saver", "Oszczędzaj baterię", "Na baterii karty usypiają się po 5 minutach, a filmy w tle zatrzymują się."), ("instant_back", "Błyskawiczne „Wstecz”", "Szybszy powrót, ale około 50–100 MB pamięci więcej za każdą stronę."), ("link_peek", "Podgląd linku", "Shift i kliknięcie otwiera link bez nowej karty."),
-    ("suggest", "Podpowiedzi z Luny", "Historia, kafelki i otwarte karty. Bez sieci."), ("suggest_net", "Podpowiedzi z sieci", "Wpisywany tekst trafia do wyszukiwarki. Nigdy z okien prywatnych."), ("app_keywords", "Skróty aplikacji", "Wpisz „yt koncert”, żeby od razu szukać na YouTube. Lista jest w dziale Skróty."),
+    ("suggest", "Podpowiedzi z Luny", "Historia, kafelki i otwarte karty. Bez sieci."), ("suggest_inline", "Dopełnianie adresów", "Po pierwszych literach dopisuje adres strony, którą często otwierasz."), ("suggest_net", "Podpowiedzi z sieci", "Wpisywany tekst trafia do wyszukiwarki. Nigdy z okien prywatnych."), ("app_keywords", "Skróty aplikacji", "Wpisz „yt koncert”, żeby od razu szukać na YouTube. Lista jest w dziale Skróty."),
     ("adblock", "Blokuj reklamy i śledzenie", "Wbudowana blokada, bez wtyczek."), ("sponsorblock", "Pomijaj wstawki sponsorowane", "W filmach na YouTube, według otwartej bazy SponsorBlock. Wysyłane są tylko 4 znaki skrótu filmu."), ("login_guard", "Ostrzegaj przed fałszywymi stronami", "Gdy strona udaje bank albo inny serwis, na który się logujesz."),
     ("privacy_report", "Raport prywatności", "Raz w tygodniu, ile Luna zablokowała."), ("history_thumbs", "Miniatury w historii", "Małe zrzuty stron zostają tylko na tym komputerze."),
     ("passwords", "Zapisuj hasła", "Luna pyta po zalogowaniu i sama wypełnia formularz."), ("autofill", "Karty, adresy i formularze", "Luna pyta, czy zapisać. Kodu CVC nigdy nie zapisuje."), ("otp_offer", "Podpowiadaj kody 2FA", "Gdy strona prosi o kod, a jej klucz jest w sejfie."),
@@ -109,7 +109,7 @@ pub(crate) fn page_search(dlg: &SettingsDialog) -> SmoothScroll {
     let (w, l) = page_box("Wyszukiwanie", "Wyszukiwarka i podpowiedzi w pasku adresu."); let st = dlg.store.clone();
     let c = QComboBox::new(); for (n, url) in txt::ENGINES().d().items() { c.addItem_Icon_s_v(&mini_icon(&n, &url.s()), &n, &n[..].into()); } c.setCurrentIndex(c.findData(&current_engine()[..].into()).max(0));
     c.on_currentIndexChanged(move |_| st.set_engine(&V::from(c.currentData()).s()));
-    section(&l, "Pasek adresu", ""); add_row(&l, row("Wyszukiwarka", "Używana w pasku adresu i na ekranie głównym.", in_column(c))); feats(dlg, &l, &["suggest", "suggest_net", "app_keywords"]); finish(w, l)
+    section(&l, "Pasek adresu", ""); add_row(&l, row("Wyszukiwarka", "Używana w pasku adresu i na ekranie głównym.", in_column(c))); feats(dlg, &l, &["suggest", "suggest_inline", "suggest_net", "app_keywords"]); finish(w, l)
 }
 
 pub(crate) fn page_extras(dlg: &SettingsDialog) -> SmoothScroll {
@@ -120,7 +120,7 @@ pub(crate) fn page_extras(dlg: &SettingsDialog) -> SmoothScroll {
 }
 /// Funkcje, które mają już swoje miejsce; nowa funkcja spoza listy sama trafi do „Dodatki → Więcej opcji”.
 const PLACED: &[&str] = &["restore_tabs", "translate_offer", "spellcheck", "whats_new", "dark_pages", "night_light", "calm", "left", "right", "sidebars_start_hidden", "everywhere", "markets", "animations", "window_animations", "ui_sounds", "vertical_tabs", "tab_preview", "tab_drag_split", "later_tabs", "workspaces", "sleep_tabs", "battery_saver",
-    "instant_back", "link_peek", "suggest", "suggest_net", "app_keywords", "adblock", "sponsorblock", "login_guard", "privacy_report", "history_thumbs", "passwords", "autofill", "otp_offer", "shelf", "board", "page_notes", "text_rescue", "watch", "page_map", "mixer", "trail", "tide", "assistant", "webapps", "year", "focus_pomodoro", "shortcuts", "updates", "auto_update"];
+    "instant_back", "link_peek", "suggest", "suggest_inline", "suggest_net", "app_keywords", "adblock", "sponsorblock", "login_guard", "privacy_report", "history_thumbs", "passwords", "autofill", "otp_offer", "shelf", "board", "page_notes", "text_rescue", "watch", "page_map", "mixer", "trail", "tide", "assistant", "webapps", "year", "focus_pomodoro", "shortcuts", "updates", "auto_update"];
 
 pub(crate) fn page_devices(dlg: &SettingsDialog) -> SmoothScroll {
     let (w, l) = page_box("Urządzenia", "Telefon, inne komputery i synchronizacja."); for id in ["devices", "sync"] { if let Some(p) = part(dlg, id) { l.addWidget(p); } } finish(w, l)

@@ -42,6 +42,11 @@ fn accept(lang: &str, country: &str, system: &[String], tag: impl Fn(&str, &str)
 
 /// Adres wyszukiwania w wybranej wyszukiwarce; `q` jest już zakodowane.
 pub fn search_url(q: &str) -> String { let e = current_engine(); txt::ENGINES().get(&e).s() + q + &search_params(&e, web_code(&language()), &country()) }
+/// Język i region w zapytaniu o podpowiedzi. Bez nich Brave i inne odpowiadają po angielsku („krak” → „kraken”).
+pub fn suggest_params(engine: &str) -> String {
+    let (l, c) = (language(), country()); let l = web_code(&l); let short = base(l);
+    match engine { "Brave" => format!("&country={}&lang={}-{}", c.to_lowercase(), short, c.to_lowercase()), "Google" => format!("&hl={l}&gl={c}&ie=utf-8&oe=utf-8"), "Qwant" => String::new(), e => search_params(e, l, &c) }
+}
 /// Język i region w adresie wyszukiwarki; pozostałe biorą je z Accept-Language.
 pub fn search_params(engine: &str, lang: &str, country: &str) -> String {
     match engine {

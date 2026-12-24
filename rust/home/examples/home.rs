@@ -72,7 +72,7 @@ impl Test {
         let h = &self.home; let [s, a] = self.suggs(); let seg = h.seg_buttons();
         let r = list![h.search.text(), h.search.isModified(), self.b.address.text(), self.b.address.isModified(),
             self.popup().filter(|p| p.w.isVisible()).map(|p| V::from(list![if p.owner() == Some(s.clone()) { "search" } else { "address" }, self.pop_dane(), p.list.currentRow(), p.w.x(), p.w.y(), p.w.width(), p.w.height()])),
-            list![s.timer.isActive(), s.hide_t.isActive(), a.timer.isActive(), a.hide_t.isActive(), h.rt.isActive()], lista(&self.ts.w, &self.ts.list, &self.ts.edit), lista(&self.pal.w, &self.pal.list, &self.pal.edit),
+            list![s.timer.isActive(), false, a.timer.isActive(), false, h.rt.isActive()], lista(&self.ts.w, &self.ts.list, &self.ts.edit), lista(&self.pal.w, &self.pal.list, &self.pal.edit),
             list![rows(&h.grid), h.grid.width(), h.grid.height(), h.search.width()], list![rows(&h.recent), seg.iter().map(|b| V::from(b.text())).collect::<List>(), seg.iter().map(|b| V::from(b.isChecked())).collect::<List>()],
             h.count.text(), list![self.find.w.isVisible(), self.find.count.text(), self.find.edit.text()], testy::focus_name(), LOG.with(|l| l.iter().collect::<List>())];
         LOG.with(|l| l.clear()); r.into()
@@ -102,7 +102,7 @@ impl Test {
             "key" => if let Some(w) = self.cel(&n(0)) { klawisz(&w, &n(1), &a(2)); },
             "click" | "hover" => match self.miejsce(&n(0), a(1).i()) { None => log(list!["brak"]), Some((v, x, y)) => { testy::mouse(&v, 5, x, y, 0); if k == "hover" { pump(); } else { testy::mouse(&v, 2, x, y, a(2).i()); testy::mouse(&v, 3, x, y, a(2).i()); } } },
             "tick" => for c in self.suggs() { if c.timer.isActive() { c.timer.stop(); c.fetch_net(); } },
-            "hidetick" => for c in self.suggs() { if c.hide_t.isActive() { c.hide_t.stop(); c.hide_popup(); } },
+            "hidetick" => {}
             "net" => self.net(a(0).i(), &a(1)), "settle" => if h.rt.isActive() { h.rt.stop(); h.refresh(); }, "changed" => self.b.store.changed.emit(()), "wait" => wait(a(0).i() as u64), "mode" => h.set_list_mode(&n(0)),
             "open" => { if n(0) == "ts" { self.ts.open() } else { self.pal.open() } pump(); } "hide" => { if n(0) == "ts" { self.ts.w.hide() } else { self.pal.w.hide() } self.b.w.activateWindow(); pump(); }
             "size" => { self.b.w.resize_i_i(a(0).i(), a(1).i()); pump(); } "bg" => { self.b.store.settings.set("bg", a(0)); h.w.update(); }

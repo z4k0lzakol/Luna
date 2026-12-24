@@ -4,6 +4,8 @@ static QString u(const char* s, size_t n) { return QString::fromUtf8(s, n); }
 E void* h_get_text(void* parent, const char* t, size_t tn, const char* l, size_t ln, const char* v, size_t vn) {   // nullptr – anulowano
     bool ok = false; QString r = QInputDialog::getText((QWidget*)parent, u(t, tn), u(l, ln), QLineEdit::Normal, u(v, vn), &ok); return ok ? new QString(r) : nullptr;
 }
+E int h_edit_cursor(void* e) { return ((QLineEdit*)e)->cursorPosition(); }
+E void h_edit_select(void* e, int at, int n) { ((QLineEdit*)e)->setSelection(at, n); }
 E void* h_visual_rect(void* list, void* item) { return new QRect(((QListWidget*)list)->visualItemRect((QListWidgetItem*)item)); }
 
 // --- tylko dla testów: klawisze i mysz przez kolejkę okna, tak samo jak QTest (sygnatury z qtestkey.h / qtestmouse.h) ---
