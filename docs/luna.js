@@ -214,6 +214,14 @@ $$(".copy").forEach(b => b.addEventListener("click", () => navigator.clipboard.w
 { const u = navigator.userAgent, os = /Android/.test(u) ? "android" : /Linux/.test(u) ? "linux" : /Mac/.test(u) && !/iPhone|iPad/.test(u) && navigator.maxTouchPoints < 2 ? "mac" : "windows"; $$("[data-system]").forEach(e => e.hidden = e.dataset.system !== os); }
 const strip = $(".tasma"); if (strip) { const go = d => strip.scrollBy({ left: d * strip.clientWidth * .7, behavior: calm.matches ? "auto" : "smooth" }); $$("[data-tasma]").forEach(b => b.onclick = () => go(+b.dataset.tasma)); }
 
+/* nowości: start Luny 1.0 i 1.1 obok siebie, w prawdziwym tempie */
+const race = $(".wyscig"); if (race) {
+  const lanes = $$(".tor", race).map(e => [e, +e.dataset.czas, $("b", e)]), top = Math.max(...lanes.map(l => l[1])), btn = $("button", race); let id = 0;
+  const put = t => lanes.forEach(([e, s, b]) => { const x = Math.min(t, s); e.style.setProperty("--dl", (x / top).toFixed(4)); b.textContent = `${PL ? x.toFixed(2).replace(".", ",") : x.toFixed(2)}\u00a0s`; });
+  const go = () => { cancelAnimationFrame(id); let t0 = 0; const f = n => { t0 = t0 || n; const t = (n - t0) / 1000; put(t); if (t < top) id = requestAnimationFrame(f); }; id = requestAnimationFrame(f); };
+  put(top); if (!calm.matches) { btn.hidden = false; btn.onclick = go; new IntersectionObserver((es, o) => { if (es.some(e => e.isIntersecting)) { o.disconnect(); put(0); setTimeout(go, 500); } }, { threshold: .6 }).observe(race); }
+}
+
 /** Bez WebGL: ten sam Księżyc jako obraz. */
 function still() { gl = null; const i = $("#ksiezyc-obraz"); i.src = i.dataset.src; i.hidden = false; moon.remove(); moon = i; }
 
