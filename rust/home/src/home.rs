@@ -51,7 +51,7 @@ impl HomePage {
         // nagłówek jak w filmie pokazowym: duży, cienki zegar i data (zmieniające się podpisy nie są wyświetlane)
         let headbox = clear_box(); let hb = QVBoxLayout::new_Widget(headbox); hb.setContentsMargins(0, 10, 0, 0); hb.setSpacing(0);
         let big = |name: &[u8]| { let l = QLabel::new(); l.setObjectName(name); l.setAlignment(Al::AlignCenter); hb.addWidget(l); l };
-        let disc = clear_box(); if private {
+        let disc = if private { clear_box() } else { QWidget::null() }; if private {   // bez rodzica zostałby w pamięci po zamknięciu karty
             disc.setFixedHeight(200); hb.addWidget(disc); hb.addSpacing(6); let t = big(b"privtitle"); t.setText("Okno prywatne"); hb.addSpacing(8);
             big(b"privsub").setText("Gdy zamkniesz ostatnie okno prywatne, Luna zapomni, co tu było.");
         }

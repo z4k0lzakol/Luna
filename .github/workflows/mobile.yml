@@ -1,4 +1,4 @@
-# Luna na telefonie: Android (APK) i iOS (aplikacja bez podpisu – do App Store potrzebne jest konto Apple Developer).
+# Luna na telefonie: Android (APK).
 # Przy tagu v* plik APK trafia do wydania na GitHubie (obok wersji na komputer).
 name: Luna na telefonie
 
@@ -113,28 +113,3 @@ jobs:
           done
           echo "Nie znaleziono wydania $GITHUB_REF_NAME" >&2
           exit 1
-
-  ios:
-    name: iOS (bez podpisu)
-    runs-on: macos-latest
-    defaults:
-      run:
-        working-directory: mobile
-    steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          channel: stable
-          cache: true
-      - run: flutter pub get
-      - run: flutter build ios --release --no-codesign
-      - name: Paczka .ipa (bez podpisu)
-        run: |
-          mkdir -p Payload
-          cp -R build/ios/iphoneos/Runner.app Payload/
-          zip -qr ../Luna-iOS-bez-podpisu.ipa Payload
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Luna-iOS-bez-podpisu
-          path: Luna-iOS-bez-podpisu.ipa
