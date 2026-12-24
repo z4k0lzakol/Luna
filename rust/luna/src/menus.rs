@@ -90,7 +90,7 @@ impl Browser {
         self.act(m, "swap", self.translate_name(), "Ctrl+Shift+L", w, |b| b.translate_page()); self.act(m, "search", "Znajdź na stronie", "Ctrl+F", w, |b| b.find_bar().open()); self.go_row(m, "dots", "Więcej dla tej strony", "strona");
         m.addSeparator(); self.go_row(m, "tabs", "Karty i okna", "karty"); self.go_row(m, "moon", "Luna i dodatki", "luna"); m.addSeparator();
         let z = sub_widget("MenuRow", Nil); z.setObjectName(b"menurow"); let h = QHBoxLayout::new_Widget(z); h.setContentsMargins(0, 2, 0, 0); h.setSpacing(6);
-        for (k, t, tp, f) in [("gear", "Ustawienia", "Ustawienia (Ctrl+,)", (|b| b.open_settings("")) as Act), ("exit", "Zakończ", "Zakończ Lunę", |b| b.quit_all())] {
+        for (k, t, tp, f) in [("gear", "Ustawienia", "Ustawienia (Ctrl+,)", (|b| b.open_settings("")) as Act)] {
             let b = QPushButton::new(); b.setObjectName(b"menufoot"); no_auto_default(&b); b.setIcon(&glyph(k)); b.setIconSize(&QSize::new_i_i(18, 18)); b.setText(t); b.setToolTip(tp); b.setSizePolicy_Policy_Policy(QSizePolicyE::Policy::Expanding, QSizePolicyE::Policy::Fixed); hand(&b); b.on_clicked(bind!(me, |_c| { m2.close(); me.later(0, f); })); h.addWidget(b);
         }
         menu_row_action(m, &z);
