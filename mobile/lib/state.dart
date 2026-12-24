@@ -100,6 +100,8 @@ class LunaState extends ChangeNotifier {
   List<Map<String, dynamic>> downloads = [];   // pobrane pliki (id menedżera pobierania Androida, nazwa, adres, czas)
   Set<String> allow = {};
   bool weatherOn = true;
+  static const widgetIds = ['clock', 'weather', 'streak', 'tasks', 'calendar', 'notes', 'later', 'shield'];
+  List<String> widgets = ['clock', 'weather', 'streak', 'tasks'];   // wybrane widgety po kolei; „weather” jest tu tylko przy włączonej pogodzie
   Map<String, dynamic> city = {'name': 'Warszawa', 'admin': 'mazowieckie', 'lat': 52.2298, 'lon': 21.0118};
   bool guideDone = false;
   bool focus = false;
@@ -161,6 +163,12 @@ class LunaState extends ChangeNotifier {
         f('downloads', (v) => downloads = l(v, (d) => Map<String, dynamic>.from(d as Map)));
         f('allow', (v) => allow = l(v, (d) => d as String).toSet());
         f('weather', (v) => weatherOn = v as bool);
+        f('widgets', (v) => widgets = l(v, (x) => x as String).where(widgetIds.contains).toSet().toList());
+        if (!weatherOn) {
+          widgets.remove('weather');
+        } else if (!widgets.contains('weather')) {
+          weatherOn = false;
+        }
         f('city', (v) => city = Map<String, dynamic>.from(v as Map));
         f('guide', (v) => guideDone = v as bool);
         f('blocked', (v) => blockedTotal = v as int);
@@ -213,10 +221,28 @@ class LunaState extends ChangeNotifier {
             'downloads': downloads.take(100).toList(),
             'allow': allow.toList(),
             'weather': weatherOn,
+            'widgets': widgets,
             'city': city,
             'guide': guideDone,
             'blocked': blockedTotal,
           }));
+  }
+
+  /// Dodaje widget na koniec albo go usuwa; dane (zadania, notatki, miasto) zostają.
+  void setWidget(String id, bool on) {
+    if (!on) {
+      widgets.remove(id);
+    } else if (!widgets.contains(id)) {
+      widgets.add(id);
+    }
+    if (id == 'weather') weatherOn = on;
+    changed();
+  }
+
+  /// Przesuwa widget na miejsce `to` (liczone po wyjęciu go z listy).
+  void moveWidget(int from, int to) {
+    widgets.insert(to, widgets.removeAt(from));
+    changed();
   }
 
   void changed() {

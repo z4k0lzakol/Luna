@@ -137,7 +137,7 @@ class SettingsScreen extends StatefulWidget {
       ]),
       Section('look', Icons.nightlight_outlined, 'Wygląd', 'Pogoda i ikony stron', opts: [
         Opt('Pogoda na ekranie głównym', words: 'miasto open-meteo temperatura', group: 'Ekran główny i strony', (_) => _toggle('Pogoda na ekranie głównym', 'Open-Meteo · ${s.city['name']}', s.weatherOn, (v) {
-              set(() => s.weatherOn = v);
+              s.setWidget('weather', v);
               if (v) Weather.instance.refresh(s, force: true);
             })),
         Opt('Ikony stron', words: 'favicon obrazki', group: 'Ekran główny i strony',

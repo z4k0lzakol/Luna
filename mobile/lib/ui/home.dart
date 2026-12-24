@@ -161,15 +161,7 @@ class _HomeViewState extends State<HomeView> {
                       onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => WidgetsScreen(s))),
                       child: const Text('Wszystkie', style: TextStyle(fontSize: 12, color: C.muted)))),
               const SizedBox(height: 8),
-              IntrinsicHeight(
-                child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  if (s.weatherOn) Expanded(child: Reveal(6, child: WeatherSmall(s))),
-                  if (s.weatherOn) const SizedBox(width: 10),
-                  Expanded(child: Reveal(7, child: StreakSmall(s))),
-                ]),
-              ),
-              const SizedBox(height: 10),
-              Reveal(8, child: TasksCard(s, compact: true)),
+              ...homeWidgets(s),
             ]),
           ),
     ];
