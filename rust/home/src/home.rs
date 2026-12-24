@@ -12,6 +12,7 @@ const MONTHS: [&str; 12] = ["stycznia", "lutego", "marca", "kwietnia", "maja", "
 const ADD: &str = "__add__";
 
 thread_local! { static PANE: RefCell<Option<((i64, i64, i64, bool), QPixmap)>> = const { RefCell::new(None) }; }   // gotowe tło ramki – wspólne dla wszystkich kart
+thread_local! { static SPARE: RefCell<Option<HomePage>> = const { RefCell::new(None) }; }
 thread_local! { static FAKE: Cell<Option<f64>> = const { Cell::new(None) }; }
 /// Zamraża zegar ekranu głównego (testy obrazów); None – prawdziwy czas.
 #[doc(hidden)] pub fn test_freeze(t: Option<f64>) { FAKE.with(|f| f.set(t)) }
@@ -102,6 +103,17 @@ impl HomePage {
         me.rt.on_timeout(bind!(me, | | me.refresh()));
         store.changed.connect(&w, bind!(me, |_| me.soon()));
         me.refresh(); me
+    }
+
+    /// Ekran główny dla nowej karty: przygotowany wcześniej w wolnej chwili albo budowany od razu. Trzeba go od razu włożyć do karty (do tej pory należy do okna z `prepare`).
+    pub fn take(store: &Store) -> HomePage {
+        let me = SPARE.with(|s| s.take()).filter(|x| alive(x.w.0) && x.store == *store); let Some(me) = me else { return HomePage::new(store) };
+        if me.dirty.get() { me.refresh(); } me.tick_clock(); me
+    }
+    /// Przygotowuje jeden ekran na zapas: style i układ są już policzone, gdy użytkownik otworzy kartę. `host` – okno, z którym zapas znika.
+    pub fn prepare(store: &Store, host: &QWidget, w: i64, h: i64) {
+        if SPARE.with(|s| s.borrow().as_ref().is_some_and(|x| alive(x.w.0))) { return; }
+        let me = HomePage::new(store); me.w.hide(); me.w.setParent(host); me.w.move_i_i(-w - 50, 0); me.w.resize_i_i(w, h); polish_all(&me.w); if !me.w.layout().is_null() { me.w.layout().activate(); } let old = SPARE.with(|s| s.replace(Some(me))); drop(old);
     }
 
     /// Odświeżanie kafelków tylko gdy strona jest widoczna; w tle jedynie znacznik „do odświeżenia”.

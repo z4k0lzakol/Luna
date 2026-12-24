@@ -91,3 +91,5 @@ E int u_rgb(const uchar* d, size_t n, uchar* out, size_t max) {
     auto i = QImage::fromData(d, int(n)).convertToFormat(QImage::Format_RGB888); int s = i.width(); if (i.isNull() || s != i.height() || size_t(s) * s * 3 > max) return 0;
     for (int y = 0; y < s; y++) memcpy(out + size_t(y) * s * 3, i.constScanLine(y), size_t(s) * 3); return s;
 }
+// Style całego poddrzewa policzone przed pokazaniem (Qt robi to dopiero przy pierwszym show).
+E void u_polish(void* w) { auto* q = (QWidget*)w; q->ensurePolished(); for (auto* c : q->findChildren<QWidget*>()) c->ensurePolished(); }

@@ -188,7 +188,7 @@ impl Browser {
         let (me, st, w) = (self, &self.store.settings, self.w); let p = self.primary; let welcome = !env_on("LUNA_NO_WELCOME");
         if p && sync_opt().is_none() { let s = sync_manager(&self.store); single_shot(5000, move || s.start()); }
         if p && link_opt().is_none() && !smoke() { let l = link_manager(&self.store); single_shot(3000, move || { l.start(); }); }   // tylko gdy połączenie urządzeń jest włączone
-        if p { self.start_watching(); self.start_year(); self.start_extras(); }
+        if p { self.start_watching(); self.start_year(); self.start_extras(); if !smoke() { self.later(1500, |b| b.warm_tab()); } }
         let up = updater(); up.result.connect(w, bind!(me, |s| me.on_update_result(&s)));
         if p && can_self_install() && !st.get("install_never").truthy() && !smoke() { self.later(2500, |me| me.offer_install()); }
         if p && cfg!(windows) && st.get("tour_seen").truthy() && !st.get("default_asked").truthy() && welcome { self.later(25000, |me| me.offer_default_browser()); }   // raz: propozycja domyślnej przeglądarki

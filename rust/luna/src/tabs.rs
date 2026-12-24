@@ -11,8 +11,10 @@ impl Browser {
         let c = if self.private { PRIVATE.into() } else if self.containers().iter().any(|c| c.get("id") == o.container[..]) { o.container } else { String::new() }; let ws = o.ws.filter(|w| !w.is_empty()).unwrap_or_else(|| self.ws());
         let t = Tab::new(&self.store, self.tb(), &ws, &o.group, &c); self.ui.stack.addWidget(t.w); let i = self.bar().addTab(&cut(if o.title.is_empty() { HOME_TAB } else { &o.title }, 26)); self.close_btn(&t, true);
         if !o.lazy_url.is_empty() { *t.pending.borrow_mut() = o.lazy_url; *t.title.borrow_mut() = o.title; }   // przywrócona karta: strona wczyta się dopiero po wejściu na kartę
-        self.decorate(&t); if o.activate { self.bar().setCurrentIndex(i); } self.refresh_close_icons(); self.tabs_changed(); t
+        self.decorate(&t); if o.activate { self.bar().setCurrentIndex(i); self.warm_tab(); } self.refresh_close_icons(); self.tabs_changed(); t
     }
+    /// Ekran główny następnej karty powstaje w wolnej chwili, więc sama karta otwiera się bez zacięcia.
+    pub fn warm_tab(&self) { self.later(900, |b| if !b.private && !b.s.closing.get() && b.w.isVisible() { let s = b.ui.stack; luna_home::HomePage::prepare(&b.store, &b.w, s.width(), s.height()); }); }
     pub fn new_tab_here(&self) -> Tab { self.new_tab(NewTab { activate: true, ..NewTab::default() }) }
     fn close_btn(&self, t: &Tab, on: bool) {
         let i = self.nr(t); if i < 0 { return; } let mut holder = QWidget::null();
@@ -107,7 +109,9 @@ impl Browser {
     fn snap(&self, t: &Tab, shot: Option<QPixmap>) {
         let Some(w) = t.web_widget().filter(|w| !t.on_home() && w.isVisible()) else { return };
         let pm = match shot { Some(s) => { let (d, o) = (s.devicePixelRatio(), w.mapTo(self.ui.bg.w, &QPoint::new_i_i(0, 0))); let k = |x: i64| (x as f64 * d).round() as i64; s.copy_i_i_i_i(k(o.x()), k(o.y()), k(w.width()), k(w.height())) } None => w.grab() }; if pm.isNull() || pm.width() <= 40 { return; }
-        let pm = pm.scaledToWidth_i_TransformationMode(260, Qt::TransformationMode::SmoothTransformation); *t.thumb.borrow_mut() = Some(pm.copy_i_i_i_i(0, 0, 260, pm.height().min(160)));
+        let t = t.weak(); self.later(420, move |_| if let Some(t) = t.up().filter(|t| t.exists()) {   // zmniejszanie dopiero po przejściu między kartami
+            let s = pm.scaledToWidth_i_TransformationMode(260, Qt::TransformationMode::SmoothTransformation); *t.thumb.borrow_mut() = Some(s.copy_i_i_i_i(0, 0, 260, s.height().min(160)));
+        });
     }
     pub fn on_tab_changed(&self, i: i64) {
         let prev = self.s.prev.borrow().as_ref().and_then(|w| w.up()).filter(|p| self.has(p)); let old = self.s.preview.borrow().clone(); if let Some(p) = old { p.w.hide(); }

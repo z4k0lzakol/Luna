@@ -33,7 +33,7 @@ impl Tab {
     /// Podział ekranu: 2 albo 3 strony.
     pub const MAX_SIDES: usize = 3;
     pub fn new(store: &Store, browser: Rc<dyn TabBrowser>, ws: &str, group: &str, container: &str) -> Tab {
-        let w = QStackedWidget::new(); subclass(&w, "Tab"); let home = HomePage::new(store); w.addWidget(home.w);
+        let w = QStackedWidget::new(); subclass(&w, "Tab"); let home = HomePage::take(store); w.addWidget(home.w);
         let me = Tab::make(w, home.clone(), Br::new(browser.clone(), &w), RefCell::default(), RefCell::new(None), RefCell::new(ws.into()), RefCell::new(group.into()), RefCell::new(container.into()), Cell::new(false), RefCell::new(None),
             Cell::new(false), RefCell::default(), RefCell::new(None), Cell::new(now()), Cell::new(false), RefCell::new(None), Cell::new(QSplitter::null()), RefCell::default(), Cell::new(0));
         home.attach_suggest(upcast(browser)); home.opened.connect(w, bind!(me, |u| me.go(&u)));

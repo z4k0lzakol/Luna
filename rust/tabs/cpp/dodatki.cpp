@@ -15,7 +15,10 @@ struct LunaTabBar : QTabBar {
     void mouseReleaseEvent(QMouseEvent* e) override { if (!ask(Release, (u64)e)) QTabBar::mouseReleaseEvent(e); }
     bool event(QEvent* e) override { return e->type() == QEvent::ToolTip ? true : QTabBar::event(e); }   // zamiast dymka – podgląd karty (z tymi samymi informacjami)
     // jak w filmie: każda karta ma tę samą szerokość (tytuł skracany); przypięta – sama ikona
-    QSize tabSizeHint(int i) const override { return QSize(ask(Pinned, i) ? 44 : 210, QTabBar::tabSizeHint(i).height()); }
+    // Wysokość jest wspólna, a Qt pyta o nią dla każdej karty przy każdej zmianie paska – liczona raz, do zmiany stylu albo czcionki.
+    mutable int high = -1;
+    QSize tabSizeHint(int i) const override { int h = high; if (h < 0) { h = QTabBar::tabSizeHint(i).height(); if (testAttribute(Qt::WA_WState_Polished)) high = h; } return QSize(ask(Pinned, i) ? 44 : 210, h); }
+    void changeEvent(QEvent* e) override { if (e->type() == QEvent::StyleChange || e->type() == QEvent::FontChange || e->type() == QEvent::ApplicationFontChange) high = -1; QTabBar::changeEvent(e); }
     QSize minimumTabSizeHint(int i) const override { QSize s = QTabBar::minimumTabSizeHint(i); return ask(Pinned, i) ? QSize(44, s.height()) : s; }
     // Tytuł skracany według pogrubionej czcionki (tak rysowana jest aktywna karta) – bez tego dłuższy tytuł
     // wyjeżdżał w lewo pod ikonę strony (ucięta pierwsza litera).
@@ -27,6 +30,9 @@ struct LunaTabBar : QTabBar {
         const QChar pad(0xa0);   // jak w filmie: tytuł przy ikonie (Qt centruje tekst – dopełniamy go twardymi spacjami)
         QString lead; if (!o->icon.isNull()) while (fm.horizontalAdvance(lead) < 10) lead += pad;   // styl rysuje ikonę w tym samym prostokącie co tytuł – odstęp na ikonę
         QString t = lead + fm.elidedText(tabText(i), Qt::ElideRight, qMax(12, avail - fm.horizontalAdvance(lead)));
+        // ile spacji się zmieści: najpierw z dzielenia, potem poprawka o pojedyncze – mierzenie po jednej było najdroższą częścią paska
+        if (int one = fm.horizontalAdvance(pad); one > 0) t += QString(qMax(0, (avail - fm.horizontalAdvance(t)) / one), pad);
+        while (t.endsWith(pad) && t.size() > lead.size() && fm.horizontalAdvance(t) > avail) t.chop(1);
         while (fm.horizontalAdvance(t + pad) <= avail) t += pad;
         o->text = t;
     }

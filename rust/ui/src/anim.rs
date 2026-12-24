@@ -162,6 +162,9 @@ pub fn wipe_split(tab: &QWidget, split: &QSplitter, last: &QWidget, pm: &QPixmap
     if let Some(old) = get_attr::<Tween>(&tab, "_wipe") { old.stop(false); }
     let t = Tween::new(&tab, step, ms, Some(Rc::new(fade))); set_attr(&tab, "_wipe", t.clone()); t.start(); ui_sound("split", 1.0, 0);
 }
+unsafe extern "C" { fn u_polish(_: P); }
+/// Liczy style widgetu i wszystkich jego dzieci, zanim będą widoczne.
+pub fn polish_all(w: &QWidget) { unsafe { u_polish(w.0) } }
 /// Widgety pojawiają się po kolei (miękkie wyłanianie). Pomija widgety ze stroną WWW w środku – efekt
 /// przezroczystości psułby ich rysowanie. W Pythonie domyślnie delay=40, gap=55, ms=260, pops=0.
 pub fn soft_reveal(widgets: &[QWidget], delay: i64, gap: i64, ms: i64, pops: f64) {
