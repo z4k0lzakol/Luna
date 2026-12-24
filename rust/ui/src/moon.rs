@@ -99,6 +99,17 @@ pub fn draw_disc_px(p: &QPainter, (cx, cy): (f64, f64), d: f64, angle: f64, px: 
     p.setRenderHint(QPainterE::RenderHint::SmoothPixmapTransform); p.drawPixmap_RectF_Pixmap_RectF(&rf(cx - s / 2.0, cy - s / 2.0, s, s), &pm, &QRectF::new_Rect(&pm.rect()));
 }
 
+/// Całkowite zaćmienie w kwadracie o boku `s` i środku (cx, cy): ciemna tarcza, fioletowa korona i jasny punkt na brzegu – znak okna prywatnego.
+pub fn draw_eclipse(p: &Pt, (cx, cy): (f64, f64), s: f64) {
+    let (r, big) = (s * 0.29, s / 2.0); let disc = |x: f64, y: f64, r: f64| p.drawEllipse(&rf(x - r, y - r, r * 2.0, r * 2.0));
+    let glow = |x: f64, y: f64, r: f64, st: &[(f64, QColor)]| { let g = QRadialGradient::new_PointF_f(&pf(x, y), r); for (a, c) in st { g.setColorAt(*a, c); } p.setBrush(&grad(&g)); disc(x, y, r); };
+    p.no_pen(); glow(cx, cy, big, &[(0.0, rgba(183, 155, 255, 0)), (r / big * 0.94, rgba(183, 155, 255, 0)), (r / big, rgba(183, 155, 255, 140)), (r / big * 1.28, rgba(111, 79, 184, 56)), (1.0, rgba(111, 79, 184, 0))]);
+    p.brush("#08060c"); disc(cx, cy, r);
+    let g = QLinearGradient::new_PointF_PointF(&pf(cx + r, cy - r), &pf(cx - r, cy + r)); for (a, c) in [(0.0, rgba(246, 240, 255, 255)), (0.5, rgba(183, 155, 255, 255)), (1.0, rgba(183, 155, 255, 64))] { g.setColorAt(a, &c); }
+    p.setPen_Pen(&QPen::new_Brush_f(&grad(&g), (s * 0.009).max(1.0))); p.setBrush(&QBrush::new()); disc(cx, cy, r);
+    let k = r * 0.7071; p.no_pen(); glow(cx + k, cy - k, r * 0.42, &[(0.0, rgba(255, 255, 255, 255)), (0.1, rgba(237, 227, 255, 204)), (0.38, rgba(217, 199, 255, 56)), (1.0, rgba(217, 199, 255, 0))]);
+}
+
 /// Miejsce na ekranie głównym: ramka, góra i dół zegara z datą, dół kafelków.
 pub struct MoonPlace { pub w: f64, pub h: f64, pub head_top: f64, pub head_bottom: f64, pub tiles_bottom: f64 }
 /// Rysuje Księżyc pod treścią ekranu głównego; `scale` – piksele ekranu na jednostkę rysowania.

@@ -176,6 +176,10 @@ QLineEdit#addr { background:#0e0e0e; border:1px solid #262626; border-radius:16p
 QLineEdit#addr:focus { border:1px solid #4a4a4a; }
 QLineEdit#search { border-radius:24px; padding:0 18px; font-size:16px; background:#1b1b1b; border:1px solid #2d2d2d; color:#e6e6e6; }
 QLineEdit#search:focus { border:1px solid #4a4a4a; }
+QLineEdit#privsearch { border-radius:24px; padding:0 18px; font-size:16px; background:#17111f; border:1px solid #3b2d54; color:#ececec; }
+QLineEdit#privsearch:focus { border:1px solid #7a62a8; }
+QLabel#privtitle { font-size:30px; font-weight:300; color:#ececec; }
+QLabel#privsub { font-size:14px; color:#a99dbd; }
 QLabel#homeclock { font-size:86px; font-weight:300; color:#f1f1f1; letter-spacing:-3px; }
 QToolButton#moonpick { background:transparent; border:1px solid #2a2a2a; border-radius:12px; padding:7px 7px 9px 7px; color:#a9a9a9; font-size:13px; }
 QToolButton#moonpick:hover { border-color:#4a4a4a; color:#e6e6e6; }

@@ -16,9 +16,9 @@ import '../adblock.dart';
 import '../link/manager.dart';
 import '../scripts.dart';
 import '../state.dart';
-import '../suggest.dart';
 import '../system.dart';
 import '../thumbs.dart';
+import 'address.dart';
 import 'common.dart';
 import 'devices.dart';
 import 'home.dart';
@@ -26,6 +26,7 @@ import 'lists.dart';
 import 'menu.dart';
 import 'page_tools.dart';
 import 'panel.dart';
+import 'private.dart';
 import 'tabs.dart';
 import 'updates.dart';
 import 'widgets.dart';
@@ -63,11 +64,6 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
   bool _editing = false;
   String? _editId;
   bool _afterEdit = false;   // klawiatura pola adresu jeszcze się chowa – strony czekają z powrotem do pełnego rozmiaru   // karta, do której trafi wpisany adres (w podziale – ta, której pole dotknięto)
-  final _addr = TextEditingController();
-  final _addrFocus = FocusNode();
-  List<Entry> _sugg = [];
-  List<String> _net = [];
-  Timer? _netT;
 
   final _find = <String, FindInteractionController>{};
   final _errors = <String, PageError>{};   // strona błędu Luny zamiast komunikatu systemowej przeglądarki
@@ -121,9 +117,6 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
     WidgetsBinding.instance.removeObserver(this);
     _findText.dispose();
     _sleepT?.cancel();
-    _netT?.cancel();
-    _addr.dispose();
-    _addrFocus.dispose();
     super.dispose();
   }
 
@@ -446,16 +439,18 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
   Widget _frame(TabData t, {bool bottomPane = false}) {
     final active = t.id == s.currentId;
     if (t.isHome) {
-      final home = HomeView(
+      void search() {
+        // w podziale: szukanie z ekranu nowej karty trafia do tej strony, a nie do drugiej (np. grającej muzyki)
+        if (_split && !active) s.activate(t.id);
+        _startEditing();
+      }
+
+      final home = t.private ? PrivateHome(s: s, onSearch: search) : HomeView(
           s: s,
           onOpen: (u) => _openIn(t, u),
           onSpaces: _spaces,
           onLater: () => _openTabs(segment: 1),
-          onSearch: () {
-            // w podziale: szukanie z ekranu nowej karty trafia do tej strony, a nie do drugiej (np. grającej muzyki)
-            if (_split && !active) s.activate(t.id);
-            _startEditing();
-          });
+          onSearch: search);
       if (!_split) return home;
       return Listener(
         onPointerDown: (_) {
@@ -692,23 +687,6 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
     await SystemNavigator.pop();
   }
 
-  void _typed(String v) {
-    setState(() => _sugg = s.suggest(v).take(3).toList());
-    _netT?.cancel();
-    // karta prywatna: wpisywany tekst nie wychodzi do wyszukiwarki, dopóki nie zostanie zatwierdzony
-    final private = (s.byId(_editId ?? '') ?? s.current).private;
-    if (!s.suggestNet || private || v.trim().length < 2 || v.contains('://')) {
-      if (_net.isNotEmpty) setState(() => _net = []);
-      return;
-    }
-    _netT = Timer(const Duration(milliseconds: 180), () async {
-      final sw = Stopwatch()..start();
-      final r = await netSuggestions(s.engine, v);
-      if (kPerf) debugPrint('LUNAPERF podpowiedzi ${sw.elapsedMilliseconds} ms (${r.length})');
-      if (mounted && _editing && _addr.text == v) setState(() => _net = r);
-    });
-  }
-
   void _go(String text) {
     final target = s.byId(_editId ?? '') ?? s.current;
     _stopEditing();
@@ -729,19 +707,12 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
     }
     final cur = s.current;
     _editId = cur.id;
-    _addr.text = cur.isHome ? '' : cur.url;
-    _addr.selection = TextSelection(baseOffset: 0, extentOffset: _addr.text.length);
-    setState(() {
-      _editing = true;
-      _sugg = [];
-      _net = [];
-    });
-    WidgetsBinding.instance.addPostFrameCallback((_) => _addrFocus.requestFocus());
+    setState(() => _editing = true);
   }
 
   void _stopEditing() {
     _afterEdit = true;
-    _addrFocus.unfocus();
+    FocusManager.instance.primaryFocus?.unfocus();
     setState(() => _editing = false);
   }
 
@@ -1323,80 +1294,29 @@ f();document.addEventListener('DOMContentLoaded',f);})();''');
       );
     }
     if (_editing) {
-      final list = (_sugg.isNotEmpty || _net.isNotEmpty)
-          ? Container(
-              margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-              constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * (top ? 0.6 : 0.45)),
-              decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(16), border: Border.all(color: C.border)),
-              child: ListView(shrinkWrap: true, padding: const EdgeInsets.symmetric(vertical: 4), reverse: !top, children: [
-                for (final q in _net)
-                  ListTile(
-                    dense: true,
-                    leading: const Icon(Icons.search, size: 18, color: C.muted),
-                    title: Text(q, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14.5)),
-                    trailing: IconButton(
-                      tooltip: 'Wstaw do pola',
-                      icon: Icon(top ? Icons.south_west : Icons.north_west, size: 16, color: C.muted),
-                      onPressed: () {
-                        _addr.text = '$q ';
-                        _addr.selection = TextSelection.collapsed(offset: _addr.text.length);
-                        _typed(_addr.text);
-                      },
-                    ),
-                    onTap: () => _go(q),
-                  ),
-                for (final e in _sugg)
-                  ListTile(
-                    dense: true,
-                    leading: SiteLetter(hostOf(e.url), size: 22),
-                    title: Text(e.title.isEmpty ? e.url : e.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    subtitle: Text(hostOf(e.url), style: const TextStyle(color: C.muted)),
-                    onTap: () {
-                      final target = s.byId(_editId ?? '') ?? s.current;
-                      _stopEditing();
-                      _openIn(target, e.url);
-                    },
-                  ),
-              ]),
-            )
-          : const SizedBox.shrink();
-      final field = Padding(
-        padding: EdgeInsets.fromLTRB(12, 8, 12, top ? 8 : 10),
-        child: Row(children: [
-          Expanded(
-            child: TextField(
-              controller: _addr,
-              focusNode: _addrFocus,
-              keyboardType: TextInputType.url,
-              textInputAction: TextInputAction.go,
-              autocorrect: false,
-              onChanged: _typed,
-              onSubmitted: _go,
-              style: const TextStyle(fontSize: 15),
-              decoration: InputDecoration(
-                hintText: _split ? 'Szukaj lub wpisz adres · $_editWhere' : 'Szukaj lub wpisz adres',
-                isDense: true,
-                filled: true,
-                fillColor: C.field,
-                prefixIcon: const Icon(Icons.search, size: 18, color: Color(0xFF8F8F8F)),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: const BorderSide(color: C.border2)),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: const BorderSide(color: C.border2)),
-                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: const BorderSide(color: Color(0xFF555555))),
-              ),
-            ),
-          ),
-          TextButton(onPressed: _stopEditing, child: const Text('Anuluj', style: TextStyle(color: C.text2))),
-        ]),
+      final t = s.byId(_editId ?? '') ?? cur;
+      return AddressEditor(
+        key: ValueKey('adres-${t.id}'),
+        s: s,
+        initial: t.isHome ? '' : t.url,
+        hint: _split ? 'Szukaj lub wpisz adres · $_editWhere' : 'Szukaj lub wpisz adres',
+        private: t.private,
+        top: top,
+        onGo: _go,
+        onOpen: (url) {
+          final target = s.byId(_editId ?? '') ?? s.current;
+          _stopEditing();
+          _openIn(target, url);
+        },
+        onCancel: _stopEditing,
       );
-      return Column(mainAxisSize: MainAxisSize.min, children: top ? [field, list] : [list, field]);
     }
 
     final shield = ValueListenableBuilder<int>(valueListenable: s.blocks, builder: (_, __, ___) => _shieldButton(cur));
     final address = Expanded(
       child: Material(
-        color: C.field,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15), side: const BorderSide(color: C.border2)),
+        color: cur.private ? P.field : C.field,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15), side: BorderSide(color: cur.private ? P.border : C.border2)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: _startEditing,
@@ -1404,6 +1324,10 @@ f();document.addEventListener('DOMContentLoaded',f);})();''');
             height: 46,
             child: Row(children: [
               const SizedBox(width: 14),
+              if (cur.private) ...[
+                const Icon(Icons.visibility_off_outlined, size: 16, color: P.accent, semanticLabel: 'Karta prywatna'),
+                const SizedBox(width: 8),
+              ],
               if (!cur.isHome) ...[
                 Icon(cur.url.startsWith('https') ? Icons.lock_outline : Icons.info_outline, size: 14, color: const Color(0xFF8F8F8F)),
                 const SizedBox(width: 8),
@@ -1499,7 +1423,7 @@ f();document.addEventListener('DOMContentLoaded',f);})();''');
           final cur = s.current;
           // okienko obrazu w obrazie: bardzo mały ekran – układ zostaje ten sprzed okienka, żeby strona (i film) nie wczytywały się od nowa
           _pip = LunaSystem.pip.value || MediaQuery.sizeOf(context).shortestSide < 300;
-          final o = _pip ? (_orient ?? Orientation.portrait) : MediaQuery.of(context).orientation;
+          final o = _pip ? (_orient ?? Orientation.portrait) : MediaQuery.orientationOf(context);
           _o = o;
           if (_orient != null && _orient != o) {
             for (final e in _ctls.entries) {   // wstecz i przewinięcie przechodzą do nowego widoku strony
@@ -1606,11 +1530,11 @@ f();document.addEventListener('DOMContentLoaded',f);})();''');
                         ? const SizedBox.shrink()
                         : GestureDetector(
                             onTap: () => setState(() => _barVisible = true),
-                            child: Container(
-                              height: MediaQuery.of(context).padding.bottom + 10,
+                            child: Builder(builder: (context) => Container(
+                              height: MediaQuery.paddingOf(context).bottom + 10,
                               alignment: Alignment.topCenter,
                               child: Container(margin: const EdgeInsets.only(top: 3), width: 36, height: 4, decoration: BoxDecoration(color: const Color(0xFF3A3A3A), borderRadius: BorderRadius.circular(2))),
-                            ),
+                            )),
                           ),
                   ),
                 ]),

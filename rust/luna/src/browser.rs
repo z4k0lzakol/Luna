@@ -101,7 +101,7 @@ impl Browser {
         // --- pasek narzędzi ---
         let tool = QWidget::new(); tool.setObjectName(b"tool"); let tl = QHBoxLayout::new_Widget(tool); tl.setContentsMargins(12, 8, 12, 8); tl.setSpacing(2);
         let (back, fwd, rel, home) = (btn("back", "Wstecz", 38), btn("forward", "Dalej", 38), btn("reload", "Odśwież", 38), btn("home", "Ekran główny", 38)); for x in [back, fwd, rel, home] { tl.addWidget(x); } tl.addSpacing(6);
-        let address = QLineEdit::new(); address.setObjectName(b"addr"); address.addAction_Icon_ActionPosition(&glyph_c("lock", "#7f7f7f"), QLineEditE::ActionPosition::LeadingPosition);
+        let address = QLineEdit::new(); address.setObjectName(b"addr"); if private { address.setStyleSheet("QLineEdit#addr { background:#17111f; border:1px solid #3b2d54; } QLineEdit#addr:focus { border:1px solid #7a62a8; }"); } address.addAction_Icon_ActionPosition(&glyph_c("lock", "#7f7f7f"), QLineEditE::ActionPosition::LeadingPosition);
         let chip = QToolButton::new_Widget(address); chip.setObjectName(b"engine"); hand(&chip); chip.setPopupMode(QToolButtonE::ToolButtonPopupMode::InstantPopup); chip.setToolButtonStyle(Qt::ToolButtonStyle::ToolButtonTextBesideIcon); chip.setIconSize(&QSize::new_i_i(18, 18));
         chip.setToolTip("Wybierz wyszukiwarkę"); chip.setMenu(QMenu::new_Widget(chip)); let inner = QHBoxLayout::new_Widget(address); inner.setContentsMargins(0, 0, 6, 0); inner.addStretch(); inner.addWidget(chip);
         chip.hide();   // jak w filmie: wybór wyszukiwarki jest w menu Luny (Wyszukiwarka) i w Ustawieniach

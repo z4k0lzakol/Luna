@@ -28,13 +28,20 @@ class! {
         pub rt: QTimer,
         /// Dokładne tło ramki po zakończeniu zmiany rozmiaru.
         pt: QTimer,
+        /// Okno prywatne: zaćmienie i krótka informacja zamiast zegara, kafelków i Księżyca.
+        pub private: Option<PrivateInfo>,
     }
 }
+/// Części ekranu okna prywatnego: miejsce na zaćmienie i trzy wiersze informacji.
+#[derive(Clone, Copy)] pub struct PrivateInfo { pub disc: QWidget, pub info: QWidget }
 fn clear_box() -> QWidget { let w = QWidget::new(); w.setObjectName(b"clear"); w }
 fn single(parent: &QObject) -> QTimer { let t = QTimer::new_Object(parent); t.setSingleShot(true); t }
 
 impl HomePage {
-    pub fn new(store: &Store) -> HomePage {
+    pub fn new(store: &Store) -> HomePage { HomePage::build(store, false) }
+    /// Ekran główny karty w oknie prywatnym.
+    pub fn private(store: &Store) -> HomePage { HomePage::build(store, true) }
+    fn build(store: &Store, private: bool) -> HomePage {
         let w = sub_widget("HomePage", Nil);
         let outer = QHBoxLayout::new_Widget(w); outer.setContentsMargins(24, 0, 24, 0);
         let content = clear_box(); content.setMaximumWidth(940);
@@ -44,7 +51,11 @@ impl HomePage {
         // nagłówek jak w filmie pokazowym: duży, cienki zegar i data (zmieniające się podpisy nie są wyświetlane)
         let headbox = clear_box(); let hb = QVBoxLayout::new_Widget(headbox); hb.setContentsMargins(0, 10, 0, 0); hb.setSpacing(0);
         let big = |name: &[u8]| { let l = QLabel::new(); l.setObjectName(name); l.setAlignment(Al::AlignCenter); hb.addWidget(l); l };
-        let clock = big(b"homeclock"); let date = big(b"homedate");
+        let disc = clear_box(); if private {
+            disc.setFixedHeight(200); hb.addWidget(disc); hb.addSpacing(6); let t = big(b"privtitle"); t.setText("Okno prywatne"); hb.addSpacing(8);
+            big(b"privsub").setText("Gdy zamkniesz ostatnie okno prywatne, Luna zapomni, co tu było.");
+        }
+        let clock = big(b"homeclock"); let date = big(b"homedate"); if private { clock.hide(); date.hide(); }
         lay.addStretch_i(1);   // treść wyśrodkowana w pionie, jak w filmie
         lay.addWidget(headbox); lay.addSpacing(30);
 
@@ -71,6 +82,15 @@ impl HomePage {
         grid.setContextMenuPolicy(Qt::ContextMenuPolicy::CustomContextMenu);
         grid.setWordWrap(true); QListView(grid.0).setSpacing(6);
         lay.addWidget_Widget_i_AlignmentFlag(grid, 0, Al::AlignHCenter);
+        let private = private.then(|| {
+            grid.hide(); let info = clear_box(); let v = QVBoxLayout::new_Widget(info); v.setContentsMargins(0, 0, 0, 0); v.setSpacing(12);
+            for (icon, name, text) in [("private", "Znika", "historia, wpisane frazy, ciasteczka i logowania"), ("download", "Zostaje", "pobrane pliki i dodane zakładki"), ("eye", "Nadal widoczne", "strony i dostawca internetu widzą Twoje połączenie")] {
+                let row = clear_box(); let h = QHBoxLayout::new_Widget(row); h.setContentsMargins(0, 0, 0, 0); h.setSpacing(12);
+                let i = QLabel::new(); i.setPixmap(&glyph_c(icon, "#d9c7ff").pixmap_i_i(18, 18)); i.setFixedSize_i_i(18, 18); h.addWidget(i);
+                let t = QLabel::new_s(&format!("<span style='color:#ececec;font-weight:500'>{name}:</span> {text}")); t.setObjectName(b"privsub"); h.addWidget(t); h.addStretch(); v.addWidget(row);
+            }
+            lay.addWidget_Widget_i_AlignmentFlag(info, 0, Al::AlignHCenter); PrivateInfo { disc, info }
+        });
         lay.addStretch_i(1);
 
         let seg_box = clear_box(); let seg = QHBoxLayout::new_Widget(seg_box); seg.setContentsMargins(0, 0, 0, 0); seg.setSpacing(6); let sg = QButtonGroup::new_Object(w); let mut seg_btns = vec![];
@@ -91,7 +111,8 @@ impl HomePage {
         grid.viewport().setAutoFillBackground(false); recent.viewport().setAutoFillBackground(false);
 
         let me = HomePage::make(w, Signal::new(), store.clone(), headbox, clock, date, single(&w), search, count, grid, recent, seg_btns,
-            RefCell::new(store.settings.get("home_list").s_or("recent")), RefCell::default(), RefCell::default(), Cell::new(false), single(&w), single(&w));
+            RefCell::new(store.settings.get("home_list").s_or("recent")), RefCell::default(), RefCell::default(), Cell::new(false), single(&w), single(&w), private);
+        if private.is_some() { search.setObjectName(b"privsearch"); }
         me.pt.on_timeout(move || w.update()); me.ct.on_timeout(bind!(me, | | me.tick_clock())); me.tick_clock();
         search.on_returnPressed(bind!(me, | | me.do_search())); add.on_clicked(bind!(me, |_| me.add_dialog()));
         grid.on_itemClicked(bind!(me, |it| me.tile_clicked(&it))); grid.on_customContextMenuRequested(bind!(me, |p| me.menu(&p)));
@@ -132,7 +153,12 @@ impl HomePage {
     /// (do odświeżenia, zegar chodzi) – testy
     #[doc(hidden)] pub fn test_state(&self) -> (bool, bool) { (self.dirty.get(), self.ct.isActive()) }
 
-    fn paint(&self) { self.paint_pane(); self.paint_moon(); }
+    fn paint(&self) { if let Some(x) = &self.private { return self.paint_private(x); } self.paint_pane(); self.paint_moon(); }
+    /// Okno prywatne: ciemnofioletowa ramka i całkowite zaćmienie nad nagłówkiem.
+    fn paint_private(&self, x: &PrivateInfo) {
+        let p = Pt::aa(&*self.w); let r = rf(0.5, 0.5, self.w.width() as f64 - 1.0, self.w.height() as f64 - 1.0); p.setPen_Pen(&pen(&col("#241b33"), 1.0)); p.setBrush(&brush("#0c0911")); p.drawRoundedRect(&r, 12.0, 12.0);
+        let c = x.disc.mapTo(self.w, &QPoint::new_i_i(x.disc.width() / 2, x.disc.height() / 2)); draw_eclipse(&p, (c.x() as f64, c.y() as f64), x.disc.height() as f64);
+    }
     /// Księżyc wybrany w Ustawienia → Wygląd; bez niego nic się nie rysuje.
     fn paint_moon(&self) {
         let look = moon_look(); let bright = look.kind == "behind"; if get_attr::<bool>(&self.date, "jasna").is_some_and(|x| *x) != bright {   // data na tle tarczy musi być jaśniejsza; styl zmienia się po malowaniu
@@ -175,7 +201,7 @@ impl HomePage {
     fn shown(&self, e: &QShowEvent) {
         self.w.base_showEvent(*e); self.tick_clock();
         // wejście jak w filmie: zegar, wyszukiwarka i aplikacje wyłaniają się po kolei
-        soft_reveal(&[self.headbox, QWidget(self.search.0), QWidget(self.grid.0)], 0, 80, 420, 0.45);
+        soft_reveal(&[self.headbox, QWidget(self.search.0), self.private.map_or(QWidget(self.grid.0), |x| x.info)], 0, 80, 420, 0.45);
         if self.dirty.get() { self.refresh(); } else if *self.list_mode.borrow() != "recent" { self.fill_list(); }   // zamknięte karty i lista do przeczytania zmieniają się poza ekranem głównym
     }
 
@@ -221,7 +247,7 @@ impl HomePage {
 
     pub fn refresh(&self) {
         self.dirty.set(false);
-        self.search.setPlaceholderText("Szukaj lub wpisz adres");
+        self.search.setPlaceholderText(if self.private.is_some() { "Szukaj prywatnie lub wpisz adres" } else { "Szukaj lub wpisz adres" });
         let items = self.store.items(); let n = items.len() as i64;
         self.count.setText(&format!("{n} {}", plural(n)));
         self.grid.blockSignals(true); self.grid.clear();
@@ -246,6 +272,7 @@ impl HomePage {
         self.fit_grid();
         self.w.base_resizeEvent(*e);   // pole wyszukiwania: szerokie, ale z marginesem po bokach
         self.search.setFixedWidth(((self.w.width() as f64 * 0.86) as i64).clamp(320, 560));
+        if let Some(x) = &self.private { x.disc.setFixedHeight((self.w.height() - 330).clamp(90, 220)); }   // niskie okno: mniejsza tarcza, treść się mieści
     }
     fn do_search(&self) { let t = self.search.text(); let t = strip(&t); if !t.is_empty() { self.opened.emit(t.into()); self.search.clear(); } }
     /// Po przeciągnięciu kafelka: nowa kolejność trafia do pliku.
