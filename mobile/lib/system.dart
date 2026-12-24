@@ -24,8 +24,10 @@ class LunaSystem {
     });
   }
 
+  @visibleForTesting
+  static bool testing = false;   // test: kanał systemu działa też poza telefonem
   static Future<T?> _call<T>(String m, [Map<String, dynamic>? a]) async {
-    if (!Platform.isAndroid) return null;
+    if (!Platform.isAndroid && !testing) return null;
     try {
       return await _ch.invokeMethod<T>(m, a);
     } catch (e) {
@@ -40,6 +42,18 @@ class LunaSystem {
 
   /// Ciasteczka i dane stron z kart prywatnych (osobny profil) – do usunięcia po zamknięciu ostatniej i przy starcie.
   static Future<void> clearPrivate() => _call('clearPrivate');
+
+  /// Położenie telefonu: {lat, lon, name, admin, country} albo {error: denied | off | failed}. Pierwsze użycie pokazuje pytanie systemu.
+  static Future<Map?> locate(String lang) => _call<Map>('locate', {'lang': lang});
+
+  /// Zgoda systemu na lokalizację (dla stron); pyta, jeśli jeszcze nie było odpowiedzi.
+  static Future<bool> allowLocation() async => (await _call<bool>('allowLocation')) ?? false;
+
+  /// Ustawienia systemu dla Luny (zgody).
+  static Future<void> openAppSettings() => _call('appSettings');
+
+  /// Język stron (Accept-Language i navigator.languages); pusta lista – jak w telefonie.
+  static Future<void> setLanguages(List<String> tags) => _call('languages', {'tags': tags});
 
   /// Link intent:// – otwiera aplikację; zwraca adres zastępczy, gdy aplikacji nie ma.
   static Future<String?> openIntent(String url) => _call<String>('openIntent', {'url': url});

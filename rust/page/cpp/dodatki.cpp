@@ -67,3 +67,4 @@ E void* p_quiet_view(void* prof) {
     auto* v = new QWebEngineView; v->setAttribute(Qt::WA_DontShowOnScreen); v->setAttribute(Qt::WA_ShowWithoutActivating); v->setAttribute(Qt::WA_QuitOnClose, false); v->setWindowFlags(Qt::Tool | Qt::FramelessWindowHint | Qt::WindowDoesNotAcceptFocus);
     auto* p = new P_Quiet((QWebEngineProfile*)prof, v); p->setAudioMuted(true); QObject::connect(p, &QWebEnginePage::certificateError, p, [](QWebEngineCertificateError e) { e.rejectCertificate(); }); v->setPage(p); v->resize(1280, 900); v->show(); return reg(v);
 }
+E void p_accept(void* prof, const char* s, size_t n) { ((QWebEngineProfile*)prof)->setHttpAcceptLanguage(QString::fromUtf8(s, (qsizetype)n)); }

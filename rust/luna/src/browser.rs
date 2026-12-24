@@ -192,6 +192,7 @@ impl Browser {
         let up = updater(); up.result.connect(w, bind!(me, |s| me.on_update_result(&s)));
         if p && can_self_install() && !st.get("install_never").truthy() && !smoke() { self.later(2500, |me| me.offer_install()); }
         if p && cfg!(windows) && st.get("tour_seen").truthy() && !st.get("default_asked").truthy() && welcome { self.later(25000, |me| me.offer_default_browser()); }   // raz: propozycja domyślnej przeglądarki
+        if p && welcome && !smoke() { if self.store.geo_on() { self.later(2500, |me| me.store.locate(|_| {})); } else if !st.get("geo_asked").truthy() { self.later(6000, |me| me.ask_location()); } }
         if p && !st.get("tour_seen").truthy() && welcome { self.later(900, |me| me.show_tour()); }   // przewodnik po Lunie – raz
         else if p && !st.get("onboarded").truthy() { st.set("onboarded", true); self.store.save_soon(); }
         if p && up.available() { let id = up.news.connect(w, bind!(me, |(c, h)| me.startup_news(&c, &h))); self.s.news_id.set(id); self.later(3000, |me| updater().changes_since(&me.store.settings.get("seen_head").s(), 5)); }   // po aktualizacji: „Co nowego” (raz na wersję)
@@ -212,6 +213,21 @@ impl Browser {
         let st = &self.store.settings; if st.get("default_asked").truthy() || is_default_browser() { return; } if SIDE_BY_SIDE { return; }   // dodatkowa wersja nie zmienia domyślnej przeglądarki
         st.set("default_asked", true); self.store.save_soon();
         self.notice().ask("Ustawić Lunę jako domyślną przeglądarkę? Linki z poczty i komunikatorów otworzą się w Lunie.", vec![("Ustaw jako domyślną".into(), Some(Rc::new(|| { make_default_browser(); })), true), ("Nie teraz".into(), None, false)], "app");
+    }
+    /// Raz: czy Luna może korzystać z położenia urządzenia. Po zgodzie pyta jeszcze system.
+    pub fn ask_location(&self) {
+        let st = &self.store.settings; if st.get("geo_asked").truthy() { return; }
+        if !st.get("tour_seen").truthy() || self.notice().asking() { return self.later(15000, |me| me.ask_location()); }   // najpierw przewodnik i ważniejsze pytania
+        st.set("geo_asked", true); self.store.save_soon();
+        self.notice().ask("Użyć lokalizacji tego komputera? Luna dobierze do niej pogodę, region wyszukiwarki i porę nocnego światła.", vec![("Użyj lokalizacji".into(), self.act_fn(|b| b.use_location()), true), ("Nie teraz".into(), None, false)], "pin");
+    }
+    pub fn use_location(&self) {
+        self.store.set_geo(true); self.notice().info("Ustalam lokalizację…", 25000, "pin"); let me = self;
+        self.store.locate(bind!(me, |r| { let n = me.notice(); match r {
+            Located::Ok => n.info(&format!("Lokalizacja: {}, {}.", me.store.geo_place().get("name").s(), country_name(&country())), 5000, "pin"),
+            Located::Denied => { me.store.set_geo(false); n.ask("System nie pozwala Lunie na lokalizację. Włączysz ją w ustawieniach prywatności systemu.", vec![("Otwórz ustawienia".into(), Some(Rc::new(open_location_settings)), true), ("Zamknij".into(), None, false)], "pin"); }
+            Located::Failed => n.info("Nie udało się ustalić lokalizacji. Pogoda użyje przybliżonego miejsca.", 6000, "pin"),
+        } }));
     }
     pub fn show_tour(&self) { if self.w.isVisible() { LunaTour::open(&self.br()); } }
     pub fn show_welcome(&self) { WelcomeWizard::open(&self.br()); }

@@ -12,12 +12,12 @@ const _ddg = 'https://duckduckgo.com/ac/?type=list&q=';
 
 final _client = HttpClient()..connectionTimeout = const Duration(seconds: 4);
 
-Future<List<String>> netSuggestions(String engine, String q) async {
+Future<List<String>> netSuggestions(String engine, String q, {String params = ''}) async {
   q = q.trim();
   if (q.length < 2) return [];
   final base = _endpoints[engine] ?? _ddg;
   try {
-    final req = await _client.getUrl(Uri.parse(base + Uri.encodeQueryComponent(q)));
+    final req = await _client.getUrl(Uri.parse(base + Uri.encodeQueryComponent(q) + params));
     final res = await req.close().timeout(const Duration(seconds: 4));
     if (res.statusCode != 200) return [];
     final body = jsonDecode(await res.transform(utf8.decoder).join());

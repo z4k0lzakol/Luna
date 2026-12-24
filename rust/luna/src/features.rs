@@ -24,6 +24,7 @@ impl Browser {
     }
     /// Włącza/wyłącza moduły zgodnie z przełącznikami (wyłączone nie zajmują zasobów).
     pub fn apply_features(&self) {
+        luna_page::refresh_language();
         let (f, u) = (|n: &str| self.feature(n), &self.ui); let on = f("shortcuts"); for s in self.s.shortcuts.borrow().iter() { s.setEnabled(on); }
         let ai = f("assistant"); u.ai.setVisible(ai); if !ai { self.ai().w.hide(); self.ai().release(); } if !f("webapps") { self.apps().w.hide(); self.apps().release(); }
         u.ws_btn.setVisible(false);   // jak w filmie: przestrzenie robocze są w menu Luny i w menu karty

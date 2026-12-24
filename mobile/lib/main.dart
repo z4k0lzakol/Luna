@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 import 'adblock.dart';
+import 'region.dart';
 import 'state.dart';
 import 'system.dart';
 import 'ui/browser.dart';
@@ -25,6 +26,7 @@ Future<void> main() async {
   if (const bool.fromEnvironment('LUNA_PERF')) _perf();
   final s = LunaState();
   await s.load();
+  await applyLanguage(s);   // przed pierwszą stroną
   // stan stron z poprzedniego uruchomienia (wstecz, przewinięcie) – przed pierwszym widokiem strony
   await PageStates.instance.load({for (final t in s.tabs) if (!t.private) t.id});
   var ua = '';
@@ -66,6 +68,7 @@ class _LunaAppState extends State<LunaApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (!_guide) _place();
   }
 
   @override
@@ -74,10 +77,16 @@ class _LunaAppState extends State<LunaApp> with WidgetsBindingObserver {
     super.dispose();
   }
 
+  /// Lokalizacja: raz pytanie systemu, potem ciche odświeżanie. Chwilę po starcie, żeby nie opóźniać pierwszego ekranu.
+  void _place() => Future.delayed(const Duration(seconds: 2), () {
+        if (mounted && !const bool.fromEnvironment('LUNA_SKIP_GUIDE')) Place.askOnce(widget.s);
+      });
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       widget.s.markActive();
+      if (!_guide) Place.refresh(widget.s);
       Updater.instance.resumed();   // nowa wersja: ponowne sprawdzenie albo propozycja instalacji
     } else if (state == AppLifecycleState.paused) {
       widget.s.flush();   // system może zamknąć Lunę w tle bez ostrzeżenia
@@ -97,6 +106,7 @@ class _LunaAppState extends State<LunaApp> with WidgetsBindingObserver {
                 widget.s.guideDone = true;
                 widget.s.changed();
                 setState(() => _guide = false);
+                _place();
               })
             : BrowserScreen(s: widget.s, userAgent: widget.userAgent, onGuide: () => setState(() => _guide = true)),
       );

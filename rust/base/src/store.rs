@@ -290,7 +290,7 @@ impl Store {
         dict! {"week" => days.iter().filter(|x| mon <= x.0 && x.0 <= t).count(), "month" => days.iter().filter(|x| iso(x.0).starts_with(&m)).count(), "total" => days.len(), "acts" => acts}
     }
 
-    // --- pogoda (Open-Meteo; lokalizacja z IP albo wybrane miasto) ---
+    // --- pogoda (Open-Meteo; wybrane miasto, położenie urządzenia albo przybliżone z IP) ---
     fn get_json(&self, url: &str, cb: impl Fn(V) + 'static) {
         let r = self.nam.get(&Self::request(url, 8000));
         r.on_finished(move || { let d = r.readAll(); r.deleteLater(); cb(std::str::from_utf8(&d).ok().and_then(json_loads).unwrap_or_default()); });
@@ -302,7 +302,12 @@ impl Store {
             if let (Some(la), Some(lo), Some(n)) = (key(&c, "lat"), key(&c, "lon"), key(&c, "name")) { self.forecast(&la, &lo, n.text() + &if reg.truthy() { format!(" · {}", reg.text()) } else { String::new() }); }
             return;
         }
+        let p = self.geo_place(); if p.has("lat") { let n = p.get("name").s(); *self.weather_auto.borrow_mut() = n.clone(); self.forecast(&p.get("lat"), &p.get("lon"), n); return; }   // położenie urządzenia
         self.get_json("https://ipwho.is/", bind!(me, |j| me.geo_done(&j)));
+    }
+    /// Miejscowość i kraj dla (zaokrąglonych) współrzędnych – Photon (OpenStreetMap).
+    pub(crate) fn place_name(&self, lat: f64, lon: f64, cb: impl Fn(Dict) + 'static) {
+        self.get_json(&format!("https://photon.komoot.io/reverse?lat={lat}&lon={lon}&layer=city&radius=30&limit=1"), move |j| cb(parse_place(&j, lat, lon)));
     }
     fn set_weather(&self, d: Dict) { let old = self.weather.replace(d); drop(old); }
     fn geo_done(&self, j: &V) {
@@ -319,10 +324,10 @@ impl Store {
     /// żeby dało się rozróżnić miejscowości o tej samej nazwie (np. dwa Olsztyny).
     pub fn find_cities(&self, query: &str, cb: impl Fn(Vec<Dict>) + 'static) {
         let q = String::from_utf8_lossy(&QUrl::toPercentEncoding(query)).into_owned();
-        self.get_json(&format!("https://geocoding-api.open-meteo.com/v1/search?name={q}&count=10&language=pl&format=json"), move |j| cb(city_results(&j)));
+        self.get_json(&format!("https://geocoding-api.open-meteo.com/v1/search?name={q}&count=10&language={}&format=json", language()), move |j| cb(city_results(&j)));
     }
-    /// Pogoda dla przybliżonej lokalizacji (z adresu IP) – odświeża się sama po zmianie miejsca.
-    pub fn auto_city(&self) { self.settings.pop("weather_city"); self.save_settings(); self.fetch_weather(); }
+    /// Pogoda dla położenia urządzenia, a bez zgody na nie – dla przybliżonego miejsca z adresu IP – odświeża się sama po zmianie miejsca.
+    pub fn auto_city(&self) { self.settings.pop("weather_city"); self.save_settings(); if self.geo_on() { let me = self.clone(); self.locate(move |r| if r != Located::Ok { me.fetch_weather(); }); } else { self.fetch_weather(); } }
     pub fn set_city(&self, c: &Dict) {
         self.settings.set("weather_city", dict! {"name" => c.get("name"), "region" => if c.has("region") { c.get("region") } else { "".into() }, "lat" => c.get("lat"), "lon" => c.get("lon")});
         self.save_settings(); self.fetch_weather();

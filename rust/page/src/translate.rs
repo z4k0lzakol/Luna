@@ -1,7 +1,7 @@
 //! Tłumaczenie całej strony: tekst zbiera skrypt w świecie aplikacji (niewidoczny dla strony, bez CSP), tłumaczy Luna przez sieć
 //! Qt, wynik wraca do tych samych węzłów tekstu; oryginał można przywrócić. Do tego okienko tłumaczenia zaznaczenia i kod QR.
 use crate::*;
-use luna_base::{Store, is_space, json_dumps, json_loads, quote, strip, txt};
+use luna_base::{Store, is_space, json_dumps, json_loads, language, quote, strip, txt};
 use luna_core::{qt::*, *};
 use luna_secure::bookmarks::unescape;
 use luna_ui::{lbl, lbl_wrap, primary, subclass, DlgOpts, LunaDialog};
@@ -22,7 +22,7 @@ pub fn lang_name(code: &str) -> String {
 }
 /// Języki (kod, nazwa) w kolejności nazw bez polskich znaków – jak na listach wyboru.
 pub fn langs_sorted() -> Vec<(String, String)> { let mut v: Vec<_> = txt::LANGS().d().items().into_iter().map(|(k, n)| (k.to_string(), n.s())).collect(); v.sort_by_cached_key(|x| fold(&x.1)); v }
-pub fn translate_target(store: &Store) -> String { let c = store.settings.get("translate_target").s(); if txt::LANGS().d().has(&c) { c } else { "pl".into() } }
+pub fn translate_target(store: &Store) -> String { let c = store.settings.get("translate_target").s(); if txt::LANGS().d().has(&c) { c } else { language() } }
 
 /// Tłumaczy listę tekstów (dowolny język źródłowy) → cb(lista albo None, wykryty kod).
 pub fn translate_texts(store: &Store, texts: &[String], target: &str, cb: impl Fn(Option<Vec<Option<String>>>, String) + 'static) -> QNetworkReply {

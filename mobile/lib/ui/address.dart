@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../state.dart';
+import '../region.dart';
 import '../suggest.dart';
 import 'common.dart';
 import 'private.dart';
@@ -77,7 +78,7 @@ class _AddressEditorState extends State<AddressEditor> {
     _netT?.cancel();
     if (net) return;
     _netT = Timer(const Duration(milliseconds: 180), () async {
-      final r = await netSuggestions(widget.s.engine, v);
+      final r = await netSuggestions(widget.s.engine, v, params: searchParams(widget.s.engine, languageOf(widget.s), countryOf(widget.s)));
       if (mounted && _addr.text == v && (r.isNotEmpty || _net.isNotEmpty)) setState(() => _net = r);
     });
   }

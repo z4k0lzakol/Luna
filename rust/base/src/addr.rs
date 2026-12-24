@@ -32,7 +32,7 @@ pub fn normalize(text: &str) -> String {
     if let Some(a) = app_match(text) { return a.1; }
     if text.contains("://") || KEEP.is_match(text) { return text.into(); }
     if LOCAL.is_match(text) { return format!("http://{text}"); }   // serwer na tym komputerze albo „nazwa:port” w sieci domowej – to adres, nie szukanie
-    if text.contains(' ') || !text.contains('.') { return txt::ENGINES().get(&current_engine()).s() + &String::from_utf8_lossy(&QUrl::toPercentEncoding(text)); }
+    if text.contains(' ') || !text.contains('.') { return search_url(&String::from_utf8_lossy(&QUrl::toPercentEncoding(text))); }
     format!("https://{text}")
 }
 

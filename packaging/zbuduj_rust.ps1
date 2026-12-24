@@ -17,7 +17,7 @@ $kod = $LASTEXITCODE; $ErrorActionPreference = $stary; if ($kod -ne 0) { throw "
 
 New-Item -ItemType Directory $Cel | Out-Null
 Copy-Item "$Budowa\release\luna.exe" "$Cel\Luna.exe"
-& "$Qt\bin\windeployqt.exe" --release --no-compiler-runtime --no-system-d3d-compiler --no-opengl-sw --skip-plugin-types qmltooling,generic,position --translations pl,en "$Cel\Luna.exe" | Out-Null
+& "$Qt\bin\windeployqt.exe" --release --no-compiler-runtime --no-system-d3d-compiler --no-opengl-sw --skip-plugin-types qmltooling,generic --translations pl,en "$Cel\Luna.exe" | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "windeployqt nie powiodl sie ($LASTEXITCODE)" }
 
 # Visual C++ obok programu: bez tego Luna nie ruszy na Windows bez pakietu redystrybucyjnego
@@ -40,6 +40,6 @@ foreach ($p in ($meta.packages | Where-Object { $_.source } | Sort-Object name, 
 if ($ile -lt 20) { throw "Nie udalo sie zebrac licencji bibliotek ($ile)" }
 [IO.File]::WriteAllText("$Cel\LICENCJE-SKLADNIKOW.txt", $t.ToString())
 
-foreach ($p in "Qt6WebEngineCore.dll", "QtWebEngineProcess.exe", "platforms\qwindows.dll", "resources\icudtl.dat", "tls\qschannelbackend.dll", "vcruntime140.dll", "msvcp140.dll") { if (-not (Test-Path "$Cel\$p")) { throw "W gotowym folderze brakuje $p" } }
+foreach ($p in "Qt6WebEngineCore.dll", "QtWebEngineProcess.exe", "platforms\qwindows.dll", "resources\icudtl.dat", "tls\qschannelbackend.dll", "position\qtposition_winrt.dll", "vcruntime140.dll", "msvcp140.dll") { if (-not (Test-Path "$Cel\$p")) { throw "W gotowym folderze brakuje $p" } }
 $mb = [math]::Round((Get-ChildItem $Cel -Recurse -File | Measure-Object Length -Sum).Sum / 1MB)
 Write-Host "Gotowe: $Cel ($mb MB), wersja $((Get-Item "$Cel\Luna.exe").VersionInfo.FileVersion)"

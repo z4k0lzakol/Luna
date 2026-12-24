@@ -1,6 +1,6 @@
 //! Profile silnika stron: główny, kontenery, prywatny; skrypty Luny, pamięć, słowniki pisowni.
 use crate::*;
-use luna_base::{Store, dict_dir, focus_active, paths, txt};
+use luna_base::{Store, accept_language, dict_dir, focus_active, paths, txt};
 use luna_core::{qt::*, *};
 use luna_secure::{base_domain, util::random};
 use regex::Regex;
@@ -89,7 +89,7 @@ fn setup_profile(p: &QWebEngineProfile, base: Option<&Path>) {
     for a in [SCROLL_ANIMATOR, DNS_PREFETCH, CANVAS_2D, FULLSCREEN, SCREEN_CAPTURE, PLUGINS, PDF_VIEWER] { p.settings().setAttribute(a, true); }
     apply_bfcache(p);   // błyskawiczne „Wstecz” – przełącznik w Funkcjach (pamięć vs. szybkość cofania)
     if base.is_some() { p.setHttpCacheMaximumSize(300 * 1024 * 1024); }
-    apply_spellcheck(p);
+    apply_spellcheck(p); apply_language(p);
     // decyzje o uprawnieniach zapamiętane na dysku (okno prywatne: tylko w pamięci); powiadomienia stron
     use QWebEngineProfileE::PersistentPermissionsPolicy as Pol;
     p.setPersistentPermissionsPolicy(if base.is_some() { Pol::StoreOnDisk } else { Pol::StoreInMemory });
@@ -118,6 +118,14 @@ pub fn low_memory() -> bool {
         unsafe { GlobalMemoryStatusEx(&mut m) }.is_ok() && (m.dwMemoryLoad >= 85 || (m.ullAvailPhys as f64) < 1.5 * 1073741824.0)
     }
     #[cfg(not(windows))] { false }
+}
+
+// --- język stron (Accept-Language i navigator.languages) ---
+pub fn apply_language(p: &QWebEngineProfile) { set_accept_language(p, &accept_language()); }
+/// Po zmianie języka, regionu albo położenia: wszystkie profile; otwarte strony biorą nowy język po odświeżeniu.
+pub fn refresh_language() {
+    thread_local! { static LAST: RefCell<String> = RefCell::default(); }
+    let l = accept_language(); if LAST.with(|x| *x.borrow() == l) { return; } for p in all_profiles() { apply_language(&p); } LAST.with(|x| *x.borrow_mut() = l);
 }
 
 // --- sprawdzanie pisowni (polski + angielski): czerwone podkreślenia i podpowiedzi pod prawym przyciskiem myszy ---

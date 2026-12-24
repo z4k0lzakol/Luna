@@ -422,8 +422,35 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
         },
         onDownloadStartRequest: (c, r) => _download(t, r.url.toString(),
             disposition: r.contentDisposition, mime: r.mimeType, name: r.suggestedFilename, ua: r.userAgent),
+        onGeolocationPermissionsShowPrompt: (c, origin) async => GeolocationPermissionShowPromptResponse(origin: origin, allow: await _askPlace(t, origin), retain: false),
         onPermissionRequest: (c, r) async => PermissionResponse(resources: r.resources, action: PermissionResponseAction.DENY),
       );
+
+  /// Strona prosi o lokalizację. Decyzja zostaje dla tej strony, z karty prywatnej – nie.
+  Future<bool> _askPlace(TabData t, String origin) async {
+    final host = Uri.tryParse(origin)?.host ?? origin;
+    var ok = t.private ? null : s.geoSites[host];
+    if (ok == null) {
+      if (!mounted || s.currentId != t.id && s.splitId != t.id) return false;   // karta w tle nie wyskakuje z pytaniem
+      ok = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+                backgroundColor: C.sheet,
+                title: const Text('Udostępnić lokalizację?'),
+                content: Text('$host chce wiedzieć, gdzie jesteś.'),
+                actions: [
+                  TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Nie')),
+                  TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Udostępnij')),
+                ],
+              ));
+      if (ok == null) return false;   // okno zamknięte bez odpowiedzi – strona może zapytać ponownie
+      if (!t.private) {
+        s.geoSites[host] = ok;
+        s.changed();
+      }
+    }
+    return ok && await LunaSystem.allowLocation();
+  }
 
   Future<void> _thumb(String id) async {
     final c = _ctls[id];

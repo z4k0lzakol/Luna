@@ -4,7 +4,7 @@ use std::{env, fs, path::Path};
 
 const MODS: [&str; 14] = ["Core", "Gui", "Widgets", "Network", "Svg", "Multimedia", "PrintSupport", "WebEngineCore", "WebEngineWidgets", "Positioning", "WebChannel", "Qml", "Quick", "OpenGL"];
 /// Moduły, z którymi łączy się program (pozostałe dociąga samo Qt).
-const LINK: usize = 9;
+const LINK: usize = 10;
 
 pub fn qt() -> String {
     println!("cargo:rerun-if-env-changed=QT_DIR");

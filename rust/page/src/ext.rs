@@ -4,7 +4,7 @@ use luna_core::{qt::*, *};
 
 unsafe extern "C" {
     fn p_page(_: P, _: P) -> P; fn p_dialog(_: P, _: P, _: Cr, _: Dr); fn p_url_eq(_: P, _: P) -> i32; fn p_render_gone(_: P, _: P, _: Cb, _: Dr); fn p_menu_request(_: P) -> P;
-    fn p_media_rows(_: P, _: i32) -> P; fn p_media_select(_: P, _: i32, _: i32); fn p_downloads_dir() -> P; fn p_wait(_: i32); fn p_send(_: P, _: P) -> i32; fn p_download(_: P, _: P); fn p_texts(_: P, _: i32) -> P; fn p_press(_: P, _: *const u8, _: usize) -> i32; fn p_delete(_: P); fn p_track(_: P); fn p_frames(_: P) -> P; fn p_dead(_: P) -> i32;
+    fn p_media_rows(_: P, _: i32) -> P; fn p_media_select(_: P, _: i32, _: i32); fn p_downloads_dir() -> P; fn p_wait(_: i32); fn p_send(_: P, _: P) -> i32; fn p_download(_: P, _: P); fn p_texts(_: P, _: i32) -> P; fn p_press(_: P, _: *const u8, _: usize) -> i32; fn p_delete(_: P); fn p_accept(_: P, _: *const u8, _: usize); fn p_track(_: P); fn p_frames(_: P) -> P; fn p_dead(_: P) -> i32;
 }
 /// Śledzi życie obiektu (widoki, strony, profile) – patrz `living`.
 pub(crate) fn track(o: &QObject) { if !o.0.is_null() { unsafe { p_track(o.0) } } }
@@ -16,6 +16,7 @@ pub fn url_eq(a: &QUrl, b: &QUrl) -> bool { unsafe { p_url_eq(a.0, b.0) != 0 } }
 pub(crate) fn new_page(prof: &QWebEngineProfile, parent: impl Ptr<QObject>) -> QWebEnginePage { QWebEnginePage(unsafe { p_page(prof.0, parent.p()) }) }
 /// `f(false)` – strona chce pokazać okienko (false = nie pokazuj), `f(true)` – okienko zamknięto. Tylko dla strony z `new_page`.
 pub(crate) fn on_dialog(p: &QWebEnginePage, f: impl Fn(bool) -> bool + 'static) { let (d, c, r) = pack_cr(move |a| f(a[0] != 0) as u64); unsafe { p_dialog(p.0, d, c, r) } }
+pub(crate) fn set_accept_language(p: &QWebEngineProfile, l: &str) { if living(p.0) { unsafe { p_accept(p.0, l.as_ptr(), l.len()) } } }
 /// `page.renderProcessTerminated`: (stan, kod wyjścia).
 pub(crate) fn on_render_gone(p: &QWebEnginePage, f: impl Fn(i64, i64) + 'static) { if living(p.0) { let (d, c, r) = pack_cb(move |a| f(a[0] as i64, a[1] as i64)); unsafe { p_render_gone(p.0, d, c, r) } } }
 /// `view.lastContextMenuRequest()` jako słownik; None – brak.

@@ -1,6 +1,6 @@
 //! Inteligentny pasek wyszukiwania (podpowiedzi: sieć + historia + kafelki + otwarte karty).
 use crate::hooks::*;
-use luna_base::{app_match, current_engine, host_of, normalize, quote, split_ws, strip, txt, win_id, HttpReply, Store};
+use luna_base::{country, language, search_params, search_url, app_match, current_engine, host_of, normalize, quote, split_ws, strip, txt, win_id, HttpReply, Store};
 use luna_core::{qt::*, *};
 use luna_ui::*;
 use std::{cell::{Cell, RefCell}, collections::{HashMap, HashSet}, rc::Rc};
@@ -153,7 +153,7 @@ impl SuggestController {
         let n = self.seq.get() + 1; self.seq.set(n);
         if let Some((_, _, q)) = app_match(&t) { if q.is_empty() || q.starts_with(['@', '#']) { return; } t = q; }
         let urls = txt::SUGGEST_URLS().d(); let eng = current_engine();
-        let url = urls.get(if urls.has(&eng) { &eng } else { "DuckDuckGo" }).s() + &quote(&t, "/");
+        let url = urls.get(if urls.has(&eng) { &eng } else { "DuckDuckGo" }).s() + &quote(&t, "/") + &search_params(&eng, &language(), &country());
         let me = self.clone(); let done: Rc<dyn Fn(HttpReply)> = Rc::new(bind!(me, |r| me.got_net(n, &r.json)));
         if let Some(h) = home_hooks(|h| h.http.borrow().clone()) && h(&url, done.clone()) { return; }
         self.reply.set(Some(self.store.http_ex(&url, &[], 6000, false, move |r| done(r))));
@@ -219,7 +219,7 @@ impl SuggestController {
         match e.get("type").str() {
             Some("tab") => { if let Some(t) = self.br.tabs().get(e.get("index").i() as usize) { self.br.activate(t); } }
             Some("url") => self.br.go(&tab, &e.get("url").s()),
-            Some("search") => self.br.go(&tab, &(txt::ENGINES().get(&current_engine()).s() + &quote(&e.get("text").s(), "/"))),
+            Some("search") => self.br.go(&tab, &search_url(&quote(&e.get("text").s(), "/"))),
             _ => { let t = self.edit.text(); if !self.br.ai_login_link(&t) { self.br.go(&tab, &t); } }
         }
         if self.edit.0 != self.br.address().0 { self.edit.clear(); }

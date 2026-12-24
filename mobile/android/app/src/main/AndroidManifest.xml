@@ -12,6 +12,11 @@
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <!-- prywatne karty: odblokowanie odciskiem palca, twarzą albo blokadą ekranu (Ustawienia → Blokuj odciskiem palca) -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+    <!-- pogoda, region i strony, którym pozwolisz: dopiero po zgodzie w oknie systemu (Ustawienia → Lokalizacja telefonu) -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-feature android:name="android.hardware.location" android:required="false"/>
+    <uses-feature android:name="android.hardware.location.gps" android:required="false"/>
     <application
         android:label="Luna"
         android:usesCleartextTraffic="true"

@@ -1,4 +1,4 @@
-//! Lokalizacja pogody: automatycznie (przybliżona, z adresu IP) albo ręcznie – wyszukiwarka miejscowości pokazuje województwo,
+//! Lokalizacja pogody: automatycznie (z urządzenia, a bez zgody przybliżona z adresu IP) albo ręcznie – wyszukiwarka miejscowości pokazuje województwo,
 //! powiat, kraj i współrzędne, więc da się rozróżnić miejscowości o tej samej nazwie.
 use crate::{fmt::py_group, kit::*};
 use luna_base::*;
@@ -12,9 +12,9 @@ impl WeatherPlaceDialog {
     pub fn new(parent: impl Ptr<QWidget>, store: &Store) -> WeatherPlaceDialog {
         let dlg = LunaDialog::new(parent, "Lokalizacja pogody", "search", DlgOpts { size: (600, 520), ..DlgOpts::default() }); let w = dlg.w; let c = store.settings.get("weather_city"); let auto = store.weather_auto(); let extra = |t: String, a: &str, b: &str| if t.is_empty() { t } else { format!("{a}{t}{b}") };
         dlg.sub.setText(&if c.truthy() { format!("Teraz: {}{} (ustawione ręcznie)", c.get("name").s(), extra(c.get("region").s(), " · ", "")) } else { format!("Teraz: automatycznie{}", extra(auto, " (", ")")) }); dlg.sub.setVisible(true);
-        let b = push("  Wykryj automatycznie"); b.setIcon(&glyph("pin")); hand(&b); dlg.body.addWidget(b); dlg.body.addWidget(lbl_wrap("Przybliżona lokalizacja na podstawie połączenia z internetem – zmienia się sama, gdy zmienisz miejsce.", "muted")); dlg.section("Albo ustaw ręcznie");
+        let b = push("  Wykryj automatycznie"); b.setIcon(&glyph("pin")); hand(&b); dlg.body.addWidget(b); dlg.body.addWidget(lbl_wrap("Lokalizacja tego komputera – zmienia się sama, gdy zmienisz miejsce. Bez zgody systemu Luna ustala ją w przybliżeniu z połączenia z internetem.", "muted")); dlg.section("Albo ustaw ręcznie");
         let search = glass_in(HINT.0); search.setClearButtonEnabled(true); dlg.body.addWidget(search); let t = timer(&w, true); let list = row_list(false); dlg.panel(&list, "search", HINT.0, HINT.1); dlg.show_empty(true, None);
-        let me = WeatherPlaceDialog::make(w, dlg, store.clone(), search, list, RefCell::default(), Cell::new(0), t); b.on_clicked(bind!(me, |_c| { me.store.auto_city(); me.w.accept(); })); t.on_timeout(bind!(me, | | me.find()));
+        let me = WeatherPlaceDialog::make(w, dlg, store.clone(), search, list, RefCell::default(), Cell::new(0), t); b.on_clicked(bind!(me, |_c| { me.store.set_geo(true); me.store.auto_city(); me.w.accept(); })); t.on_timeout(bind!(me, | | me.find()));
         search.on_textChanged(move |_| t.start_i(350)); search.on_returnPressed(bind!(me, | | me.enter())); list.on_itemActivated(bind!(me, |_i| me.ok())); me.dlg.footer(vec![], vec![btn("Anuluj", move || w.reject()), primary("Wybierz", bind!(me, | | me.ok()))]); search.setFocus(); me
     }
     pub fn find(&self) {

@@ -11,7 +11,7 @@ cp "${CARGO_TARGET_DIR:-rust/target}/release/luna" "$CEL/Luna"
 cp "$QT_DIR/libexec/QtWebEngineProcess" "$CEL/libexec/"; cp "$QT_DIR"/resources/{icudtl.dat,qtwebengine*,v8*.bin} "$CEL/resources/"
 cp -r "$QT_DIR/translations/qtwebengine_locales" "$CEL/translations/"; cp "$QT_DIR"/translations/qt{base,}_{pl,en}.qm "$CEL/translations/" 2>/dev/null || true
 for p in platforms platforminputcontexts platformthemes xcbglintegrations egldeviceintegrations wayland-shell-integration wayland-decoration-client \
-         wayland-graphics-integration-client iconengines imageformats multimedia networkinformation tls printsupport; do
+         wayland-graphics-integration-client iconengines imageformats multimedia networkinformation tls printsupport position; do
   [ -d "$QT_DIR/plugins/$p" ] && cp -r "$QT_DIR/plugins/$p" "$CEL/plugins/"
 done
 # piaskownica Chromium na Linuksie potrzebuje tylko przestrzeni nazw; program i wtyczki szukają Qt względem siebie

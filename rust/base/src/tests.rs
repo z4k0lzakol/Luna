@@ -18,7 +18,8 @@ fn strs(v: &V) -> Vec<String> { v.l().strs() }
 
 #[test] fn adresy() {
     check("app_match", |t| app_match(&t.s()).map_or(V::Null, |r| list![r.0, r.1, r.2].into()));
-    check("normalize", |a| { set_current_engine(&a.at(0).s()); normalize(&a.at(1).s()).into() }); set_current_engine("Brave");
+    // wyszukiwarki dostają też język i region (region.rs), których luna.py nie dodaje
+    check("normalize", |a| { set_current_engine(&a.at(0).s()); { let u = normalize(&a.at(1).s()); let p = search_params(&current_engine(), &language(), &country()); u.strip_suffix(&p[..]).unwrap_or(&u).into() } }); set_current_engine("Brave");
     check("host_of", |u| host_of(&u.s()).into()); check("note_key", |u| note_key(&u.s()).into());
     let name = |p: PathBuf| V::from(p.file_name().unwrap().to_string_lossy().into_owned());
     check("thumb", |u| name(thumb_path(&u.s()))); check("icon", |u| name(icon_path(&u.s())));

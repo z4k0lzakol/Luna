@@ -1,6 +1,6 @@
 //! Strony ustawień: dziesięć działów. Najczęstsze opcje od razu, rzadsze pod „Więcej opcji”.
 use crate::{backup::BackupDialog, extras, hooks::*, import::ImportDialog, kit::*, moon::moon_section, problem::ProblemDialog, settings::{SettingsDialog, part}, tour::LunaTour};
-use luna_base::{current_engine, is_default_browser, make_default_browser, odm, py_to_int, txt};
+use luna_base::{Located, country, country_name, language, open_location_settings, system_languages, COUNTRIES, current_engine, is_default_browser, make_default_browser, odm, py_to_int, txt};
 use luna_core::{qt::*, *};
 use luna_ui::*;
 use std::rc::Rc;
@@ -45,15 +45,39 @@ pub(crate) fn page_general(dlg: &SettingsDialog) -> SmoothScroll {
         db.on_clicked(move |_| { make_default_browser(); let nr = serial(stat.0); single_shot(4000, move || if serial(stat.0) == nr { refresh() }); });   // okno ustawień mogło zostać zamknięte, a adres zajęty przez inny obiekt
         refresh();
     }
-    feats(dlg, &l, &["restore_tabs"]); section(&l, "Język", "");
+    feats(dlg, &l, &["restore_tabs"]); region_rows(dlg, &l);
     let lc = QComboBox::new(); let langs = txt::LANGS().d(); let mut v: Vec<_> = langs.items().into_iter().map(|(k, n)| (fold(&n.s()), n.s(), k)).collect(); v.sort_by(|a, b| a.0.cmp(&b.0));
     for (_, name, code) in v { lc.addItem_s_v(&name, &code[..].into()); }
-    let t = st.settings.get("translate_target").s(); lc.setCurrentIndex(lc.findData(&(if langs.has(&t) { &t[..] } else { "pl" }).into()).max(0));
+    let t = st.settings.get("translate_target").s(); lc.setCurrentIndex(lc.findData(&(if langs.has(&t) { t } else { language() })[..].into()).max(0));
     let s = st.clone(); lc.on_currentIndexChanged(move |_| { s.settings.set("translate_target", V::from(lc.currentData())); s.save_soon(); });
     add_row(&l, row("Język tłumaczenia", "Na ten język Luna tłumaczy strony i zaznaczony tekst.", in_column(lc))); feats(dlg, &l, &["translate_offer", "spellcheck"]);
     section(&l, "Twoje dane", ""); add_row(&l, row("Kopia zapasowa", "Zapisz albo wczytaj ustawienia, zakładki i hasła z pliku.", push("Otwórz…", then(dlg, |b| { BackupDialog::new(b).exec(); }))));
     add_row(&l, row("Import z innej przeglądarki", "Hasła, zakładki i historia z Brave, Chrome, Edge i innych.", push("Importuj…", then(dlg, |b| { ImportDialog::new(b).exec(); }))));
     more(&l, "Więcej opcji", |l| feats(dlg, l, &["whats_new"])); finish(w, l)
+}
+
+/// Język stron, region i lokalizacja urządzenia.
+fn region_rows(dlg: &SettingsDialog, l: &QVBoxLayout) {
+    let st = dlg.store.clone(); section(l, "Język i region", ""); let langs = txt::LANGS().d(); let mut v: Vec<_> = langs.items().into_iter().map(|(k, n)| (fold(&n.s()), n.s(), k.to_string())).collect(); v.sort_by(|a, b| a.0.cmp(&b.0));
+    let pick = |key: &'static str, auto: &str, all: Vec<(String, String)>| {
+        let c = QComboBox::new(); c.addItem_s_v(auto, &"".into()); for (code, n) in all { c.addItem_s_v(&n, &code[..].into()); } c.setCurrentIndex(c.findData(&st.settings.get(key).s()[..].into()).max(0));
+        let s = st.clone(); c.on_currentIndexChanged(move |_| s.set_region(key, &V::from(c.currentData()).s())); c
+    };
+    let sys = system_languages().first().map(|x| x.split('-').next().unwrap_or("").to_owned()).unwrap_or_default(); let auto = langs.get(&sys).s();
+    let lang = pick("lang", &if auto.is_empty() { "Automatycznie".into() } else { format!("Automatycznie ({auto})") }, v.into_iter().map(|x| (x.2, x.1)).collect());
+    add_row(l, row("Język stron", "Strony i wyniki wyszukiwania w tym języku, jeśli go mają. Otwarte strony trzeba odświeżyć.", in_column(lang)));
+    let reg = pick("country", "Automatycznie", COUNTRIES.iter().map(|x| (x.0.to_owned(), x.1.to_owned())).collect()); let text = { let st = st.clone(); move || if st.settings.get("country").truthy() { "Wyniki wyszukiwania dla tego kraju.".to_owned() } else { format!("Teraz: {}. Zmienia się razem z lokalizacją.", country_name(&country())) } };
+    let r = row("Region", &text(), in_column(reg)); let rd = row_desc(&r); add_row(l, r); { let t = text.clone(); reg.on_currentIndexChanged(move |_| rd.setText(&t())); }
+    let now = { let st = st.clone(); move || { let n = st.geo_place().get("name").s(); if n.is_empty() { "Pogoda, region i Nocne światło dopasują się do miejsca, w którym jesteś.".to_owned() } else { format!("Teraz: {n}. Do serwisów trafia miejsce z dokładnością do około kilometra.") } } };
+    let sw: Rc<std::cell::Cell<QCheckBox>> = Rc::new(std::cell::Cell::new(QCheckBox::null())); let desc = Rc::new(std::cell::Cell::new(QLabel::null())); let nr = Rc::new(std::cell::Cell::new(0));
+    let c = luna_ui::switch(st.geo_on(), { let (s, d, sw, now, text, nr) = (st.clone(), desc.clone(), sw.clone(), now.clone(), text.clone(), nr.clone()); move |on| {
+        if on == s.geo_on() { return; } s.set_geo(on); let (d, w, now, text, s2) = (d.get(), sw.get(), now.clone(), text.clone(), s.clone()); if !on { d.setText(&now()); rd.setText(&text()); return; }
+        d.setText("Ustalam lokalizację…"); let id = serial(d.0); let nr = nr.clone(); nr.set(nr.get() + 1); let n = nr.get();
+        s.locate(move |r| {
+            if r == Located::Denied { s2.set_geo(false); } if serial(d.0) != id || nr.get() != n { return; }   // ustawienia już zamknięte albo przełącznik zmieniony
+            match r { Located::Ok => { d.setText(&now()); rd.setText(&text()); } Located::Failed => d.setText("Nie udało się teraz ustalić lokalizacji. Luna spróbuje znowu po uruchomieniu."), Located::Denied => { w.setChecked(false); d.setText("System nie pozwala Lunie na lokalizację. Włącz ją w ustawieniach prywatności systemu i spróbuj ponownie."); open_location_settings(); } }
+        });
+    } }); sw.set(c); let r = row("Lokalizacja urządzenia", &now(), c); set_attr(&r, "_szukaj", "gdzie jestem miejsce położenie gps pogoda strony".to_owned()); desc.set(row_desc(&r)); add_row(l, r);
 }
 
 pub(crate) fn page_look(dlg: &SettingsDialog) -> SmoothScroll {

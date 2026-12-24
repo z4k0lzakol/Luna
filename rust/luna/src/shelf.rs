@@ -127,7 +127,7 @@ impl Shelf {
         { let x = x.clone(); b.act(m, "copy", "Kopiuj", "", true, move |b| { unsafe { l_copy_mime(x.mime().0) }; b.notice().info("Skopiowane – wklej w dowolnym miejscu (Ctrl+V).", 2500, "copy"); }); }
         match x.kind {
             Kind::Link => { let u = x.text.clone(); b.act(m, "external", "Otwórz w nowej karcie", "", true, move |b| b.open_url_new_tab(&u, "")); }
-            Kind::Text => { let u = x.text.clone(); b.act(m, "search", "Szukaj w internecie", "", x.text.chars().count() < 300, move |b| b.open_url_new_tab(&(txt::ENGINES().get(&current_engine()).s() + &quote(&u, "/")), "")); }
+            Kind::Text => { let u = x.text.clone(); b.act(m, "search", "Szukaj w internecie", "", x.text.chars().count() < 300, move |b| b.open_url_new_tab(&search_url(&quote(&u, "/")), "")); }
             Kind::Image | Kind::File => { let p = path.clone(); b.act(m, "external", "Otwórz", "", Path::new(&path).exists(), move |_| open_file(&p)); let p = path.clone(); b.act(m, "folder", "Pokaż w folderze", "", Path::new(&path).exists(), move |_| show_in_folder(&p)); }
         }
         if x.from.starts_with("http") { let u = x.from.clone(); b.act(m, "back", "Wróć na stronę źródłową", "", true, move |b| b.open_url_new_tab(&u, "")); }

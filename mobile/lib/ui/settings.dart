@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 import '../link/manager.dart';
+import '../region.dart';
 import '../state.dart';
 import '../system.dart';
 import '../update.dart';
@@ -99,6 +100,49 @@ Widget _choose<T>(BuildContext context, String t, T v, Map<T, String> all, void 
           ])),
     );
 
+/// Przełącznik lokalizacji: włączenie pyta system i od razu ustala miejsce.
+class _GeoRow extends StatefulWidget {
+  final LunaState s;
+  const _GeoRow(this.s);
+
+  @override
+  State<_GeoRow> createState() => _GeoRowState();
+}
+
+class _GeoRowState extends State<_GeoRow> {
+  String _last = '';
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+      valueListenable: Place.busy,
+      builder: (_, busy, _) {
+        final s = widget.s, name = '${s.place['name'] ?? ''}';
+        if (_last == 'denied' && !s.geoOn) {
+          return _row('Lokalizacja telefonu', 'Luna nie ma zgody na lokalizację. Dotknij, aby zmienić to w ustawieniach telefonu.', () {
+            setState(() => _last = '');
+            LunaSystem.openAppSettings();
+          });
+        }
+        return _toggle(
+            'Lokalizacja telefonu',
+            busy
+                ? 'Ustalam lokalizację…'
+                : s.geoOn && name.isNotEmpty
+                    ? 'Teraz: $name. Pogoda i region zmieniają się razem z miejscem.'
+                    : _last == 'off'
+                        ? 'Lokalizacja jest wyłączona w telefonie.'
+                        : _last == 'failed'
+                            ? 'Nie udało się teraz ustalić miejsca. Luna spróbuje później.'
+                            : 'Pogoda i region dopasują się do miejsca, w którym jesteś.',
+            s.geoOn, (v) async {
+          if (!v) return setState(() => Place.turnOff(s));
+          final r = await Place.turnOn(s);
+          if (mounted) setState(() => _last = r);
+          if (r == 'ok') Weather.instance.refresh(s, force: true);
+        });
+      });
+}
+
 class SettingsScreen extends StatefulWidget {
   final LunaState s;
   final ValueChanged<String> onOpen;
@@ -122,7 +166,7 @@ class SettingsScreen extends StatefulWidget {
 
     final link = LinkManager.instance;
     return [
-      Section('general', Icons.home_outlined, 'Ogólne', Platform.isAndroid ? 'Domyślna przeglądarka, filmy w tle' : 'Filmy w tle, przewodnik', opts: [
+      Section('general', Icons.home_outlined, 'Ogólne', Platform.isAndroid ? 'Język, region, domyślna przeglądarka' : 'Język, region, filmy w tle', opts: [
         if (Platform.isAndroid)
           Opt('Domyślna przeglądarka', words: 'linki aplikacje', (_) => FutureBuilder<bool>(
               future: LunaSystem.isDefaultBrowser(),
@@ -133,6 +177,20 @@ class SettingsScreen extends StatefulWidget {
                   if (!v) LunaSystem.autoPip(false);
                   set(() => s.bgPlay = v);
                 })),
+        Opt('Język stron', words: 'jezyk angielski polski niemiecki tłumaczenie strony', group: 'Język i region',
+            (c) => _choose<String>(c, 'Język stron', languages.containsKey(s.lang) ? s.lang : '', {'': 'Automatycznie', ...languages}, (v) {
+                  set(() => s.lang = v);
+                  applyLanguage(s);
+                }, sub: 'Strony i wyniki wyszukiwania w tym języku, jeśli go mają. Zmiana działa po ponownym otwarciu Luny.')),
+        Opt('Region', words: 'kraj państwo wyszukiwanie', group: 'Język i region',
+            (c) => _choose<String>(c, 'Region', countries.containsKey(s.country) ? s.country : '', {'': 'Automatycznie', ...countries}, (v) {
+                  set(() => s.country = v);
+                  applyLanguage(s);
+                }, sub: s.country.isEmpty ? 'Teraz: ${countryName(countryOf(s))}. Zmienia się razem z lokalizacją.' : 'Wyniki wyszukiwania dla tego kraju')),
+        Opt('Lokalizacja telefonu', words: 'gdzie jestem miejsce położenie gps pogoda', group: 'Język i region', (_) => _GeoRow(s)),
+        if (s.geoSites.isNotEmpty)
+          Opt('Strony z lokalizacją', words: 'uprawnienia zgoda', group: 'Język i region',
+              (_) => _row('Strony z lokalizacją', 'Zapamiętane decyzje: ${s.geoSites.length}. Dotknij, aby je usunąć – strony zapytają ponownie.', () => set(s.geoSites.clear), icon: Icons.close)),
         Opt('Przewodnik po Lunie', words: 'pomoc jak zacząć', (c) => _row('Przewodnik po Lunie', 'Krótko o tym, co gdzie jest', () => leave(c, onGuide))),
       ]),
       Section('look', Icons.nightlight_outlined, 'Wygląd', 'Pogoda i ikony stron', opts: [

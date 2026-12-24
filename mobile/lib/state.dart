@@ -7,6 +7,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'region.dart';
 import 'thumbs.dart';
 
 class TabData {
@@ -103,6 +104,11 @@ class LunaState extends ChangeNotifier {
   static const widgetIds = ['clock', 'weather', 'streak', 'tasks', 'calendar', 'notes', 'later', 'shield'];
   List<String> widgets = ['clock', 'weather', 'streak', 'tasks'];   // wybrane widgety po kolei; „weather” jest tu tylko przy włączonej pogodzie
   Map<String, dynamic> city = {'name': 'Warszawa', 'admin': 'mazowieckie', 'lat': 52.2298, 'lon': 21.0118};
+  bool cityAuto = true;   // pogoda dla miejsca, w którym jest telefon (bez zgody na lokalizację – ostatnie miasto)
+  String lang = '', country = '';   // język stron i region; puste – automatycznie
+  bool geoOn = false, geoAsked = false;   // zgoda na lokalizację i to, czy Luna już o nią pytała
+  Map<String, dynamic> place = {};   // ostatnie położenie telefonu: name, admin, country, lat, lon (zaokrąglone)
+  Map<String, bool> geoSites = {};   // strony z decyzją o lokalizacji
   bool guideDone = false;
   bool focus = false;
   int blockedTotal = 0;
@@ -170,6 +176,14 @@ class LunaState extends ChangeNotifier {
           weatherOn = false;
         }
         f('city', (v) => city = Map<String, dynamic>.from(v as Map));
+        cityAuto = city['lat'] == 52.2298 && city['lon'] == 21.0118;   // miasto wybrane ręcznie w starszej Lunie zostaje
+        f('cityAuto', (v) => cityAuto = v as bool);
+        f('lang', (v) => lang = v as String);
+        f('country', (v) => country = v as String);
+        f('geo', (v) => geoOn = v as bool);
+        f('geoAsked', (v) => geoAsked = v as bool);
+        f('place', (v) => place = Map<String, dynamic>.from(v as Map));
+        f('geoSites', (v) => geoSites = Map<String, bool>.from(v as Map));
         f('guide', (v) => guideDone = v as bool);
         f('blocked', (v) => blockedTotal = v as int);
         if (broken) await _p.setString('luna_kopia', raw);   // surowe dane zostają obok
@@ -223,9 +237,24 @@ class LunaState extends ChangeNotifier {
             'weather': weatherOn,
             'widgets': widgets,
             'city': city,
+            'cityAuto': cityAuto,
+            'lang': lang,
+            'country': country,
+            'geo': geoOn,
+            'geoAsked': geoAsked,
+            'place': place,
+            'geoSites': geoSites,
             'guide': guideDone,
             'blocked': blockedTotal,
           }));
+  }
+
+  /// Nowe położenie telefonu; pogoda idzie za nim, gdy miasto nie jest wybrane ręcznie.
+  void setPlace(Map<String, dynamic> p) {
+    if (!geoOn) return;
+    place = p;
+    if (cityAuto) city = {'name': p['name'], 'admin': p['admin'], 'lat': p['lat'], 'lon': p['lon']};
+    changed();
   }
 
   /// Dodaje widget na koniec albo go usuwa; dane (zadania, notatki, miasto) zostają.
@@ -425,7 +454,7 @@ class LunaState extends ChangeNotifier {
     if (RegExp(r'^(https?|about|data|file):', caseSensitive: false).hasMatch(s)) return s;
     final adr = _address(s);
     if (adr != null) return adr;
-    return engines[engine]! + Uri.encodeQueryComponent(s);
+    return engines[engine]! + Uri.encodeQueryComponent(s) + searchParams(engine, languageOf(this), countryOf(this));
   }
 
   List<Entry> suggest(String q) {

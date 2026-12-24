@@ -25,7 +25,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>NSHighResolutionCapable</key><true/><key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>NSCameraUsageDescription</key><string>Strony mogą prosić o dostęp do kamery (np. wideorozmowy).</string>
   <key>NSMicrophoneUsageDescription</key><string>Strony mogą prosić o dostęp do mikrofonu (np. wideorozmowy).</string>
-  <key>NSLocationUsageDescription</key><string>Strony mogą prosić o lokalizację.</string>
+  <key>NSLocationUsageDescription</key><string>Luna dobiera do miejsca pogodę, region wyszukiwarki i Nocne światło, a stronom podaje lokalizację tylko za Twoją zgodą.</string>
+  <key>NSLocationWhenInUseUsageDescription</key><string>Luna dobiera do miejsca pogodę, region wyszukiwarki i Nocne światło, a stronom podaje lokalizację tylko za Twoją zgodą.</string>
 </dict></plist>
 PLIST
 "$QT_DIR/bin/macdeployqt" "$APP" -always-overwrite

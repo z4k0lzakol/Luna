@@ -5,7 +5,9 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import '../region.dart';
 import '../state.dart';
+import '../system.dart';
 import 'common.dart';
 import 'lists.dart' show NotesScreen;
 
@@ -50,8 +52,8 @@ class Weather {
     } catch (_) {}
   }
 
-  static Future<List<Map<String, dynamic>>> searchCity(String q) async {
-    final u = Uri.parse('https://geocoding-api.open-meteo.com/v1/search?count=8&language=pl&format=json&name=${Uri.encodeQueryComponent(q)}');
+  static Future<List<Map<String, dynamic>>> searchCity(String q, [String lang = 'pl']) async {
+    final u = Uri.parse('https://geocoding-api.open-meteo.com/v1/search?count=8&language=$lang&format=json&name=${Uri.encodeQueryComponent(q)}');
     final m = await _getJson(u);
     return [
       for (final r in (m['results'] ?? []) as List)
@@ -455,9 +457,10 @@ class _WidgetsScreenState extends State<WidgetsScreen> {
 
   Future<void> _pickCity() async {
     final s = widget.s;
-    final picked = await showLunaSheet<Map<String, dynamic>>(context, (ctx) => const _CityPicker(), heightFactor: 0.8);
+    final picked = await showLunaSheet<Map<String, dynamic>>(context, (ctx) => _CityPicker(s), heightFactor: 0.8);
     if (picked != null) {
-      s.city = picked;
+      s.cityAuto = picked['auto'] == true;
+      s.city = {...picked}..remove('auto');
       s.changed();
       await Weather.instance.refresh(s, force: true);
     }
@@ -677,7 +680,8 @@ List<Widget> homeWidgets(LunaState s) {
 }
 
 class _CityPicker extends StatefulWidget {
-  const _CityPicker();
+  final LunaState s;
+  const _CityPicker(this.s);
 
   @override
   State<_CityPicker> createState() => _CityPickerState();
@@ -685,7 +689,8 @@ class _CityPicker extends StatefulWidget {
 
 class _CityPickerState extends State<_CityPicker> {
   List<Map<String, dynamic>> _res = [];
-  bool _busy = false;
+  bool _busy = false, _denied = false;
+  String _error = '';
   Timer? _deb;
 
   void _search(String q) {
@@ -694,11 +699,27 @@ class _CityPickerState extends State<_CityPicker> {
       if (q.trim().length < 2) return;
       setState(() => _busy = true);
       try {
-        final r = await Weather.searchCity(q.trim());
+        final r = await Weather.searchCity(q.trim(), languageOf(widget.s));
         if (mounted) setState(() => _res = r);
       } catch (_) {}
       if (mounted) setState(() => _busy = false);
     });
+  }
+
+  Future<void> _mine() async {
+    setState(() {
+      _busy = true;
+      _error = '';
+    });
+    final s = widget.s;
+    final r = await Place.turnOn(s);
+    if (!mounted) return;
+    if (r == 'ok') return Navigator.pop(context, {...s.place, 'auto': true});
+    setState(() {
+      _busy = false;
+      _error = r == 'denied' ? 'Luna nie ma zgody na lokalizację. Dotknij, aby otworzyć ustawienia telefonu.' : r == 'off' ? 'Lokalizacja jest wyłączona w telefonie.' : 'Nie udało się ustalić lokalizacji. Spróbuj ponownie.';
+    });
+    _denied = r == 'denied';
   }
 
   @override
@@ -723,6 +744,13 @@ class _CityPickerState extends State<_CityPicker> {
             ),
           ),
           if (_busy) const LinearProgressIndicator(minHeight: 2),
+          ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+              leading: const Icon(Icons.my_location, size: 20, color: C.text2),
+              title: const Text('Moja lokalizacja'),
+              subtitle: Text(_error.isEmpty ? 'Pogoda zmienia się razem z miejscem' : _error, style: const TextStyle(color: C.muted, fontSize: 12.5)),
+              trailing: widget.s.geoOn && widget.s.cityAuto ? const Icon(Icons.check, size: 20, color: C.cream) : null,
+              onTap: _busy ? null : (_denied ? LunaSystem.openAppSettings : _mine)),
           Expanded(
             child: ListView(children: [
               for (final r in _res)

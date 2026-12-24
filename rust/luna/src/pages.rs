@@ -186,14 +186,14 @@ impl Browser {
     pub fn lens_search(&self, pm: &QPixmap) {
         let pm = if pm.width().max(pm.height()) > 1600 { pm.scaled_i_i_AspectRatioMode_TransformationMode(1600, 1600, Qt::AspectRatioMode::KeepAspectRatio, Qt::TransformationMode::SmoothTransformation) } else { pm.copy() };
         let ns = now(); let bnd = format!("----LunaLens{:016x}", (ns * 1e6) as u64); let mut body = format!("--{bnd}\r\nContent-Disposition: form-data; name=\"encoded_image\"; filename=\"luna.png\"\r\nContent-Type: image/png\r\n\r\n").into_bytes(); body.extend(pm.png()); body.extend(format!("\r\n--{bnd}--\r\n").bytes());
-        let req = Rc::new(QWebEngineHttpRequest::new_Url_Method(&QUrl::new_s(&format!("https://lens.google.com/v3/upload?hl=pl&st={}", (ns * 1000.0) as i64)), 1)); req.setHeader(b"Content-Type", format!("multipart/form-data; boundary={bnd}").as_bytes()); req.setPostData(&body);
+        let req = Rc::new(QWebEngineHttpRequest::new_Url_Method(&QUrl::new_s(&format!("https://lens.google.com/v3/upload?hl={}&st={}", language(), (ns * 1000.0) as i64)), 1)); req.setHeader(b"Content-Type", format!("multipart/form-data; boundary={bnd}").as_bytes()); req.setPostData(&body);
         let t = self.new_tab_here(); t.load_request(&req); let Some(v) = t.main() else { return }; let (consent, over) = (Cell::new(false), Cell::new(false));
         // Google najpierw pyta o zgodę na ciasteczka (nowy profil) – potem wraca do Lens już bez obrazu, więc po zgodzie wysyłamy obraz jeszcze raz
         v.w.on_urlChanged(bind!(v, |u| if !over.get() {
             let h = u.host(); if h.starts_with("consent.google.") { consent.set(true); } else if consent.get() && h == "lens.google.com" && u.path().starts_with("/v3/upload") { over.set(true); v.w.load_WebEngineHttpRequest(&req); } else if !h.is_empty() && !h.ends_with("google.com") { over.set(true); }
         }));
     }
-    pub fn lens_url(&self, url: &str) { self.open_url_new_tab(&format!("https://lens.google.com/uploadbyurl?hl=pl&url={}", quote(url, "")), ""); }
+    pub fn lens_url(&self, url: &str) { self.open_url_new_tab(&format!("https://lens.google.com/uploadbyurl?hl={}&url={}", language(), quote(url, "")), ""); }
     pub fn ai_image(&self, pm: &QPixmap) { if self.feature("assistant") { self.ai_send("", false, Some(pm)); } else { self.notice().info("Asystent AI jest wyłączony (Ustawienia → Dodatki).", 4000, "assistant"); } }
     /// Kopiuje obraz spod kursora (menu strony) i przekazuje go dalej, gdy trafi do schowka.
     pub fn clip_image_then(&self, v: &WebView, f: fn(&Browser, &QPixmap)) { v.page.w.triggerAction(A::CopyImageToClipboard); self.later(150, move |b| b.clip_check(0, f)); }

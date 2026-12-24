@@ -1,13 +1,23 @@
 package io.github.z4k0lzakol.luna
 
+import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.DownloadManager
 import android.app.KeyguardManager
 import android.app.PictureInPictureParams
 import android.app.role.RoleManager
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.hardware.biometrics.BiometricPrompt
+import android.location.Geocoder
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
 import android.os.CancellationSignal
+import android.os.Handler
+import android.os.LocaleList
+import android.os.Looper
 import android.util.Rational
 import android.view.WindowManager
 import android.webkit.CookieManager
@@ -29,6 +39,7 @@ import androidx.webkit.Profile
 import androidx.webkit.ProfileStore
 import androidx.webkit.WebViewFeature
 import java.io.File
+import java.util.Locale
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -150,6 +161,13 @@ class MainActivity : FlutterActivity() {
                         }
                         "autoPip" -> { setAutoPip(call.argument<Boolean>("on") == true); result.success(true) }
                         "canUnlock" -> result.success(canUnlock())
+                        "locate" -> locate(call.argument<String>("lang") ?: "pl", result)
+                        "allowLocation" -> askLocation { ok -> result.success(ok) }
+                        "appSettings" -> {
+                            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+                            result.success(true)
+                        }
+                        "languages" -> { setLanguages(call.argument<List<String>>("tags") ?: emptyList()); result.success(true) }
                         "unlock" -> unlock(call.argument<String>("title") ?: "Luna", result)
                         else -> result.notImplemented()
                     }
@@ -266,6 +284,97 @@ class MainActivity : FlutterActivity() {
             if (!title.isNullOrBlank()) putExtra(Intent.EXTRA_SUBJECT, title)
         }
         startActivity(Intent.createChooser(send, null))
+    }
+
+    // --- położenie telefonu i język stron ---
+    private val placeAsks = mutableListOf<(Boolean) -> Unit>()
+    private var languages: List<String> = emptyList()
+
+    private fun canLocate() = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+        checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+    /** Okno systemu z pytaniem o lokalizację; po stałej odmowie system od razu odpowiada „nie”. */
+    private fun askLocation(done: (Boolean) -> Unit) {
+        if (canLocate()) return done(true)
+        placeAsks.add(done)
+        if (placeAsks.size == 1) requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION), PLACE)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != PLACE) return
+        val all = placeAsks.toList()
+        placeAsks.clear()
+        all.forEach { it(canLocate()) }
+    }
+
+    private fun locate(lang: String, result: MethodChannel.Result) = askLocation { ok ->
+        if (!ok) result.success(mapOf("error" to "denied"))
+        else try { position(lang, result) } catch (_: Exception) { result.success(mapOf("error" to "failed")) }
+    }
+
+    @SuppressLint("MissingPermission")
+    @Suppress("DEPRECATION")
+    private fun position(lang: String, result: MethodChannel.Result) {
+        val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        val on = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) lm.isLocationEnabled
+            else lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER) || lm.isProviderEnabled(LocationManager.GPS_PROVIDER)
+        if (!on) return result.success(mapOf("error" to "off"))
+        val names = lm.getProviders(true)
+        fun last() = names.mapNotNull { try { lm.getLastKnownLocation(it) } catch (_: Exception) { null } }.maxByOrNull { it.time }
+        // pogodzie wystarcza miejsce sprzed pół godziny – bez budzenia GPS-u
+        last()?.takeIf { System.currentTimeMillis() - it.time < 30 * 60_000 }?.let { return place(it, lang, result) }
+        val name = listOf("fused", LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER).firstOrNull { it in names }
+            ?: return result.success(mapOf("error" to "failed"))
+        val main = Handler(Looper.getMainLooper())
+        val cancel = CancellationSignal()
+        var ready = false
+        fun finish(l: Location?) {
+            if (ready) return
+            ready = true
+            main.removeCallbacksAndMessages(null)
+            val x = l ?: last()
+            if (x == null) result.success(mapOf("error" to "failed")) else place(x, lang, result)
+        }
+        val listener = object : LocationListener {
+            override fun onLocationChanged(l: Location) = finish(l)
+            override fun onProviderDisabled(provider: String) {}
+            override fun onProviderEnabled(provider: String) {}
+            @Deprecated("Deprecated in Java")
+            override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+        }
+        main.postDelayed({
+            cancel.cancel()
+            lm.removeUpdates(listener)
+            finish(null)
+        }, 20_000)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) lm.getCurrentLocation(name, cancel, mainExecutor) { finish(it) }
+        else lm.requestSingleUpdate(name, listener, Looper.getMainLooper())
+    }
+
+    /** Nazwa miejscowości z systemu; do usługi nazw trafia miejsce zaokrąglone do około kilometra. */
+    @Suppress("DEPRECATION")
+    private fun place(l: Location, lang: String, result: MethodChannel.Result) {
+        val lat = Math.round(l.latitude * 100) / 100.0
+        val lon = Math.round(l.longitude * 100) / 100.0
+        Thread {
+            val a = try { Geocoder(this, Locale.forLanguageTag(lang)).getFromLocation(lat, lon, 1)?.firstOrNull() } catch (_: Exception) { null }
+            val out = mapOf("lat" to lat, "lon" to lon, "name" to (a?.locality ?: a?.subAdminArea ?: a?.adminArea ?: ""),
+                "admin" to (a?.adminArea ?: ""), "country" to (a?.countryCode ?: ""))
+            runOnUiThread { result.success(out) }
+        }.start()
+    }
+
+    /** WebView bierze Accept-Language i navigator.languages z języków procesu; pusta lista – jak w telefonie. */
+    private fun setLanguages(tags: List<String>) {
+        if (tags.isEmpty() && languages.isEmpty()) return
+        languages = tags
+        LocaleList.setDefault(if (tags.isEmpty()) resources.configuration.locales else LocaleList.forLanguageTags(tags.joinToString(",")))
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (languages.isNotEmpty()) setLanguages(languages)   // system właśnie przywrócił języki telefonu
     }
 
     // --- domyślna przeglądarka ---
@@ -553,5 +662,6 @@ class MainActivity : FlutterActivity() {
         private const val PICK = 4711
         private const val UNLOCK = 4712
         private const val ROLE = 4713
+        private const val PLACE = 7441
     }
 }

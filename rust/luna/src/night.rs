@@ -10,9 +10,10 @@ pub fn sun_height(unix: f64, lat: f64, lon: f64) -> f64 {
 fn smooth(x: f64) -> f64 { let x = x.clamp(0.0, 1.0); x * x * (3.0 - 2.0 * x) }
 /// Godziny „od–do” (minuty doby): łagodne wejście przez 40 minut i zejście w ostatnich 40.
 pub fn by_hours(now: f64, from: f64, to: f64) -> f64 { let len = (to - from).rem_euclid(1440.0); let t = (now - from).rem_euclid(1440.0); if t >= len { 0.0 } else { smooth(t / 40.0).min(smooth((len - t) / 40.0)) } }
-/// Miejsce z ustawień pogody, a bez niego środek strefy czasowej.
+/// Miejsce z ustawień pogody albo z urządzenia, a bez nich środek strefy czasowej.
 fn place(st: &Dict) -> (f64, f64) {
     let c = st.get("weather_city"); if c.truthy() && !c.get("lat").is_null() { return (c.get("lat").f(), c.get("lon").f()); }
+    let g = st.get("geo_place"); if st.get("geo").truthy() && !g.get("lat").is_null() { return (g.get("lat").f(), g.get("lon").f()); }
     let t = SystemTime::now(); let p = local_parts(t); let loc = days_from_civil(p[0], p[1], p[2]) as f64 * 86400.0 + (p[3] * 3600 + p[4] * 60 + p[5]) as f64; let h = ((loc - now()) / 1800.0).round() / 2.0; if (1.0..=2.0).contains(&h) { (52.1, 19.4) } else { (45.0, h * 15.0) }
 }
 fn level(st: &Dict) -> f64 {
