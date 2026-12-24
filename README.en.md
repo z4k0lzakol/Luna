@@ -92,22 +92,31 @@
 - Text rescue: a longer forum post or form entry survives a refresh, a page error or a closed tab. Luna keeps it encrypted on your computer for a day and offers to bring it back.
 - The Shelf (**Ctrl+Shift+H**): drag an image, text, link or file to the side of the window, then drop it on another page.
 - Watched page fragments: right-click a price, a date or a rating, and Luna checks it in the background every few hours and tells you when it changes.
-- Searchable settings and gentle window animations that you can turn off.
+- The Board: images, quotes, links and notes from different pages on one topic, laid out side by side. Every clipping remembers where it came from.
+- Page map: headings, highlights and search matches along the right edge of long pages.
+- Mixer: a separate volume for every tab, and the other tabs turn down on their own during a call.
+- The Trail (off by default): your path between pages drawn as a constellation.
+- Settings in ten searchable sections and gentle window animations that you can turn off.
 - On Windows: a taskbar jump list (New tab, New private window), download progress on the icon and a notification when a download finishes.
 - Your year in Luna: a slideshow and a poster made of Moons, where every day has its real phase. A summary of the whole year or a chosen month.
 - An optional Moon on the home screen: behind the clock, on the horizon or above the clock, in tonight's real phase (Settings → Appearance).
+- Calm screen: after a few minutes without movement the home screen dims and the Moon rises in tonight's phase. Night light (off by default) warms page colours after sunset.
 
 **Privacy and security**
 - Ad and tracker blocking (uBlock Origin lists, EasyList, Polish filters), including YouTube ads and pop-ups. When YouTube makes you wait for a video to start after an ad is blocked, Luna immediately reloads it in ad-free mode (it starts in about 5 s instead of 11 s), and videos opened from the address bar or a bookmark play on their own.
 - Skipping sponsored segments on YouTube (SponsorBlock).
 - A keychain encrypted on your computer: passwords, 2FA codes, payment cards (without the CVC code), addresses and forms. Luna asks before saving anything and then helps you fill it in; you can view and delete saved entries in one window.
-- The Luna lock (off by default): a PIN, a lock made of Moon phases, or Windows Hello with a fingerprint or face. Turn it on in Settings → Lock; it comes with a recovery code and locking after inactivity.
+- The Luna lock (off by default): a PIN, a lock made of Moon phases, or Windows Hello with a fingerprint or face. Turn it on in Settings → Passwords and lock; it comes with a recovery code and locking after inactivity.
+- Private windows and tabs have their own eclipse screen without widgets or tiles, so you can see at once where you are.
 - A copied password disappears from the clipboard after 5 minutes, and text typed in a private tab isn't sent out for suggestions.
 - Warnings about fake login pages (lookalikes of banks and other services).
 - Hide any element on a page with a right-click.
 
 **Everyday comfort**
 - The **Ctrl+K** command palette – commands, tabs, history and settings in a single box.
+- Address bar suggestions: pages you open often and recently come first, addresses complete after a few letters, and you get earlier searches and ready results, e.g. `12*7`.
+- Pages in your language, with weather and search region matched to your device's location if you allow it (Settings → General).
+- The Tide (off by default): a daily time limit for the sites you choose.
 - Search apps straight from the address bar: `yt concert`, `sp lofi`, `tt @name`, `ig #sea`.
 - Page and selection translation, dark mode for light pages, picture-in-picture, screenshots (including full-page).
 - “Read later” with an offline copy, highlights and notes on pages, link previews without opening a tab.
@@ -149,7 +158,7 @@ The same Luna on Android – **[download `Luna-Android.apk`](https://github.com/
   <img src="docs/img/ikony/play.svg" width="16" height="16" alt="" align="absmiddle"> <b><a href="https://z4k0lzakol.github.io/Luna/en/#polaczenie">Watch the film: connected devices</a></b> (with sound)
 </p>
 
-Luna on your computer and phone on the same Wi-Fi connect **directly** – no Luna servers, no accounts (Settings → Connected devices; on the phone Menu → Devices):
+Luna on your computer and phone on the same Wi-Fi connect **directly** – no Luna servers, no accounts (Settings → Devices; on the phone Menu → Connected devices):
 
 - **Pairing with a QR code** – the phone scans the code shown on the computer; another computer uses a 6-digit code.
 - **A page on the other device** – “Send to device” in the tab, link and page menus; tabs open on other devices in the menu.
@@ -232,10 +241,11 @@ Everything lives in your user folder (e.g. `C:\Users\<you>`), in files and folde
 - `.luna_hasla.bin` – passwords, cards, addresses and forms encrypted by Windows (on Linux and macOS they are kept in the system keychain),
 - `.luna_teksty.bin` and `.luna_blokada.bin` – rescued texts and lock settings, also encrypted,
 - `.luna_polka.json`, `.luna_obserwowane.json`, `.luna_rok.json` – the Shelf (its images are in the `.luna_polka` folder), watched page fragments and the numbers for “Your year in Luna”,
+- `.luna_tablica.json`, `.luna_przyplyw.json` – the Board (its images are in the `.luna_tablica` folder) and today's time on sites with a limit,
 - `.luna_profile` – the browser profile (website logins, cookies),
 - `.luna_profile_uzytkownikow\<name>` – additional profiles.
 
-You can back up everything into a single encrypted file from the menu: More tools → Backup. Sync between computers works through a OneDrive or Google Drive folder (Settings → Sync) – no Luna servers involved.
+You can back up everything into a single encrypted file from the menu: Tools → Backup. Sync between computers works through a OneDrive or Google Drive folder (Settings → Devices) – no Luna servers involved.
 </details>
 
 ## Roadmap

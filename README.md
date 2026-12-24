@@ -92,22 +92,31 @@
 - Ratunek tekstu: dłuższy wpis na forum czy w formularzu nie przepada po odświeżeniu, błędzie strony albo zamknięciu karty. Luna trzyma go zaszyfrowanego na komputerze przez dobę i proponuje przywrócenie.
 - Półka (**Ctrl+Shift+H**): przeciągnij na bok okna obraz, tekst, link albo plik, a potem wyjmij go na innej stronie.
 - Obserwowanie fragmentów stron: wskaż cenę, termin albo ocenę prawym przyciskiem myszy, a Luna sprawdzi je w tle co kilka godzin i da znać o zmianie.
-- Ustawienia z wyszukiwarką i łagodne animacje okien, które możesz wyłączyć.
+- Tablica: obrazy, cytaty, linki i notatki z różnych stron na jeden temat, ułożone obok siebie. Każdy wycinek pamięta, skąd pochodzi.
+- Mapa strony: nagłówki, zakreślenia i trafienia wyszukiwania przy prawej krawędzi długich stron.
+- Mikser: osobna głośność każdej karty, a podczas rozmowy pozostałe karty same przycichają.
+- Szlak (domyślnie wyłączony): droga między stronami narysowana jako gwiazdozbiór.
+- Ustawienia w dziesięciu działach z wyszukiwarką i łagodne animacje okien, które możesz wyłączyć.
 - Na Windows: lista skoków na pasku zadań (Nowa karta, Nowe okno prywatne), postęp pobierania na ikonie i powiadomienie o pobranym pliku.
 - Rok w Lunie: pokaz slajdów i plakat z Księżycami, na którym każdy dzień ma swoją prawdziwą fazę. Podsumowanie całego roku albo wybranego miesiąca.
 - Księżyc na ekranie głównym do wyboru: za zegarem, na horyzoncie albo nad zegarem, w prawdziwej fazie z dzisiejszej nocy (Ustawienia → Wygląd).
+- Spokojny ekran: po kilku minutach bez ruchu ekran główny przygasa i wschodzi Księżyc w dzisiejszej fazie. Nocne światło (domyślnie wyłączone) po zachodzie słońca ociepla kolory stron.
 
 **Prywatność i bezpieczeństwo**
 - Blokada reklam i śledzenia (listy uBlock Origin, EasyList, polskie filtry), także reklam na YouTube i wyskakujących okien. Gdy YouTube po zablokowaniu reklamy każe czekać na start filmu, Luna od razu wczytuje go ponownie w trybie bez reklam (start po ok. 5 s zamiast 11 s), a filmy otwarte z paska adresu czy zakładki uruchamiają się same.
 - Pomijanie sponsorowanych wstawek na YouTube (SponsorBlock).
 - Pęk kluczy szyfrowany na Twoim komputerze: hasła, kody 2FA, karty płatnicze (bez kodu CVC), adresy i formularze. Luna pyta, czy zapisać dane, a potem pomaga je wypełnić; zapisane wpisy obejrzysz i usuniesz w jednym oknie.
-- Blokada Luny (domyślnie wyłączona): PIN, zamek z faz Księżyca albo Windows Hello z odciskiem palca lub twarzą. Włączysz ją w Ustawienia → Blokada; do tego kod awaryjny i blokowanie po bezczynności.
+- Blokada Luny (domyślnie wyłączona): PIN, zamek z faz Księżyca albo Windows Hello z odciskiem palca lub twarzą. Włączysz ją w Ustawienia → Hasła i blokada; do tego kod awaryjny i blokowanie po bezczynności.
+- Okno i karta prywatna mają własny ekran z zaćmieniem, bez widgetów i kafelków, więc od razu widać, gdzie jesteś.
 - Skopiowane hasło znika ze schowka po 5 minutach, a tekst wpisywany w karcie prywatnej nie jest wysyłany po podpowiedzi.
 - Ostrzeżenie przed fałszywymi stronami logowania (podróbki banków i serwisów).
 - Ukrywanie dowolnego elementu strony prawym przyciskiem myszy.
 
 **Wygoda na co dzień**
 - Paleta poleceń **Ctrl+K** – polecenia, karty, historia i ustawienia w jednym polu.
+- Podpowiedzi w pasku adresu: najpierw strony, które otwierasz często i niedawno, dopełnianie adresu po pierwszych literach, wcześniejsze wyszukiwania i gotowe wyniki, np. `15% z 200` albo `10 km na mile`.
+- Strony w Twoim języku, a pogoda i region wyszukiwarki dobrane do lokalizacji urządzenia, jeśli się na nią zgodzisz (Ustawienia → Ogólne).
+- Przypływ (domyślnie wyłączony): dzienny limit czasu dla wybranych stron.
 - Wyszukiwanie w aplikacjach z paska adresu: `yt koncert`, `sp lofi`, `tt @nazwa`, `ig #morze`.
 - Tłumaczenie stron i zaznaczeń, tryb ciemny dla jasnych stron, obraz w obrazie, zrzuty ekranu (także całej strony).
 - „Do przeczytania” z kopią offline, zakreślenia i notatki na stronach, podgląd linku bez otwierania karty.
@@ -140,7 +149,7 @@
 
 <p align="center"><img src="docs/img/telefon.jpg" alt="Luna na Androidzie: ekran główny z widgetami, menu Luny, komunikatory z logo, dwie strony na jednym ekranie i widgety"></p>
 
-Ta sama Luna na Androidzie – **[pobierz `Luna-Android.apk`](https://github.com/z4k0lzakol/Luna/releases/latest/download/Luna-Android.apk)** (wersja testowa, Android 7 i nowsze). Ekran główny z widgetami, pasek pod kciukiem (przesuń w bok – sąsiednia karta, w górę – wszystkie karty), menu w arkuszu od dołu, asystent AI i komunikatory, dwie strony na jednym ekranie, podpowiedzi wyszukiwania, układ poziomy z paskiem u góry i blokada reklam także na YouTube. Do tego to, czego oczekuje się od dobrej przeglądarki: menu linku po przytrzymaniu (karta w tle, udostępnij, zapisz obraz), ikony stron, szukanie na stronie, wersja strony na komputer, pobieranie z listą „Pobrane”, strony wracające po ponownym otwarciu (z historią wstecz), filmy w okienku i YouTube w tle, czytelne strony błędu oraz prywatne karty ukryte w ostatnich aplikacjach i blokowane odciskiem palca. Kod: [`mobile/`](mobile/). Wersja na iPhone'a jest gotowa w kodzie i pojawi się po uzyskaniu podpisu Apple.
+Ta sama Luna na Androidzie – **[pobierz `Luna-Android.apk`](https://github.com/z4k0lzakol/Luna/releases/latest/download/Luna-Android.apk)** (wersja testowa, Android 7 i nowsze). Ekran główny z widgetami, które układasz po swojemu, pasek pod kciukiem (przesuń w bok – sąsiednia karta, w górę – wszystkie karty), menu w arkuszu od dołu, asystent AI i komunikatory, dwie strony na jednym ekranie, podpowiedzi wyszukiwania, układ poziomy z paskiem u góry i blokada reklam także na YouTube. Do tego to, czego oczekuje się od dobrej przeglądarki: menu linku po przytrzymaniu (karta w tle, udostępnij, zapisz obraz), ikony stron, szukanie na stronie, wersja strony na komputer, pobieranie z listą „Pobrane”, strony wracające po ponownym otwarciu (z historią wstecz), filmy w okienku i YouTube w tle, czytelne strony błędu oraz prywatne karty ukryte w ostatnich aplikacjach i blokowane odciskiem palca. Kod: [`mobile/`](mobile/). Wersja na iPhone'a jest gotowa w kodzie i pojawi się po uzyskaniu podpisu Apple.
 
 ## Połączone urządzenia
 
@@ -149,7 +158,7 @@ Ta sama Luna na Androidzie – **[pobierz `Luna-Android.apk`](https://github.com
   <img src="docs/img/ikony/play.svg" width="16" height="16" alt="" align="absmiddle"> <b><a href="https://z4k0lzakol.github.io/Luna/#polaczenie">Obejrzyj film: połączone urządzenia</a></b> (z dźwiękiem)
 </p>
 
-Komputer i telefon z Luną w tej samej sieci Wi-Fi łączą się **bezpośrednio** – bez serwerów Luny i bez kont (Ustawienia → Połączone urządzenia, na telefonie Menu → Urządzenia):
+Komputer i telefon z Luną w tej samej sieci Wi-Fi łączą się **bezpośrednio** – bez serwerów Luny i bez kont (Ustawienia → Urządzenia, na telefonie Menu → Połączone urządzenia):
 
 - **Parowanie kodem QR** – telefon skanuje kod z komputera; inny komputer – 6-cyfrowy kod.
 - **Strona na drugim urządzeniu** – „Wyślij na urządzenie” w menu karty, linku i strony; karty otwarte na innych urządzeniach w menu.
@@ -178,7 +187,7 @@ Połączenie jest szyfrowane (TLS z przypiętymi certyfikatami), domyślnie wył
 | **Windows 10 / 11** | `Luna-Windows.zip` | Rozpakuj (prawy przycisk → **Wyodrębnij wszystkie**) i uruchom `Luna.exe`. Luna sama zaproponuje instalację: skrót w menu Start i na pulpicie, odinstalowanie w ustawieniach Windows. Jest też klasyczny instalator `Luna-Windows-Setup.exe`. |
 | **Linux** (x86_64) | [`Luna-Linux-x86_64.AppImage`](https://github.com/z4k0lzakol/Luna/releases/latest/download/Luna-Linux-x86_64.AppImage) | Nadaj prawo uruchamiania (`chmod +x`) i uruchom dwuklikiem. Jest też archiwum `.tar.gz`. |
 | **macOS** 13 i nowsze (Apple M1 i nowsze) | [`Luna-macOS-arm64.dmg`](https://github.com/z4k0lzakol/Luna/releases/latest/download/Luna-macOS-arm64.dmg) | Najprościej jednym poleceniem w Terminalu (niżej). Albo otwórz .dmg, przeciągnij Lunę do Aplikacji i za pierwszym razem zezwól w **Ustawieniach systemowych → Prywatność i ochrona → Otwórz mimo to**. |
-| **Android** 7 i nowsze (wersja testowa) | `Luna-Android.apk` | Pobierz na telefonie i otwórz – Android zapyta o zgodę na instalację spoza Sklepu Play. Nowe wersje Luna pobierze sama (Ustawienia → Sprawdź aktualizacje). |
+| **Android** 7 i nowsze (wersja testowa) | `Luna-Android.apk` | Pobierz na telefonie i otwórz – Android zapyta o zgodę na instalację spoza Sklepu Play. Nowe wersje Luna pobierze sama (Menu → Aktualizacje). |
 
 **Windows bez ostrzeżeń.** Zainstaluj **[Luna Web Browser ze Sklepu Microsoft](https://apps.microsoft.com/detail/9N8CKGTBW088)** – wersję podpisaną przez Microsoft, aktualizowaną przez Sklep. To samo z wiersza poleceń:
 
@@ -232,10 +241,11 @@ Wszystko jest w Twoim folderze użytkownika (np. `C:\Users\<Ty>`), w plikach i f
 - `.luna_hasla.bin` – hasła, karty, adresy i formularze zaszyfrowane przez Windows (na Linuksie i macOS przechowuje je pęk kluczy systemu),
 - `.luna_teksty.bin` i `.luna_blokada.bin` – zachowane teksty i ustawienia blokady, też zaszyfrowane,
 - `.luna_polka.json`, `.luna_obserwowane.json`, `.luna_rok.json` – Półka (jej obrazy leżą w folderze `.luna_polka`), obserwowane fragmenty stron i liczby do „Roku w Lunie”,
+- `.luna_tablica.json`, `.luna_przyplyw.json` – Tablica (jej obrazy leżą w folderze `.luna_tablica`) i dzisiejszy czas na stronach z limitem,
 - `.luna_profile` – profil przeglądarki (logowania do stron, ciasteczka),
 - `.luna_profile_uzytkownikow\<nazwa>` – dodatkowe profile.
 
-Kopię wszystkiego w jednym zaszyfrowanym pliku zrobisz w menu: Więcej narzędzi → Kopia zapasowa. Synchronizacja między komputerami działa przez folder OneDrive albo Dysku Google (Ustawienia → Synchronizacja) – bez serwerów Luny.
+Kopię wszystkiego w jednym zaszyfrowanym pliku zrobisz w menu: Narzędzia → Kopia zapasowa. Synchronizacja między komputerami działa przez folder OneDrive albo Dysku Google (Ustawienia → Urządzenia) – bez serwerów Luny.
 </details>
 
 ## Co dalej

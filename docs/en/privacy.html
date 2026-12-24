@@ -29,7 +29,7 @@
 
 <article>
 <h1>Privacy policy</h1>
-<p class="meta">Effective from 14 November 2026 (updated 23 December 2026: Luna lock, Text rescue, the Shelf, watched page fragments and Your year in Luna) · applies to the Luna program and the website z4k0lzakol.github.io/Luna ·
+<p class="meta">Effective from 14 November 2026 (updated 23 December 2026: Luna lock, Text rescue, the Shelf, watched page fragments and Your year in Luna; 24 December 2026: device location, language and region, the Board, the Tide and the Trail) · applies to the Luna program and the website z4k0lzakol.github.io/Luna ·
   this is a translation; the <a href="../privacy.html">Polish version</a> is authoritative</p>
 
 <div class="box hi" id="summary">
@@ -53,10 +53,12 @@ privacy policies.</p>
   <li>saved passwords, 2FA codes, addresses and, with your consent, payment cards (without the CVC code) and form data – <b>encrypted</b> by the operating system (Windows DPAPI; on Linux and macOS – the system keyring), accessible only to your account;</li>
   <li>longer texts typed on websites (Text rescue) – <b>encrypted</b>, deleted after 24 hours; passwords, card details and private windows are skipped;</li>
   <li>things you put on the Shelf, addresses of watched pages with the saved values, and the numbers for “Your year in Luna”: days, minutes and times of day when you use Luna, domains of visited sites, the number of pages, searches and downloads. The poster and saved slides contain no site names, and a file is created only when you click “Save”;</li>
+  <li>images, quotes, links and notes on the Board together with the address of the page they come from, and the list of sites with a time limit and today's time on them (the Tide, off by default). Your path between pages in the Trail (off by default) is kept only in memory and disappears when you close Luna. Private windows are skipped;</li>
+  <li>the language and region you chose and, with your consent, the last place: the name of the town and coordinates rounded to about a kilometre;</li>
   <li>Luna lock settings – <b>encrypted</b>; instead of your PIN and Moon-phase pattern Luna keeps only their hashes, and your fingerprint and face are checked by Windows Hello – Luna only receives a “yes” or “no”;</li>
   <li>the program's error log (<code>.luna_bledy.log</code>) – local only, never sent anywhere.</li>
 </ul>
-<p>You can delete history, cookies, cache, passwords, cards, addresses and forms from Luna's menu (Clear browsing data, Ctrl+Shift+Del), single entries in the Keychain window, shelf items, rescued texts and watched pages in their own windows, the summary data in the menu of “Your year in Luna”, and all data by deleting these files.
+<p>You can delete history, cookies, cache, passwords, cards, addresses and forms from Luna's menu (Clear browsing data, Ctrl+Shift+Del), single entries in the Keychain window, shelf items, the Board, rescued texts and watched pages in their own windows, the summary data in the menu of “Your year in Luna”, and all data by deleting these files.
 Luna profiles keep separate data in the <code>.luna_profile_uzytkownikow</code> folder.</p>
 
 <h2 id="services">Connections to third-party services</h2>
@@ -64,7 +66,7 @@ Luna profiles keep separate data in the <code>.luna_profile_uzytkownikow</code> 
 In addition, some of Luna's features use third-party services:</p>
 <div class="tablewrap"><table>
 <tr><th>Feature</th><th>Service</th><th>What the service receives</th><th>When / how to turn it off</th></tr>
-<tr><td>Search and suggestions</td><td>the search engine you chose (Brave, Google, DuckDuckGo…; with Perplexity, suggestions come from DuckDuckGo)</td><td>the text you type</td><td>while typing, but in private windows and tabs only after you confirm; turn off “Web suggestions” in Settings → Features</td></tr>
+<tr><td>Search and suggestions</td><td>the search engine you chose (Brave, Google, DuckDuckGo…; with Perplexity, suggestions come from DuckDuckGo)</td><td>the text you type</td><td>while typing, but in private windows and tabs only after you confirm; turn off “Web suggestions” in Settings → Search</td></tr>
 <tr><td>Translating pages and selections</td><td>Google Translate</td><td>the page or selected text</td><td>only after you click “Translate”</td></tr>
 <tr><td>Translator widget</td><td>MyMemory (translated.net)</td><td>the text you type</td><td>only when you use the widget</td></tr>
 <tr><td>Search by image</td><td>Google Lens</td><td>the selected part of the page or the image</td><td>only when you choose this option</td></tr>
@@ -76,12 +78,12 @@ In addition, some of Luna's features use third-party services:</p>
 <tr><td>Parcels</td><td>InPost (API); carriers' websites</td><td>the tracking number you enter</td><td>when you track a parcel</td></tr>
 <tr><td>Tile icons</td><td>the tile's website; DuckDuckGo icon service</td><td>the tile's domain name</td><td>when you add a tile</td></tr>
 <tr><td>Password leak check</td><td>Have I Been Pwned</td><td>the first 5 characters of the password's SHA-1 hash (never the password)</td><td>only after you click “Check”</td></tr>
-<tr><td>Skipping sponsor segments on YouTube</td><td>SponsorBlock (sponsor.ajay.app)</td><td>4 characters of the video ID's hash</td><td>on YouTube; turn off in Settings → Features</td></tr>
+<tr><td>Skipping sponsor segments on YouTube</td><td>SponsorBlock (sponsor.ajay.app)</td><td>4 characters of the video ID's hash</td><td>on YouTube; turn off in Settings → Privacy</td></tr>
 <tr><td>Ad blocking</td><td>filter-list servers (GitHub, EasyList and others)</td><td>a plain download of the list file</td><td>every few days</td></tr>
 <tr><td>Spelling dictionaries, fonts</td><td>Google servers</td><td>a plain file download</td><td>once</td></tr>
-<tr><td>Updates</td><td>GitHub</td><td>a plain check of the latest version number and – when it is newer – a download of the release file (no data about you)</td><td>after start-up and every 12 hours; turn off in Settings → Features. Luna from the Microsoft Store does not check GitHub – the Store updates it</td></tr>
-<tr><td>Watched page fragments</td><td>the page you watch</td><td>the same as when you open the page yourself (IP address, that site's cookies)</td><td>every few hours while Luna is running and your list is not empty; turn off in Settings → Features</td></tr>
-  <tr><td>Connected devices</td><td>none – your own paired devices running Luna</td><td>pages, files, bookmarks, tabs and clipboard that you send or sync – directly between devices on the same local network, encrypted (TLS); nothing goes to servers of the author or of other companies</td><td>off by default; each feature is turned on and off in Settings → Connected devices (on the phone: Menu → Devices)</td></tr>
+<tr><td>Updates</td><td>GitHub</td><td>a plain check of the latest version number and – when it is newer – a download of the release file (no data about you)</td><td>after start-up and every 12 hours; turn off in Settings → About Luna. Luna from the Microsoft Store does not check GitHub – the Store updates it</td></tr>
+<tr><td>Watched page fragments</td><td>the page you watch</td><td>the same as when you open the page yourself (IP address, that site's cookies)</td><td>every few hours while Luna is running and your list is not empty; turn off in Settings → Extras</td></tr>
+  <tr><td>Connected devices</td><td>none – your own paired devices running Luna</td><td>pages, files, bookmarks, tabs and clipboard that you send or sync – directly between devices on the same local network, encrypted (TLS); nothing goes to servers of the author or of other companies</td><td>off by default; each feature is turned on and off in Settings → Devices (on the phone: Menu → Connected devices)</td></tr>
 </table></div>
 <p>These services operate under their own terms and privacy policies. Luna adds no user identifiers to the requests.</p>
 

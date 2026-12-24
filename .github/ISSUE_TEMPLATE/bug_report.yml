@@ -37,8 +37,8 @@ body:
     id: version
     attributes:
       label: Wersja Luny
-      description: Ustawienia → Aktualizacje. Luna wpisuje ją sama, gdy zgłaszasz z menu Pomoc → Zgłoś problem.
-      placeholder: np. 1.1.0
+      description: Ustawienia → O Lunie. Luna wpisuje ją sama, gdy zgłaszasz z menu Pomoc → Zgłoś problem.
+      placeholder: np. 1.1.3
   - type: dropdown
     id: os
     attributes:
