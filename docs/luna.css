@@ -125,10 +125,6 @@ footer { padding:18vh var(--bok) 40px; overflow:hidden; } .haslo { font-weight:2
 .swieta { display:flex; flex-wrap:wrap; gap:.2em 1.3em; margin-top:.9em; min-height:1.5em; max-width:46em; font-size:.88em; color:#a1a1a8; } .swieta b { color:var(--jasny); font-weight:500; }
 @media (max-width:999px) { .miesiac.szesc { gap:.12em .45em; margin-top:.8em; } .miesiac.szesc span { padding:.12em 0; gap:.05em; } .miesiac.szesc+.swieta { margin-top:.5em; } } .strona-b { overflow-y:auto; scrollbar-width:none; }
 
-/* nowości: od wersji 1.1 Luna w Rust */
-.przelom { position:relative; margin-inline:calc(var(--bok)*-1); padding:66vh var(--bok) clamp(120px,22vh,240px); border-top:1px solid var(--linia); } .przelom>i { position:absolute; left:0; width:1px; height:1px; } .przelom>i:first-child { top:34vh; } .przelom>i:last-child { bottom:0; }
-.przelom-tekst { text-align:center; } .przelom-tekst h3 { font-size:clamp(40px,8.2vw,152px); font-weight:260; line-height:1; letter-spacing:-.045em; } .przelom-tekst p { max-width:56ch; margin:30px auto 0; font-size:clamp(17px,1.25vw,20px); }
-.wyscig { margin-top:clamp(80px,16vh,180px); } .wyscig-tytul { color:var(--jasny); font-size:clamp(20px,1.7vw,26px); font-weight:380; letter-spacing:-.02em; }
-.tor { display:grid; grid-template-columns:1fr auto; align-items:baseline; gap:0 24px; margin-top:clamp(28px,4vh,44px); color:var(--cichy); } .tor b { font-size:clamp(34px,4.2vw,72px); font-weight:250; letter-spacing:-.045em; line-height:1.1; font-variant-numeric:tabular-nums; } .tor i { grid-column:1/-1; height:2px; margin-top:12px; background:#5b5b63; transform-origin:0 50%; transform:scaleX(var(--dl,1)); } .tor.rust,.tor.rust b { color:var(--jasny); } .tor.rust i { background:var(--jasny); box-shadow:0 0 22px #f2f1ee66; }
-.wyscig-dol { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:20px 40px; margin-top:34px; } .wyscig-dol .drobne { max-width:72ch; flex:1 1 320px; }
-@media (max-width:760px) { .przelom { padding-top:58vh; } }
+/* nowości: od wersji 1.1 Luna w Rust – wpis jak pozostałe, tylko większy i pogrubiony */
+.przelom { padding:clamp(64px,10vh,110px) 0; border-top-color:var(--linia2); } .przelom+.upd { border-top-color:var(--linia2); } .przelom .when b { font-weight:700; font-size:21px; }
+.przelom h3 { font-weight:700; font-size:clamp(32px,3.9vw,64px); letter-spacing:-.035em; line-height:1.08; } .przelom p { margin-top:20px; color:var(--jasny); font-weight:600; font-size:clamp(18px,1.4vw,22px); }
