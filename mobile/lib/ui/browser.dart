@@ -27,6 +27,7 @@ import 'menu.dart';
 import 'page_tools.dart';
 import 'panel.dart';
 import 'private.dart';
+import 'settings.dart';
 import 'tabs.dart';
 import 'updates.dart';
 import 'widgets.dart';
@@ -849,6 +850,9 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
             ));
   }
 
+  void _openSettings([String open = '']) =>
+      _push(SettingsScreen(s: s, onOpen: (u) => s.newTab(url: u), onGuide: widget.onGuide, onBlockerChanged: () => blockerVersion.value++, open: open));
+
   Future<void> _menu() async {
     if (_locked && !await LunaSystem.unlockPrivate() || !mounted) return;
     final cur = s.current;
@@ -897,7 +901,7 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
               s.changed();
             }));
       case 'settings':
-        _push(SettingsScreen(s: s, onOpen: (u) => s.newTab(url: u), onGuide: widget.onGuide, onBlockerChanged: () => blockerVersion.value++));
+        _openSettings();
       case 'tabs':
         _openTabs();
       case 'split':
@@ -912,7 +916,7 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
         s.saveForLater(cur);
         toast(context, 'Odłożono na później');
       case 'bookmarks':
-        _push(EntryList(s: s, title: 'Zakładki', items: () => s.bookmarks, onOpen: _open, empty: 'Brak zakładek. Dodasz je w menu → Dodaj zakładkę.'));
+        _push(EntryList(s: s, title: 'Zakładki', items: () => s.bookmarks, onOpen: _open, empty: 'Brak zakładek. Dodasz je w menu: Więcej dla tej strony → Dodaj do zakładek.'));
       case 'addBookmark':
         s.bookmarks.removeWhere((e) => e.url == cur.url);
         s.bookmarks.insert(0, Entry(cur.url, cur.title));

@@ -22,9 +22,10 @@ fn spokoj() { let (t, ost) = (Instant::now(), Cell::new(Instant::now())); pump(|
 fn listy_gotowe() { let t = Instant::now(); pump(|| t.elapsed().as_millis() < 2500 || luna_app::shield().is_some_and(|s| !s.state.get().is_empty()), 60000); }   // listy filtrów: próba pobrania skończona, więc stan blokady jest ustalony
 fn zapisz(x: &QWidget, n: &str) { let f = OUT.with(|o| o.borrow().join(format!("{:03}_{n}.png", NR.with(|n| n.get())))); x.grab().save_s_s(&f.to_string_lossy(), "PNG"); }
 fn js(s: String) -> V { json_loads(&s).unwrap_or_default() }
+thread_local! { static SERIA: Cell<bool> = const { Cell::new(false) }; }
 fn popup() -> QWidget { let p = testy::popup(); if alive(p.0) { p } else { testy::modal() } }
 fn pilnuj(ost: &Cell<(P, i32)>) {   // menu i okna modalne: opis, obraz, wybór z listy odpowiedzi (domyślnie zamknięcie)
-    let x = popup(); if !alive(x.0) || !x.isVisible() { return ost.set((std::ptr::null_mut(), 0)); } let (p, n) = ost.get(); if p != x.0 { return ost.set((x.0, 0)); } if n + 1 < 6 { return ost.set((p, n + 1)); } ost.set((p, 0));
+    if SERIA.get() { return; } let x = popup(); if !alive(x.0) || !x.isVisible() { return ost.set((std::ptr::null_mut(), 0)); } let (p, n) = ost.get(); if p != x.0 { return ost.set((x.0, 0)); } if n + 1 < 6 { return ost.set((p, n + 1)); } ost.set((p, 0));
     let o = ODP.with(|o| { let mut o = o.borrow_mut(); if o.is_empty() { list!["zamknij"] } else { o.remove(0) } }); testy::steady(&x); let k = ZAP.with(|z| z.borrow().len()); let menu = x.inherits("QMenu"); let co = o.at(0).s();
     if co != "cicho" { zap(if menu { list!["menu", x.width(), x.height(), js(testy::menu(&QMenu(x.0)))] } else { list!["okno", testy::title(&x), x.width(), x.height(), js(testy::tree(&x))] }); zapisz(&x, &format!("p{k}")); }
     single_shot(0, move || odpowiedz(x, &o));   // osobno: wybór może otworzyć następne okno, a zegar musi dalej działać
@@ -56,7 +57,14 @@ fn krok(s: &List) {
     let w = w(); let a = |i: usize| s.at(i as i64 + 1); let t = |i: usize| w.tabs()[a(i).int().unwrap_or(0) as usize].clone(); let key = |t: Tab| tab_key(&t);
     let ile = match &s.at(0).s()[..] { "idz" | "karta" | "zamknij" | "przypnij" | "uspij" | "na_logo" | "na_przestrzen" => 1, "upusc" | "na_strone" | "z_boku" | "przesun" => 2, _ => 0 }; if (0..ile).any(|i| a(i).i() >= w.tabs().len() as i64) { return zap("brak karty"); }
     match &s.at(0).s()[..] {
-        "menu_luny" => w.show_burger(), "kopia" => {   // rok i obserwowane przechodzą przez kopię zapasową
+        "menu_luny" => w.show_burger(), "menu_seria" => {   // przejścia w otwartym menu: grupa, klawisz albo klik w wiersz o podanej nazwie
+            SERIA.set(true); let m = w.ui.burger_m; w.show_burger(); wait(200);
+            for i in 0..s.len() - 1 {
+                let k = a(i).l(); let n = k.at(1).s(); match &k.at(0).s()[..] { "idz" => w.burger_go(Box::leak(n.clone().into_boxed_str()), false), "klawisz" => testy::key(&m, k.at(1).i(), 0, ""), _ => match m.actions().into_iter().find(|a| a.text().split('\t').next() == Some(&n[..])) { Some(a) => { let (x, y) = w.burger_row(&a); for c in "mdu".chars() { mysz(&m, c, x, y, (c != 'm') as i64, 0); } } None => zap(list!["brak wiersza", n.clone()]) } }
+                wait(250); let open = m.isVisible(); zap(list!["menu", k, open, m.actions().iter().map(|a| bez(&a.text())).lst()]); if open { zapisz(&QWidget(m.0), &format!("m{i:02}")); }
+            }
+            m.close(); SERIA.set(false);
+        }, "kopia" => {   // rok i obserwowane przechodzą przez kopię zapasową
             let n = |f: &str| V::from(std::fs::metadata(luna_base::data_file(f)).map_or(-1, |m| m.len() as i64)); let d = luna_secure::backup_payload(&luna_secure::BackupParts { items: w.store.items(), recent: w.store.recent(), history: w.store.history(), settings: w.store.settings.clone(), highlights: Dict::new(), readlater: List::new() });
             let a = list![d.get("year").get("days").d().len() as i64, d.get("watched").l().len() as i64, n(".luna_rok.json"), n(".luna_obserwowane.json")]; for f in [".luna_rok.json", ".luna_obserwowane.json"] { let _ = std::fs::remove_file(luna_base::data_file(f)); } luna_secure::apply_backup(&d); zap(list!["kopia", a, n(".luna_rok.json"), n(".luna_obserwowane.json")]); } "skrot" => zap(list!["skrót", testy::shortcut(&w.w, &a(0).s())]), "guzik" => { let r = testy::press(&w.w, &a(0).s()); zap(list!["guzik", r]) } "adres" => { w.ui.address.setText(&url(&a(0).s())); w.ui.address.setModified(true); testy::emit(&w.ui.address, c"returnPressed", None); }
         "dodatek" => { let v = w.web(); match &a(0).s()[..] {

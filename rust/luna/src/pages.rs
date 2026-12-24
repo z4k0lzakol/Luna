@@ -194,7 +194,7 @@ impl Browser {
         }));
     }
     pub fn lens_url(&self, url: &str) { self.open_url_new_tab(&format!("https://lens.google.com/uploadbyurl?hl=pl&url={}", quote(url, "")), ""); }
-    pub fn ai_image(&self, pm: &QPixmap) { if self.feature("assistant") { self.ai_send("", false, Some(pm)); } else { self.notice().info("Asystent AI jest wyłączony (Ustawienia → Funkcje).", 4000, "assistant"); } }
+    pub fn ai_image(&self, pm: &QPixmap) { if self.feature("assistant") { self.ai_send("", false, Some(pm)); } else { self.notice().info("Asystent AI jest wyłączony (Ustawienia → Dodatki).", 4000, "assistant"); } }
     /// Kopiuje obraz spod kursora (menu strony) i przekazuje go dalej, gdy trafi do schowka.
     pub fn clip_image_then(&self, v: &WebView, f: fn(&Browser, &QPixmap)) { v.page.w.triggerAction(A::CopyImageToClipboard); self.later(150, move |b| b.clip_check(0, f)); }
     fn clip_check(&self, tries: i64, f: fn(&Browser, &QPixmap)) {

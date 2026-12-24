@@ -49,7 +49,7 @@ impl Mixer {
 }
 impl Browser {
     pub fn show_mixer(&self) {
-        if !self.feature("mixer") { return self.notice().info("Mikser jest wyłączony (Ustawienia → Funkcje).", 3500, "sliders"); }
+        if !self.feature("mixer") { return self.notice().info("Mikser jest wyłączony (Ustawienia → Dodatki).", 3500, "sliders"); }
         let m = WIN.with(|w| w.borrow().up()).unwrap_or_else(|| { let m = Mixer::new(self); WIN.with(|w| *w.borrow_mut() = m.weak()); m }); m.w.show(); m.w.raise_(); m.w.activateWindow();
     }
     pub fn mixer_loaded(&self, v: &WebView) { if get_attr::<f64>(&v.w, "_vol_set").is_some_and(|k| *k != 1.0) { apply_all(self); } }

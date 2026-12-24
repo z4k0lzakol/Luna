@@ -86,7 +86,7 @@ class DevicesScreen extends StatelessWidget {
               if (m.peers.isEmpty)
                 const Padding(
                     padding: EdgeInsets.symmetric(vertical: 8),
-                    child: Text('Brak. Na komputerze otwórz Ustawienia → Połączone urządzenia → Sparuj urządzenie i zeskanuj kod.',
+                    child: Text('Brak. Na komputerze otwórz Ustawienia → Urządzenia → Sparuj urządzenie i zeskanuj kod.',
                         style: _muted)),
               for (final d in m.peers.values) _PeerCard(m: m, d: d, onOpen: onOpen),
               const SizedBox(height: 10),
@@ -252,7 +252,7 @@ Future<void> _pairByCode(BuildContext context, LinkManager m, Device d) async {
       title: Text('Połącz z „${d.name}”'),
       content: Column(mainAxisSize: MainAxisSize.min, children: [
         Text(d.type == 'desktop'
-            ? 'Na komputerze otwórz Ustawienia → Połączone urządzenia → Sparuj urządzenie i wpisz pokazany kod (albo zeskanuj kod QR).'
+            ? 'Na komputerze otwórz Ustawienia → Urządzenia → Sparuj urządzenie i wpisz pokazany kod (albo zeskanuj kod QR).'
             : 'Na tamtym telefonie otwórz Połączone urządzenia → Pokaż kod parowania i wpisz go tutaj.', style: _muted),
         TextField(controller: ctl, autofocus: true, keyboardType: TextInputType.number, maxLength: 6),
       ]),
@@ -300,7 +300,7 @@ class _ScanScreenState extends State<ScanScreen> {
         child: Column(children: [
           const Padding(
             padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
-            child: Text('Na komputerze: Ustawienia → Połączone urządzenia → Sparuj urządzenie. Telefon i komputer muszą być w tej samej sieci Wi-Fi.',
+            child: Text('Na komputerze: Ustawienia → Urządzenia → Sparuj urządzenie. Telefon i komputer muszą być w tej samej sieci Wi-Fi.',
                 style: _muted),
           ),
           Expanded(

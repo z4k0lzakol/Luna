@@ -27,7 +27,7 @@ pub fn pair_dialog_with(parent: impl Ptr<QWidget>, lm: &LinkManager, uri: &str, 
 
 /// Inny komputer z listy wykrytych: wpisz kod pokazany na nim.
 pub fn pair_with_nearby(parent: &QWidget, lm: &LinkManager, dev: &Nearby) {
-    let q = format!("Na urządzeniu „{}” otwórz Ustawienia → Połączone urządzenia → Sparuj urządzenie i wpisz pokazany kod:", dev.name);
+    let q = format!("Na urządzeniu „{}” otwórz Ustawienia → Urządzenia → Sparuj urządzenie i wpisz pokazany kod:", dev.name);
     let Some(code) = get_text(parent, "Połącz z urządzeniem", &q, false) else { return };
     let code: String = code.chars().filter(char::is_ascii_digit).collect(); if code.len() != 6 { return; }
     let Some(l) = lm.link() else { return }; let (d, a, parent) = (dev.clone(), lm.clone(), *parent); let g = Guard::make(QObject::new_Object(parent)); let ok = g.weak();   // istnieje tak długo jak okno

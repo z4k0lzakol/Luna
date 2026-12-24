@@ -172,7 +172,7 @@ pub(crate) fn cut_line(fm: &QFontMetrics, t: &str, w: i64) -> String {
 impl Browser {
     /// Półka tego okna; w oknie prywatnym i po wyłączeniu funkcji – None.
     pub fn shelf(&self) -> Option<Shelf> { if self.private || !self.feature("shelf") { return None; } let s = self.s.shelf.borrow().up(); Some(s.unwrap_or_else(|| { let s = Shelf::new(self); *self.s.shelf.borrow_mut() = s.weak(); s })) }
-    pub fn toggle_shelf(&self) { match self.shelf() { Some(s) => s.toggle(!s.open.get()), None => self.notice().info(if self.private { "W oknie prywatnym Półka nie działa." } else { "Półka jest wyłączona (Ustawienia → Funkcje)." }, 3500, "layers") } }
+    pub fn toggle_shelf(&self) { match self.shelf() { Some(s) => s.toggle(!s.open.get()), None => self.notice().info(if self.private { "W oknie prywatnym Półka nie działa." } else { "Półka jest wyłączona (Ustawienia → Dodatki)." }, 3500, "layers") } }
     /// Po wyłączeniu funkcji pasek znika od razu.
     pub fn apply_shelf(&self) { if self.shelf().is_none() { if let Some(s) = self.s.shelf.borrow().up() { s.open.set(false); s.room(); s.w.hide(); s.w.deleteLater(); } *self.s.shelf.borrow_mut() = W::none(); } }
     pub fn shelf_text(&self, text: &str) { let (u, t) = self.web().map(|v| (v.url(), v.w.title())).unwrap_or_default(); put(new_item(Kind::Text, text, &t, &u, "")); self.shelf_told(); }

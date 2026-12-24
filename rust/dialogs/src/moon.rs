@@ -5,7 +5,7 @@ use luna_ui::*;
 use std::{rc::Rc, time::SystemTime};
 
 const VIEW: (f64, f64) = (760.0, 500.0);   // rozmiar pomniejszonego ekranu głównego na podglądzie
-const TILE: (i64, i64) = (138, 91);
+const TILE: (i64, i64) = (128, 85);
 
 /// Podgląd wariantu: mały ekran główny z zegarem, wyszukiwarką i kafelkami.
 fn preview(kind: &str, dpr: f64) -> QIcon {
@@ -25,6 +25,7 @@ pub(crate) fn moon_section(dlg: &SettingsDialog, l: &QVBoxLayout) {
         let b = QToolButton::new(); b.setObjectName(b"moonpick"); b.setCheckable(true); b.setText(name); b.setToolTip(desc); b.setToolButtonStyle(3); b.setIconSize(&QSize::new_i_i(TILE.0, TILE.1)); b.setChecked(*key == look.kind); hand(&b); group.addButton(b); tiles.addWidget(b); (*key, b)
     }).collect();
     tiles.addStretch(); v.addLayout(tiles); add_row(l, r);
+    more(l, "Dopasuj Księżyc", |l| {
     let phase = QComboBox::new(); phase.addItem_s_v("Dzisiejsza", &"".into()); for (a, n) in PHASES { phase.addItem_s_v(n, &a.to_string()[..].into()); }
     phase.setCurrentIndex(phase.findData(&look.phase.map(|a| a.to_string()).unwrap_or_default()[..].into()).max(0));
     let tint = QComboBox::new(); for (k, n, _) in TINTS { tint.addItem_s_v(n, &k.into()); } tint.setCurrentIndex(look.tint as i64);
@@ -41,4 +42,5 @@ pub(crate) fn moon_section(dlg: &SettingsDialog, l: &QVBoxLayout) {
     let s = set.clone(); phase.on_currentIndexChanged(move |_| { let d = V::from(phase.currentData()).s(); s("moon_phase", d.parse::<i64>().map_or(V::Null, |a| a.into())) });
     let s = set.clone(); tint.on_currentIndexChanged(move |_| s("moon_tint", V::from(tint.currentData())));
     let s = set.clone(); size.on_valueChanged(move |v| s("moon_size", v.into())); light.on_valueChanged(move |v| set("moon_light", v.into()));
+    });
 }

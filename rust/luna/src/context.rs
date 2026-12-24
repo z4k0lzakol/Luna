@@ -48,7 +48,7 @@ impl Browser {
 
     // --- AI znające stronę (podsumowanie, pytania, porównanie kart, wyjaśnienie zaznaczenia) ---
     pub fn ai_ask(&self, mode: &str, sel: &str) {
-        if !self.feature("assistant") { return self.notice().info("Asystent AI jest wyłączony (Ustawienia → Funkcje).", 4000, "assistant"); } let (me, tpl) = (self, txt::AI_PROMPTS().get(mode).s());
+        if !self.feature("assistant") { return self.notice().info("Asystent AI jest wyłączony (Ustawienia → Dodatki).", 4000, "assistant"); } let (me, tpl) = (self, txt::AI_PROMPTS().get(mode).s());
         if mode == "compare" {
             let v: Vec<WebView> = self.tabs().iter().filter(|t| !t.on_home() && !t.asleep.get() && t.pending.borrow().is_empty()).filter_map(|t| t.main()).filter(|v| v.w.url().scheme().starts_with("http")).take(6).collect();
             if v.len() < 2 { return self.notice().info("Do porównania otwórz co najmniej dwie karty ze stronami.", 4000, "assistant"); } let got: Rc<RefCell<Vec<Option<V>>>> = Rc::new(RefCell::new(vec![None; v.len()]));

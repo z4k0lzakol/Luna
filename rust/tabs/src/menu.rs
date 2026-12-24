@@ -14,8 +14,8 @@ class! {
 impl MenuRow {
     pub fn new(kind: &str, text: &str) -> MenuRow {
         let w = sub_widget("MenuRow", Nil); w.setObjectName(b"menurow");
-        let h = QHBoxLayout::new_Widget(w); h.setContentsMargins(6, 3, 4, 3); h.setSpacing(6);
-        let ic = QLabel::new(); ic.setPixmap(&glyph(kind).pixmap_i_i(18, 18)); ic.setFixedSize_i_i(20, 20);
+        let h = QHBoxLayout::new_Widget(w); h.setContentsMargins(2, 3, 4, 3); h.setSpacing(8);
+        let ic = QLabel::new(); ic.setPixmap(&glyph(kind).pixmap_i_i(16, 16)); ic.setFixedSize_i_i(20, 20); ic.setAlignment(Qt::AlignmentFlag::AlignCenter);
         h.addWidget(ic); h.addWidget(lbl(text, "")); h.addStretch_i(1); MenuRow::make(w, h)
     }
     pub fn button(&self, c: Chip) -> QToolButton {

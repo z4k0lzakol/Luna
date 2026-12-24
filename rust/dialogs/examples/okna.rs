@@ -207,7 +207,7 @@ fn main() {
     luna_adblock::register_schemes(); let app = app_new(&["luna".into()]); unsafe { d_setup(1) }; luna_ui::load_local_fonts(); app.setStyleSheet(&full_style());
     let store = Store::new(); let sh = AdBlock::new(Rc::new(AbStore(store.clone())), Some(&PathBuf::from(&h)), txt::TRACKERS().l().strs(), Some(&PathBuf::from(format!("{h}/.luna_blokady.txt"))), app); let va = Vault::new(); set_vault(Some(va.clone())); assert!(vault().is_some());
     let okno = |n: i64| { let w = QWidget::new(); let notice = NoticeBar::new(); QVBoxLayout::new_Widget(w).addWidget(notice.w); Rc::new(Okno { n, w, store: store.clone(), notice, karty: RefCell::default(), nr: Cell::new(0), ws: RefCell::new("Główna".into()) }) };
-    for (id, t) in [("updates", "Aktualizacje"), ("devices", "Połączone urządzenia"), ("sync", "Synchronizacja")] { let t = if let Some(x) = dane.get("strony").get(id).str() { x.to_owned() } else { t.to_owned() }; settings_page(id, &t, move |_| { let (w, _l) = page_box("", ""); scroll_page(&w) }); }
+    for id in ["updates", "devices", "sync"] { settings_part(id, move |_| part_box("", "").0); }
     let t = Test { dane: dane.clone(), b: [okno(0), okno(1)], store, sh, va, dl: Rc::default(), per: List::new(), cfg: Rc::default(), hl: Rc::default(), http: Rc::new(RefCell::new("czysto".into())), cel: Rc::default(), tour: Rc::default(), sett: Rc::default(), odp: Rc::default(), generacja: Rc::default(), stare: Rc::default() }; T.with(|x| *x.borrow_mut() = Some(t.clone()));
     PROC.set(std::process::id() as i64);
     dialog_hooks(|h| {

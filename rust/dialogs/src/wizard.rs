@@ -65,7 +65,7 @@ impl WelcomeWizard {
     }
     fn p_import(&self) -> (&'static str, QWidget) {
         let (w, v) = page("Przenieś swoje dane", "Luna zabierze zakładki, historię i hasła z przeglądarki, której używasz teraz. Dane zostają na tym komputerze; hasła są od razu szyfrowane."); let imp = &self.imp; let any = !imp.profiles.is_empty();
-        v.addWidget(lbl("Z PRZEGLĄDARKI NA TYM KOMPUTERZE", "seclabel")); v.addSpacing(8); let combo = QComboBox::new(); for p in &imp.profiles { combo.addItem(&p.label); }
+        v.addWidget(lbl("Z przeglądarki na tym komputerze", "grlabel")); v.addSpacing(8); let combo = QComboBox::new(); for p in &imp.profiles { combo.addItem(&p.label); }
         if !any { combo.addItem("Nie znaleziono Brave, Chrome, Edge, Vivaldi ani Opery"); combo.setEnabled(false); } let ic = imp.combo; combo.on_currentIndexChanged(move |i| ic.setCurrentIndex(i)); v.addWidget(combo); v.addSpacing(12);
         let row = QHBoxLayout::new(); row.setSpacing(20); for (t, to) in ["Zakładki", "Historia", "Hasła"].into_iter().zip(imp.checks) { let c = todo(t); c.setChecked(to.isChecked()); c.setEnabled(to.isEnabled()); c.on_toggled(move |on| to.setChecked(on)); row.addWidget(c); } row.addStretch(); v.addLayout(row); v.addSpacing(12);
         let go = main_btn(QPushButton::new_s("Importuj teraz")); go.setEnabled(any); let out = lbl_wrap("Najlepiej zamknij tamtą przeglądarkę przed importem.", "muted"); let me = self.clone();
@@ -127,7 +127,7 @@ impl WelcomeWizard {
     fn p_done(&self) -> (&'static str, QWidget) {
         let (w, v) = page("Gotowe! Kilka rzeczy, które warto znać", ""); let g = QGridLayout::new(); g.setSpacing(12);
         for (i, (ic, ti, tx)) in [("search", "Ctrl+K – wszystko w jednym", "Polecenia, karty, historia i ustawienia – wpisz, czego szukasz."), ("split", "Podział ekranu", "Przeciągnij kartę na stronę – dwie albo trzy strony obok siebie."), ("external", "Szukanie w aplikacjach", "„yt koncert”, „sp lofi”, „tt @nazwa” wpisane w pasek adresu."),
-            ("bookmark", "Zakładki", "Ctrl+Shift+B – menedżer, eksport i przeniesienie na inne urządzenie."), ("zoom", "Szukaj obrazem", "Ctrl+Shift+X – zaznacz fragment strony: Google Lens albo pytanie do AI."), ("window", "Profile", "Osobna Luna do pracy i domu – menu Luny → Profile.")].into_iter().enumerate() { g.addWidget_Widget_i_i(card(ic, ti, tx).0, i as i64 / 2, i as i64 % 2); }
-        v.addLayout(g); v.addSpacing(16); v.addWidget(lbl_wrap("Ten przewodnik otworzysz ponownie w menu Luny: Pomoc → Przewodnik po Lunie. Regulamin, polityka prywatności i licencje: Pomoc → Regulamin. Luna jest darmowa (licencja GNU GPL v3) i dostarczana bez gwarancji.", "muted")); v.addStretch_i(1); ("Gotowe", w)
+            ("bookmark", "Zakładki", "Ctrl+Shift+B – menedżer, eksport i przeniesienie na inne urządzenie."), ("zoom", "Szukaj obrazem", "Ctrl+Shift+X – zaznacz fragment strony: Google Lens albo pytanie do AI."), ("window", "Profile", "Osobna Luna do pracy i domu – menu Luny → Karty i okna → Profil.")].into_iter().enumerate() { g.addWidget_Widget_i_i(card(ic, ti, tx).0, i as i64 / 2, i as i64 % 2); }
+        v.addLayout(g); v.addSpacing(16); v.addWidget(lbl_wrap("Ten przewodnik otworzysz ponownie w menu Luny: Luna i dodatki → Pomoc i skróty. Tam są też regulamin, polityka prywatności i licencje. Luna jest darmowa (licencja GNU GPL v3) i dostarczana bez gwarancji.", "muted")); v.addStretch_i(1); ("Gotowe", w)
     }
 }

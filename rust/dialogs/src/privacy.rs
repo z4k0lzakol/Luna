@@ -23,21 +23,28 @@ fn shield_text(sh: Option<&AdBlock>, last: Option<bool>) -> String {
 }
 
 pub(crate) fn page_privacy(dlg: &SettingsDialog) -> SmoothScroll {
-    let (w, l) = page_box("Prywatność i bezpieczeństwo", "Blokada śledzenia działa w silniku przeglądarki (bez wtyczek), a kontenery izolują ciasteczka i logowania."); let (st, b, dw) = (dlg.store.clone(), dlg.browser.clone(), QWidget(dlg.w.0));
-    section(&l, "Blokada reklam i śledzenia", ""); add_row(&l, feature_row(dlg, "adblock", "")); let sh = shield(); let upd = QPushButton::new_s("Zaktualizuj teraz");
+    let (w, l) = page_box("Prywatność", "Blokada reklam, dane przeglądania i uprawnienia stron."); let (st, b, dw) = (dlg.store.clone(), dlg.browser.clone(), QWidget(dlg.w.0));
+    section(&l, "Ochrona", ""); add_row(&l, feature_row(dlg, "adblock")); let sh = shield(); let upd = QPushButton::new_s("Zaktualizuj teraz");
     let r = row("Stan list filtrów", " ", upd); add_row(&l, r); let stat = row_desc(&r); let last = Rc::new(Cell::new(None));
     let show: Rc<dyn Fn()> = { let (sh, last) = (sh.clone(), last.clone()); Rc::new(move || stat.setText(&shield_text(sh.as_ref(), last.get()))) }; show();
     let (s, sw) = (sh.clone(), show.clone());
     upd.on_clicked(move |_| if let Some(s) = &s { let (last, sw) = (last.clone(), sw.clone()); s.update_list(Some(Rc::new(move |ok| { last.set(Some(ok)); sw(); }))); });
-    if let Some(sh) = &sh { filters(&l, &w, sh, show); }
-    if sh.is_none() { section(&l, "Własne reguły i wyjątki", ""); } let (r, v) = block("Strony z wyłączoną blokadą", ""); let al = wlist(110); add_items(&al, &st.settings.get("shield_allow")); v.addWidget(al); let br = b.clone();
-    add_left(&v, push("Usuń zaznaczoną (włącz blokadę)", move || { let it = al.currentItem(); if !it.is_null() { br.shield_allow(&it.text(), false); take_current(&al); } })); add_row(&l, r);
+    for id in ["sponsorblock", "login_guard"] { add_row(&l, feature_row(dlg, id)); }
+    section(&l, "Dane przeglądania", ""); let b2 = b.clone(); add_row(&l, row("Usuń dane przeglądania", "Historia, ciasteczka, pamięć stron i zapisane dane – wybierzesz, co usunąć.", push("Wybierz…", move || { crate::clear::ClearDataDialog::new(&b2).exec(); })));
+    let s = st.clone(); add_row(&l, row("Wyczyść historię", "Usuwa odwiedzone strony i sekcję „Ostatnie”.", push("Wyczyść", move || s.clear_history())));
+    section(&l, "Uprawnienia i kontenery", ""); permissions(&l); containers(&l, st.clone(), b.clone(), dw);
+    more(&l, "Więcej opcji", |l| {
+    for id in ["privacy_report", "history_thumbs"] { add_row(l, feature_row(dlg, id)); }
+    if let Some(sh) = &sh { filters(l, &w, sh, show); }
+    if sh.is_none() { section(l, "Własne reguły i wyjątki", ""); } let (r, v) = block("Strony z wyłączoną blokadą", ""); let al = wlist(110); add_items(&al, &st.settings.get("shield_allow")); v.addWidget(al); let br = b.clone();
+    add_left(&v, push("Usuń zaznaczoną (włącz blokadę)", move || { let it = al.currentItem(); if !it.is_null() { br.shield_allow(&it.text(), false); take_current(&al); } })); add_row(l, r);
     let (r, v) = block("Domeny odblokowane na wybranych stronach", "Dodajesz je z menu tarczy obok paska adresu: lista zablokowanych domen na bieżącej stronie.");
     let el = wlist(110); let mut exc = st.settings.get("shield_exc").d().items(); exc.sort_by(|a, b| a.0.cmp(&b.0));
     for (site, doms) in exc { for d in doms.l().strs() { let it = QListWidgetItem::new_s(&format!("{d}  na  {site}")); it.setData(UserRole, &V::from(list![&site[..], d]).json()); el.addItem(it); } }
     v.addWidget(el);
-    add_left(&v, push("Usuń zaznaczony wyjątek (blokuj znowu)", move || { let d = user_data(&el.currentItem()); if let (true, Some(sh)) = (d.truthy(), &sh) { sh.set_site_exception(&format!("https://{}/", d.at(0).s()), &d.at(1).s(), false); take_current(&el); } })); add_row(&l, r); section(&l, "Uprawnienia i kontenery", "");
-    permissions(&l); containers(&l, st, b, dw); l.addStretch_i(1); scroll_page(&w)
+    add_left(&v, push("Usuń zaznaczony wyjątek (blokuj znowu)", move || { let d = user_data(&el.currentItem()); if let (true, Some(sh)) = (d.truthy(), &sh) { sh.set_site_exception(&format!("https://{}/", d.at(0).s()), &d.at(1).s(), false); take_current(&el); } })); add_row(l, r);
+    });
+    l.addStretch_i(1); scroll_page(&w)
 }
 fn filters(l: &QVBoxLayout, w: &QWidget, sh: &AdBlock, show: Rc<dyn Fn()>) {
     section(l, "Listy filtrów", "Listy pobierają się automatycznie (zapytania warunkowe – tylko gdy się zmieniły) i są przygotowywane w tle. Należą do ich autorów; Luna jedynie je stosuje.");

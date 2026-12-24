@@ -60,7 +60,7 @@ fn setup(o: &V) -> O {
 fn dialog(b: &O, page: &str) -> (Dlg, QDialog, SmoothScroll) {
     let d = QDialog::new_Widget(b.0.w); d.setObjectName(b"settings"); d.setWindowFlag_WindowType_b(Qt::WindowType::FramelessWindowHint, true); d.resize_i_i(750, 590); let l = QVBoxLayout::new_Widget(d); l.setContentsMargins(1, 1, 1, 1);
     let st = QStackedWidget::new(); st.setObjectName(b"clear"); l.addWidget(st); let dlg: Dlg = Rc::new(D(d, b.clone()));
-    let s = match page { "devices" => page_devices(&dlg), "sync" => page_sync(&dlg), _ => page_updates(&dlg) }; st.addWidget(s.w); (dlg, d, s)
+    let s = scroll_page(&match page { "devices" => page_devices(&dlg), "sync" => page_sync(&dlg), _ => page_updates(&dlg) }); st.addWidget(s.w); (dlg, d, s)
 }
 fn near(lm: &LinkManager, n: &List) { if let Some(l) = lm.link() { for x in n.iter() { let s = |i: i64| x.at(i).s(); l.saw(&s(0), &s(1), &s(2), &s(3), &s(4), x.at(5).i() as u16); } } }
 fn state_of(u: &V) -> Option<State> { let d = u.dict()?; if d.is_empty() { return None; } Some(State { checked: d.get("checked").f(), behind: d.get("behind").i(), dirty: d.get("dirty").truthy(), error: d.get("error").s(), auth: d.get("auth").b_or(true), changes: d.get("changes").l().strs() }) }

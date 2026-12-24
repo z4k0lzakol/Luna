@@ -18,7 +18,7 @@ impl Browser {
     fn watch_add(&self, v: &WebView, p: &Place) {
         if !v.exists() { return; } pick_cancel(v); let w = watcher(); let url = v.url(); let old = w.get(w.repick.replace(0)).filter(|o| host_of(&o.url) == host_of(&url));
         let id = match old { Some(o) => { w.move_to(o.id, &url, p.clone()); o.id } None => w.add(&url, &v.w.title(), &v.container, p.clone()) };
-        self.notice().info(&format!("Gotowe. Luna sprawdzi to miejsce {} i da znać o zmianie. Lista: menu Luny, „Obserwowane”.", w.get(id).map_or("co 6 godzin", |x| every_name(x.every))), 7000, "eye"); self.later(4000, move |_| watcher().check(id));
+        self.notice().info(&format!("Gotowe. Luna sprawdzi to miejsce {} i da znać o zmianie. Lista: menu Luny, „Więcej Twoich rzeczy”.", w.get(id).map_or("co 6 godzin", |x| every_name(x.every))), 7000, "eye"); self.later(4000, move |_| watcher().check(id));
     }
     /// Raz na program: zegar sprawdzania i powiadomienia.
     pub fn start_watching(&self) {

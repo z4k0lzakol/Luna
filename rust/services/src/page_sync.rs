@@ -3,15 +3,15 @@ use crate::{hooks::*, syncman::*};
 use luna_base::strip;
 use luna_core::{qt::*, *};
 use luna_secure::vault;
-use luna_ui::{add_row, block, in_column, page_box, row, row_desc, scroll_page, section, switch, SmoothScroll};
+use luna_ui::{add_row, block, in_column, part_box, row, row_desc, section, switch};
 
 class! { struct Page(QWidget) { dlg: Dlg, sm: SyncManager, on: QCheckBox, folder: QLineEdit, pw: QPushButton, name: QLineEdit, stat: QLabel, onedrive: String } }
 fn is_dir(v: &V) -> bool { v.str().is_some_and(|f| !f.is_empty() && std::path::Path::new(f).is_dir()) }
 /// `page_sync(dlg)`: strona do okna ustawień (id „sync”, tytuł „Synchronizacja”).
-pub fn page_sync(dlg: &Dlg) -> SmoothScroll {
-    let (w, l) = page_box("Synchronizacja między komputerami", "Kafelki, zakładki, zakreślenia, „Do przeczytania”, hasła, adresy, ustawienia i otwarte karty – przez folder synchronizowany z chmurą (OneDrive, Dysk Google, Dropbox). Dane są zaszyfrowane hasłem synchronizacji, zanim trafią do folderu – usługa chmurowa widzi tylko szyfr.");
+pub fn page_sync(dlg: &Dlg) -> QWidget {
+    let (w, l) = part_box("Synchronizacja między komputerami", "Kafelki, zakładki, zakreślenia, „Do przeczytania”, hasła, adresy, ustawienia i otwarte karty – przez folder synchronizowany z chmurą (OneDrive, Dysk Google, Dropbox). Dane są zaszyfrowane hasłem synchronizacji, zanim trafią do folderu – usługa chmurowa widzi tylko szyfr.");
     let sm = sync_manager(&dlg.store()); let c = sm.sync.cfg();
-    if vault().is_none() { section(&l, "Synchronizacja", ""); add_row(&l, row("", "Synchronizacja wymaga sejfu haseł (Windows).", Nil)); l.addStretch_i(1); return scroll_page(&w); }
+    if vault().is_none() { section(&l, "Synchronizacja", ""); add_row(&l, row("", "Synchronizacja wymaga sejfu haseł (Windows).", Nil)); l.addStretch_i(1); return w; }
     let on = switch(c.get("on").truthy(), |_| {}); section(&l, "Synchronizacja", ""); add_row(&l, row("Synchronizuj ten komputer", "", on));
     let now_b = QPushButton::new_s("Synchronizuj teraz"); let sr = row("Stan", " ", now_b); let stat = row_desc(&sr); add_row(&l, sr); section(&l, "Ustawienia synchronizacji", "");
     let env = |n: &str| std::env::var(n).ok().filter(|x| !x.is_empty()); let onedrive = env("OneDrive").or_else(|| env("OneDriveConsumer")).unwrap_or_default();
@@ -24,7 +24,7 @@ pub fn page_sync(dlg: &Dlg) -> SmoothScroll {
     pick.on_clicked(bind!(me, |_c| me.choose())); pw.on_clicked(bind!(me, |_c| me.set_password()));
     name.on_editingFinished(bind!(me, | | { let t: String = strip(&me.name.text()).chars().take(40).collect(); me.sm.sync.cfg().set("name", if t.is_empty() { "Komputer".into() } else { t }); me.dlg.store().save_soon(); }));
     on.on_toggled(bind!(me, |_v| me.restart())); now_b.on_clicked(bind!(me, |_c| { me.sm.sync.read_all(); me.sm.sync.write(); me.show(); }));
-    sm.sync.changed.connect(w, bind!(me, |_x| me.show())); me.show(); l.addStretch_i(1); scroll_page(&w)
+    sm.sync.changed.connect(w, bind!(me, |_x| me.show())); me.show(); l.addStretch_i(1); w
 }
 impl Page {
     /// Strona nadal istnieje (mogła zniknąć, gdy otwarte było okno z pytaniem).

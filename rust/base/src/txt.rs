@@ -87,8 +87,9 @@ QRadioButton::indicator { width:12px; height:12px; border-radius:8px; border:2px
 QRadioButton::indicator:hover { border:2px solid #8a8a8a; }
 QRadioButton::indicator:checked { border:4px solid #ececec; background:#111111; width:8px; height:8px; }
 QToolButton#splitbtn[on="true"] { background:#2e2e2e; border-radius:6px; }
-QListWidget#nav { background:#0e0e0e; border-right:1px solid #1c1c1c; padding:12px 10px; }
-QListWidget#nav::item { padding:10px 12px; border-radius:10px; color:#9a9a9a; margin:2px 0; border:1px solid transparent; }
+QFrame#navcol { background:#0e0e0e; border:none; border-right:1px solid #1c1c1c; }
+QListWidget#nav { background:transparent; border:none; padding:0; }
+QListWidget#nav::item { padding:9px 10px; border-radius:10px; color:#9a9a9a; margin:2px 0; border:1px solid transparent; }
 QListWidget#nav::item:selected { background:#1f1f1f; color:#f2f2f2; font-weight:600; border:1px solid #3a3a3a; }
 QListWidget#nav::item:hover:!selected { background:#171717; color:#ffffff; }
 QFrame#palette { background:#121212; border:1px solid #262626; border-radius:16px; }
@@ -197,6 +198,9 @@ QLabel#cap { color:#7d7d7d; font-size:11px; font-weight:700; letter-spacing:1.3p
 QFrame#sep { background:#252525; border:0; min-height:1px; max-height:1px; }
 QLabel#clock { font-size:42px; font-weight:300; color:#f1f1f1; letter-spacing:-1px; }
 QLabel#temp { font-size:40px; font-weight:300; color:#f1f1f1; letter-spacing:-1px; }
+QLabel#grlabel { color:#a2a2a2; font-size:13px; font-weight:600; }
+QToolButton#morebtn { background:transparent; border:none; border-radius:9px; color:#b5b5b5; padding:8px 12px 8px 8px; font-size:13px; }
+QToolButton#morebtn:hover, QToolButton#morebtn:focus { background:#1b1b1b; color:#ffffff; }
 QLabel#muted2 { color:#9a9a9a; font-size:13px; }
 QLabel#h3 { font-size:14px; font-weight:600; }
 QLabel#h1 { font-size:17px; font-weight:600; }
@@ -225,8 +229,8 @@ QFrame#tabpop { background:#121212; border:1px solid #2c2c2c; }
 QToolButton#logo { background:transparent; border-radius:8px; padding:0; }
 QToolButton#logo:hover { background:#1f1f1f; }
 QLabel#privchip { background:#2b1f3d; color:#d9c7ff; border-radius:10px; font-size:11px; font-weight:600; }
-QMenu#burger { background:#121212; border:1px solid #262626; border-radius:16px; padding:10px; min-width:470px; menu-scrollable:1; }
-QMenu#burger::item { padding:6px 12px 6px 10px; border-radius:8px; color:#e6e6e6; }
+QMenu#burger { background:#121212; border:1px solid #262626; border-radius:16px; padding:10px; min-width:348px; menu-scrollable:1; }
+QMenu#burger::item { padding:8px 14px 8px 10px; border-radius:8px; color:#e6e6e6; }
 QMenu#burger::item:selected { background:#1f1f1f; color:#ffffff; }
 QMenu#burger::separator { height:1px; background:#222222; margin:6px 8px; }
 QMenu#lunasub { background:#121212; border:1px solid #262626; border-radius:14px; padding:8px; }
@@ -240,6 +244,8 @@ QToolButton#menutile:checked { background:#232323; border:1px solid #5a5a5a; col
 QToolButton#menutile:disabled { color:#555555; background:#151515; border:1px solid #1e1e1e; }
 QMenu::separator { height:1px; background:#2a2a2a; margin:6px 6px; }
 QWidget#menurow { background:transparent; }
+QPushButton#menufoot { background:#1a1a1a; border:1px solid #262626; border-radius:10px; color:#dcdcdc; padding:8px 10px; }
+QPushButton#menufoot:hover { background:#222222; border:1px solid #3a3a3a; color:#ffffff; }
 QWidget#menurow QLabel { color:#e6e6e6; }
 QToolButton#menuchip { background:transparent; color:#cfcfcf; border-radius:6px; padding:4px 8px; }
 QToolButton#menuchip:hover { background:#2a2a2a; color:#ffffff; }
@@ -873,7 +879,7 @@ dane! {
     /// Dane `LINK_LABEL` z luna.py.
     pub fn LINK_LABEL() = r#"{"desktop": "komputer", "phone": "telefon", "tablet": "tablet"}"#;
     /// Dane `TOUR` z luna.py.
-    pub fn TOUR() = r#"[["welcome", "WITAJ", "Luna", "Przeglądarka przejrzysta jak gwieździste niebo – lekka, ciemna i spokojna. Pokażemy Ci w minutę, co gdzie jest.", []], ["home", "EKRAN GŁÓWNY", "Wszystko zaczyna się tutaj", "Zegar, wyszukiwarka i Twoje aplikacje jako kafelki. Kafelek „+” dodaje nową aplikację, prawy przycisk na kafelku – edycja albo usunięcie.", ["Ctrl+T", "Ctrl+L"]], ["split", "KARTY I PODZIAŁ EKRANU", "Każda karta na swojej orbicie", "Chwyć kartę i przeciągnij ją w dół, na stronę – upuść na połowę ekranu. Trzecią stronę dodasz tak samo albo przyciskiem „+” w nagłówku strony.", ["Ctrl+\\", "Ctrl+Shift+T"]], ["toolbar", "PASEK", "Najważniejsze pod ręką", "Tarcza pokazuje, ile reklam i trackerów zablokowała na stronie. Obok: podział ekranu, asystent AI i widgety. Inne ikony przypniesz w menu Luny → Ikony paska.", ["Ctrl+J"]], ["panels", "PANELE BOCZNE", "Widgety z obu stron", "Pogoda, zadania, notatki, paczki, rynki i więcej. Wysuń je przyciskiem widgetów albo uchwytem przy krawędzi okna. Nowe dodasz w Rynku Widgetów.", ["Ctrl+Shift+E"]], ["ai", "ASYSTENT I KOMUNIKATORY", "AI, które zna otwartą stronę", "ChatGPT, Claude, Gemini i DeepSeek w panelu obok strony – podsumuj ją albo zapytaj o nią w menu „…”. Przełącznik u góry otwiera komunikatory.", ["Ctrl+J", "Ctrl+Shift+K"]], ["menu", "MENU LUNY", "Każde polecenie w jednym miejscu", "Kafelki z najczęstszymi akcjami, historia, zakładki, hasła, narzędzia strony i ustawienia. Albo po prostu wpisz, czego szukasz.", ["Ctrl+K", "Ctrl+,"]], ["privacy", "PRYWATNOŚĆ I AKTUALIZACJE", "Twoje światło w ciemności sieci", "Bez kont i własnych serwerów, z blokadą śledzenia – bez śladów, jak blask księżyca na wodzie. Luna sama zmienia fazy: pobiera nowe wersje i instaluje je przy zamknięciu. Dźwięki wyciszysz w menu.", []]]"#;
+    pub fn TOUR() = r#"[["welcome", "WITAJ", "Luna", "Przeglądarka przejrzysta jak gwieździste niebo – lekka, ciemna i spokojna. Pokażemy Ci w minutę, co gdzie jest.", []], ["home", "EKRAN GŁÓWNY", "Wszystko zaczyna się tutaj", "Zegar, wyszukiwarka i Twoje aplikacje jako kafelki. Kafelek „+” dodaje nową aplikację, prawy przycisk na kafelku – edycja albo usunięcie.", ["Ctrl+T", "Ctrl+L"]], ["split", "KARTY I PODZIAŁ EKRANU", "Każda karta na swojej orbicie", "Chwyć kartę i przeciągnij ją w dół, na stronę – upuść na połowę ekranu. Trzecią stronę dodasz tak samo albo przyciskiem „+” w nagłówku strony.", ["Ctrl+\\", "Ctrl+Shift+T"]], ["toolbar", "PASEK", "Najważniejsze pod ręką", "Tarcza pokazuje, ile reklam i trackerów zablokowała na stronie. Obok: podział ekranu, asystent AI i widgety. Inne ikony przypniesz w menu Luny → Luna i dodatki → Ikony na pasku.", ["Ctrl+J"]], ["panels", "PANELE BOCZNE", "Widgety z obu stron", "Pogoda, zadania, notatki, paczki, rynki i więcej. Wysuń je przyciskiem widgetów albo uchwytem przy krawędzi okna. Nowe dodasz w Rynku Widgetów.", ["Ctrl+Shift+E"]], ["ai", "ASYSTENT I KOMUNIKATORY", "AI, które zna otwartą stronę", "ChatGPT, Claude, Gemini i DeepSeek w panelu obok strony – podsumuj ją albo zapytaj o nią w menu „…”. Przełącznik u góry otwiera komunikatory.", ["Ctrl+J", "Ctrl+Shift+K"]], ["menu", "MENU LUNY", "Każde polecenie w jednym miejscu", "Kafelki z najczęstszymi akcjami, historia, zakładki, hasła, narzędzia strony i ustawienia. Albo po prostu wpisz, czego szukasz.", ["Ctrl+K", "Ctrl+,"]], ["privacy", "PRYWATNOŚĆ I AKTUALIZACJE", "Twoje światło w ciemności sieci", "Bez kont i własnych serwerów, z blokadą śledzenia – bez śladów, jak blask księżyca na wodzie. Luna sama zmienia fazy: pobiera nowe wersje i instaluje je przy zamknięciu. Dźwięki wyciszysz w menu.", []]]"#;
     /// Dane `PROFILE_COLORS` z luna.py.
     pub fn PROFILE_COLORS() = r##"["#7aa2ff", "#3ddc84", "#f0b232", "#ff7a9a", "#b48cff", "#4dd0e1", "#ff9f5a"]"##;
     /// Dane `LATER_WHEN` z luna.py.

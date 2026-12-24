@@ -24,6 +24,19 @@ E void* l_no_hand(void* w) {   // włączone przyciski i listy rozwijane bez rą
 }
 E double l_dpr(void* w) { return ((QWidget*)w)->devicePixelRatioF(); }
 E void* l_close_button(void* bar, int i) { auto* w = ((QTabBar*)bar)->tabButton(i, QTabBar::RightSide); return w ? reg(w->findChild<QToolButton*>()) : nullptr; }
+E void* l_menu_at(void* m, int x, int y) { auto* a = ((QMenu*)m)->actionAt(QPoint(x, y)); return a ? reg(a) : nullptr; }
+E void l_menu_fire(void* a) { ((QAction*)a)->trigger(); }
+E void* l_menu_active(void* m) { auto* a = ((QMenu*)m)->activeAction(); return a ? reg(a) : nullptr; }
+E void l_menu_select(void* m, void* a) { ((QMenu*)m)->setActiveAction((QAction*)a); }
+E void l_menu_rect(void* m, void* a, int* r) { QRect g = ((QMenu*)m)->actionGeometry((QAction*)a); r[0] = g.x(); r[1] = g.y(); r[2] = g.width(); r[3] = g.height(); }
+E void l_menu_head(void* m, void* head, void* sep) {   // nagłówek z powrotem na sam początek
+    auto* w = (QMenu*)m; for (void* x : {sep, head}) { auto* a = (QAction*)x; w->removeAction(a); w->insertAction(w->actions().value(0), a); }
+    auto* h = (QAction*)head; QFont f = w->font(); f.setBold(true); h->setFont(f);
+}
+E void l_menu_again(void* m, int x, int y) {   // otwarte menu z nową treścią: nowe miejsce i rozmiar, bez animacji systemu
+    bool a = QApplication::isEffectEnabled(Qt::UI_AnimateMenu), f = QApplication::isEffectEnabled(Qt::UI_FadeMenu); QApplication::setEffectEnabled(Qt::UI_AnimateMenu, false); QApplication::setEffectEnabled(Qt::UI_FadeMenu, false);
+    ((QMenu*)m)->popup(QPoint(x, y)); QApplication::setEffectEnabled(Qt::UI_AnimateMenu, a); QApplication::setEffectEnabled(Qt::UI_FadeMenu, f);
+}
 E void l_round_submenus(void* m) {   // podmenu też jako ciemne karty z zaokrąglonymi rogami
     for (auto* s : ((QMenu*)m)->findChildren<QMenu*>()) {
         if (s->property("lunaRounded").toBool()) continue;

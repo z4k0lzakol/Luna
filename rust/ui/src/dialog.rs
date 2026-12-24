@@ -141,6 +141,11 @@ pub fn page_box(title: &str, subtitle: &str) -> (QWidget, QVBoxLayout) {
     let w = QWidget::new(); w.setObjectName(b"clear"); let l = QVBoxLayout::new_Widget(w); l.setContentsMargins(EDGE, EDGE, EDGE, EDGE); l.setSpacing(0);
     l.addWidget(lbl(title, "h1")); if !subtitle.is_empty() { l.addSpacing(4); l.addWidget(lbl_wrap(subtitle, "muted2")); } (w, l)
 }
+/// Część strony ustawień z własnym tytułem (kilka takich części tworzy jeden dział): (widget, układ).
+pub fn part_box(title: &str, subtitle: &str) -> (QWidget, QVBoxLayout) {
+    let w = QWidget::new(); w.setObjectName(b"clear"); let l = QVBoxLayout::new_Widget(w); l.setContentsMargins(0, EDGE, 0, 0); l.setSpacing(0);
+    l.addWidget(lbl(title, "h2")); if !subtitle.is_empty() { l.addSpacing(4); l.addWidget(lbl_wrap(subtitle, "muted2")); } (w, l)
+}
 
 /// Przycisk paska powiadomień: (tekst, funkcja albo None – tylko zamknij, główny).
 pub type Action = (String, Option<Rc<dyn Fn()>>, bool);

@@ -29,9 +29,18 @@ pub fn note(w: &QWidget, title: &str, desc: &str) { if !title.is_empty() { OPTS.
 
 /// Nagłówek grupy opcji (z odstępem od tego, co wyżej); następny `add_row` zaczyna pod nim nową ramkę.
 pub fn section(l: &QVBoxLayout, title: &str, desc: &str) -> QLabel {
-    if l.count() > 0 { l.addSpacing(EDGE); } let t = lbl(&title.to_uppercase(), "seclabel"); l.addWidget(t);
+    if l.count() > 0 { l.addSpacing(EDGE); } let t = lbl(title, "grlabel"); l.addWidget(t);
     if !desc.is_empty() { l.addSpacing(4); l.addWidget(lbl_wrap(desc, "muted")); } l.addSpacing(8); t
 }
+/// Zwijana grupa „Więcej opcji (n)”: rzadziej zmieniane opcje. `f` dokłada wiersze do środka; liczba w nawiasie to ich liczba.
+pub fn more(l: &QVBoxLayout, label: &str, f: impl FnOnce(&QVBoxLayout)) -> QWidget {
+    let inner = clear(); let v = QVBoxLayout::new_Widget(inner); v.setContentsMargins(0, 8, 0, 0); v.setSpacing(0); let (_, opts) = collect_options(|| f(&v)); for o in &opts { note(&o.w, &o.title, &o.desc); }
+    let b = QToolButton::new(); b.setObjectName(b"morebtn"); b.setToolButtonStyle(2 /* TextBesideIcon */); b.setIconSize(&QSize::new_i_i(16, 16)); b.setText(&format!("{label} ({})", opts.len())); b.setCheckable(true); hand(&b);
+    b.setIcon(&crate::glyph("chev_right")); b.on_toggled(move |on| { b.setIcon(&crate::glyph(if on { "chev_down" } else { "chev_right" })); inner.setVisible(on); });
+    l.addSpacing(10); l.addWidget_Widget_i_AlignmentFlag(b, 0, Al::AlignLeft); l.addWidget(inner); inner.hide(); set_attr(&inner, "_wiecej", b); inner
+}
+/// Rozwija wszystkie grupy „Więcej opcji”, w których leży `w` (wynik wyszukiwania).
+pub fn unfold(w: &QWidget) { let mut p = w.parentWidget(); while !p.is_null() { if let Some(b) = get_attr::<QToolButton>(&p, "_wiecej") { b.setChecked(true); } p = p.parentWidget(); } }
 /// Dodaje wiersz do ramki na końcu układu albo zaczyna nową ramkę; między wierszami jest cienka linia.
 pub fn add_row(l: &QVBoxLayout, row: impl Ptr<QWidget>) {
     let last = if l.count() > 0 { l.itemAt(l.count() - 1).widget() } else { QWidget::null() };

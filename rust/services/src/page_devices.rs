@@ -3,7 +3,7 @@ use crate::{hooks::*, linkman::*, pair::*};
 use luna_base::txt;
 use luna_core::{qt::*, *};
 use luna_secure::{link, link_cfg};
-use luna_ui::{add_row, block, in_column, lbl, lbl_wrap, page_box, row, scroll_page, section, switch_row, SmoothScroll, EDGE};
+use luna_ui::{add_row, block, in_column, lbl, lbl_wrap, part_box, row, section, switch_row, EDGE};
 use std::rc::Rc;
 
 class! { struct Page(QWidget) { dlg: Dlg, lm: LinkManager, err: QLabel, inner: QWidget, name: QLineEdit, peers_box: QVBoxLayout, near_box: QVBoxLayout } }
@@ -16,12 +16,12 @@ fn device_row(text: &str, sub: &str, buttons: Vec<Btn>) -> QWidget {
 fn kind(k: &str) -> String { txt::LINK_LABEL().get(k).s_or("urządzenie") }
 
 /// `page_devices(dlg)`: strona do okna ustawień (id „devices”, tytuł „Połączone urządzenia”, zaraz po „sync”).
-pub fn page_devices(dlg: &Dlg) -> SmoothScroll {
-    let (w, l) = page_box("Połączone urządzenia", "Telefon i inne komputery z Luną w tej samej sieci Wi-Fi: wysyłanie stron i plików, wspólne zakładki, karty, schowek i pilot. Połączenie jest bezpośrednie i szyfrowane – bez serwerów Luny.");
+pub fn page_devices(dlg: &Dlg) -> QWidget {
+    let (w, l) = part_box("Połączone urządzenia", "Telefon i inne komputery z Luną w tej samej sieci Wi-Fi: wysyłanie stron i plików, wspólne zakładki, karty, schowek i pilot. Połączenie jest bezpośrednie i szyfrowane – bez serwerów Luny.");
     let st = dlg.store(); let lm = link_manager(&st);
     if !lm.available() {
         l.addSpacing(EDGE); l.addWidget(lbl_wrap("Połączenie urządzeń nie działa w tej wersji Luny: brakuje działającej biblioteki szyfrowania. Zaktualizuj Lunę.", "muted2"));
-        l.addSpacing(8); l.addWidget(lbl_wrap(&link::unavailable_reason().chars().take(300).collect::<String>(), "muted")); l.addStretch_i(1); return scroll_page(&w);
+        l.addSpacing(8); l.addWidget(lbl_wrap(&link::unavailable_reason().chars().take(300).collect::<String>(), "muted")); l.addStretch_i(1); return w;
     }
     let err = lbl_wrap("", "muted2"); err.setStyleSheet("color:#ff8a80"); let inner = QWidget::new(); inner.setObjectName(b"clear"); let (name, peers_box, near_box) = (QLineEdit::new(), QVBoxLayout::new(), QVBoxLayout::new());
     let me = Page::make(w, dlg.clone(), lm.clone(), err, inner, name, peers_box, near_box);
@@ -35,7 +35,7 @@ pub fn page_devices(dlg: &Dlg) -> SmoothScroll {
     for f in txt::LINK_FEATS().l().iter() { let key = f.at(0).s(); let on = lm.feat(&key); add_row(&bl, switch_row(&f.at(1).s(), &f.at(2).s(), on, bind!(me, |v| me.lm.set_feat(&key, v)))); }
     pair.on_clicked(bind!(me, |_c| me.do_pair())); send.on_clicked(bind!(me, |_c| me.send_any()));
     for s in [&lm.peers_sig, &lm.nearby_sig] { s.connect(w, bind!(me, |_x| me.refresh())); }
-    me.refresh(); l.addStretch_i(1); scroll_page(&w)
+    me.refresh(); l.addStretch_i(1); w
 }
 impl Page {
     /// Strona nadal istnieje (mogła zniknąć, gdy otwarte było okno z pytaniem).

@@ -155,7 +155,7 @@ impl Board {
 impl Browser {
     pub fn board_on(&self) -> bool { !self.private && self.feature("board") }
     pub fn show_board(&self) {
-        if !self.board_on() { return self.notice().info(if self.private { "W oknie prywatnym Tablica nie działa." } else { "Tablica jest wyłączona (Ustawienia → Funkcje)." }, 3500, "board"); }
+        if !self.board_on() { return self.notice().info(if self.private { "W oknie prywatnym Tablica nie działa." } else { "Tablica jest wyłączona (Ustawienia → Dodatki)." }, 3500, "board"); }
         let w = WIN.with(|w| w.borrow().up()).unwrap_or_else(|| { let w = Board::new(self); WIN.with(|x| *x.borrow_mut() = w.weak()); w }); w.w.show(); w.w.raise_(); w.w.activateWindow(); w.sky.setFocus();
     }
     pub fn close_board(&self) { if let Some(w) = WIN.with(|w| w.borrow().up()) { w.w.close(); } }

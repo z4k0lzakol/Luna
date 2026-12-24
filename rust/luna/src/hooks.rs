@@ -123,8 +123,8 @@ pub fn install() {
         put(&h.windows, Rc::new(|| windows().into_iter().map(|b| Rc::new(b) as Rc<dyn ServiceBrowser>).collect())); put(&h.highlights, Rc::new(Highlights::data)); put(&h.set_highlights, Rc::new(|d| { Highlights::set_data(d); Highlights::save(); }));
         put(&h.readlater, Rc::new(|| ReadLater::get().items())); put(&h.set_readlater, Rc::new(|l| { let r = ReadLater::get(); r.set_items(l); r.save(); })); put(&h.qr_pixmap, Rc::new(qr));
     });
-    let page = |id: &str, title: &str, f: fn(&luna_services::Dlg) -> SmoothScroll| settings_page(id, title, move |d| f(&(Rc::new(Host(d.weak(), d.store.clone())) as luna_services::Dlg)));
-    page("sync", "Synchronizacja", page_sync); page("devices", "Połączone urządzenia", page_devices); page("updates", "Aktualizacje", page_updates);
+    let part = |id: &str, f: fn(&luna_services::Dlg) -> QWidget| settings_part(id, move |d| f(&(Rc::new(Host(d.weak(), d.store.clone())) as luna_services::Dlg)));
+    part("sync", page_sync); part("devices", page_devices); part("updates", page_updates);
 }
 /// Pobieranie dla okien dialogowych – po `Store::new()`, bo dopiero wtedy istnieje.
 pub fn install_downloads() { if let Some(d) = downloads() { dialog_hooks(|h| { let old = h.downloads.replace(Some(Rc::new(Files(d)))); drop(old); }); } }
