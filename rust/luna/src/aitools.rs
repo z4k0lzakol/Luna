@@ -1,7 +1,7 @@
 //! Narzędzia LunaAI: karty, strony, formularze, zakładki, historia i podstawowe ustawienia. Działają tylko po włączeniu
 //! „Pozwól LunaAI zarządzać przeglądarką” i nigdy w oknie prywatnym. Haseł, kart płatniczych, sejfu i kluczy nie da się tędy odczytać ani wpisać.
-//! Luna pyta przed zamknięciem kilku kart, wypełnieniem formularza, a po przeczytaniu cudzej treści także przed otwarciem nieznanego adresu
-//! i zmianą ustawień – strona mogłaby próbować wydać modelowi polecenie.
+//! Luna pyta przed zamknięciem kilku kart, wypełnieniem formularza, a po przeczytaniu cudzej treści także przed otwarciem nieznanego adresu,
+//! dodaniem go do zakładek i zmianą ustawień – strona mogłaby próbować wydać modelowi polecenie.
 use crate::prelude::*;
 use luna_secure::talk::{Call, Tool};
 use luna_tabs::{Ctx, Done, Seen};
@@ -131,8 +131,10 @@ impl Browser {
                 })));
             }
             "add_bookmark" => {
-                let (u, t) = if s("url").is_empty() { match self.web() { Some(v) => (v.url(), v.w.title()), None => return done(bad("W bieżącej karcie nie ma strony.")) } } else { (s("url"), s("title")) }; let Some(q) = web_url(&u) else { return done(bad("Tego adresu nie da się zapisać.")) }; let u = q.toString(); let given = s("title"); let t = cut(&if !given.is_empty() { given } else if t.is_empty() { host_of(&u) } else { t }, 120);
-                done(if Bookmarks::has(&u) { ok(format!("„{t}” jest już w zakładkach"), "bookmark", "Ta strona już jest w zakładkach.") } else { Bookmarks::add(&t, &u, "Luna"); ok(format!("Dodano zakładkę „{t}”"), "bookmark", "Dodano do zakładek, folder „Luna”.") })
+                let own = s("url").is_empty(); let (u, t) = if own { match self.web() { Some(v) => (v.url(), v.w.title()), None => return done(bad("W bieżącej karcie nie ma strony.")) } } else { (s("url"), s("title")) }; let Some(q) = web_url(&u) else { return done(bad("Tego adresu nie da się zapisać.")) }; let u = q.toString(); let given = s("title"); let t = cut(&if !given.is_empty() { given } else if t.is_empty() { host_of(&u) } else { t }, 120);
+                if Bookmarks::has(&u) { return done(ok(format!("„{t}” jest już w zakładkach"), "bookmark", "Ta strona już jest w zakładkach.")); }
+                // zapisany adres staje się znany i otwiera się potem bez pytania, więc obcy wymaga tej samej zgody co otwarcie
+                ask(!own && c.seen > Seen::Nothing && !self.ai_known(&q, &c.said), format!("LunaAI chce dodać do zakładek adres, którego nie ma w Twojej historii:\n{}", cut(&u, 400)), "Dodaj", format!("zakładka {}", host_of(&u)), Rc::new(move |_b| { Bookmarks::add(&t, &u, "Luna"); ok(format!("Dodano zakładkę „{t}”"), "bookmark", "Dodano do zakładek, folder „Luna”.") }));
             }
             "search_bookmarks" | "search_history" => {
                 let hist = call.name == "search_history"; let q = Query::new(&s("query")); let after = a["days"].as_i64().filter(|d| *d > 0 && *d < 4000).map_or(0, |d| now() as i64 - d * 86400); let (mut l, mut n) = (vec![], 0);

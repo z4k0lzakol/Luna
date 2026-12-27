@@ -1,7 +1,7 @@
 // Narzędzia LunaAI: karty, strony, formularze, zakładki, historia i podstawowe ustawienia. Działają tylko po włączeniu
 // „Pozwól LunaAI zarządzać przeglądarką” i nigdy w karcie prywatnej. Haseł, kart płatniczych i kodów nie da się tędy odczytać ani wpisać.
-// Luna pyta przed zamknięciem kilku kart, wypełnieniem formularza, a po przeczytaniu cudzej treści także przed otwarciem nieznanego adresu
-// i zmianą ustawień – strona mogłaby próbować wydać modelowi polecenie.
+// Luna pyta przed zamknięciem kilku kart, wypełnieniem formularza, a po przeczytaniu cudzej treści także przed otwarciem nieznanego adresu,
+// dodaniem go do zakładek i zmianą ustawień – strona mogłaby próbować wydać modelowi polecenie.
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -311,6 +311,8 @@ Future<Done> runTool(AiHost h, Call call, ToolCtx c) async {
       if (u == null) return _bad('Tego adresu nie da się zapisać.');
       final given = str('title'), name = _cut(given.isNotEmpty ? given : own && t!.title.isNotEmpty ? t.title : _host('$u'), 120);
       if (s.bookmarks.any((e) => _plain(e.url) == _plain('$u'))) return Done('Ta strona już jest w zakładkach.', line: '„$name” jest już w zakładkach', icon: Icons.bookmark_border);
+      // zapisany adres staje się znany i otwiera się potem bez pytania, więc obcy wymaga tej samej zgody co otwarcie
+      if (!own && c.seen > Seen.nothing && !knownUrl(s, u, c.said) && !await c.ask('LunaAI chce dodać do zakładek adres, którego nie ma w Twojej historii:\n${_cut('$u', 400)}', 'Dodaj')) return _refused('zakładka ${_host('$u')}');
       s.bookmarks.insert(0, Entry(own ? t!.url : '$u', name));
       s.changed();
       return Done('Dodano do zakładek.', line: 'Dodano zakładkę „$name”', icon: Icons.bookmark_border);

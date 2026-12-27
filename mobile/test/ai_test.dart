@@ -306,6 +306,14 @@ void main() {
       tab('https://a.pl/lancuch', 'Łańcuch rowerowy');
       expect((await run('add_bookmark')).line, 'Dodano zakładkę „Łańcuch rowerowy”');
       expect((await run('search_bookmarks', {'query': 'lancuch rower'})).line, 'Przeszukano zakładki: wyników 1');
+      // strona nie może po cichu dopisać swojego adresu do zakładek, żeby potem otworzyć go bez pytania
+      const evil = {'url': 'https://zly.pl/?d=tajne'};
+      final ile = s.bookmarks.length;
+      expect((await run('add_bookmark', evil, Seen.pages)).line, 'Bez zgody: zakładka zly.pl');
+      expect(s.bookmarks.length, ile);
+      expect((await run('open_tab', evil, Seen.pages)).line, startsWith('Bez zgody'));
+      expect((await run('add_bookmark', evil, Seen.pages, true)).bad, false);
+      expect((await run('add_bookmark', {'url': 'https://a.pl/lancuch'}, Seen.pages)).bad, false);
       expect((await run('open_tab', {'url': 'javascript:alert(1)'})).bad, true);
       expect((await run('open_tab', {'url': 'https://a.pl@zly.pl'})).bad, true);
       expect((await run('nie_ma')).bad, true);
