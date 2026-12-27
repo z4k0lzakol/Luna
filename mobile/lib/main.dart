@@ -134,6 +134,12 @@ Future<void> _links(LunaState s) async {
 
 /// Pomiar płynności (tylko w buildzie z --dart-define=LUNA_PERF=true): co 2 s liczba klatek i klatek spóźnionych.
 void _perf() {
+  // bezpieczny schowek telefonu: zapis, odczyt i usunięcie na prawdziwym systemie (tylko w pomiarze)
+  Future<void>.delayed(const Duration(seconds: 8), () async {
+    const x = 'próba – klucz ŁÓŻ 123';
+    final ok = await LunaSystem.secret() == null && await LunaSystem.setSecret(x) && await LunaSystem.secret() == x && await LunaSystem.setSecret('') && await LunaSystem.secret() == null;
+    debugPrint('LUNASCHOWEK ${ok ? 'działa' : 'BŁĄD'}');
+  });
   final frames = <FrameTiming>[];
   WidgetsBinding.instance.addTimingsCallback(frames.addAll);
   Stream.periodic(const Duration(seconds: 2)).listen((_) {

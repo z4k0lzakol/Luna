@@ -133,7 +133,7 @@
 **AI and messengers**
 - An AI side panel: ChatGPT, Claude, Gemini or DeepSeek – “Summarize page”, “Ask about page”, “Compare tabs”. Put them in any order you like.
 - LunaAI (hidden by default): a built-in assistant that runs on your own API key or with a model on your own computer. It talks directly to the provider you choose and, if you allow it, groups tabs and searches your history.
-- A messengers panel: WhatsApp, Messenger, Telegram, Instagram, Discord and any website you like.
+- A messengers panel: WhatsApp, Messenger, Telegram, Instagram and any website you like. Discord does not support Luna's engine, so the panel offers to open it in its own app.
 
 **Widgets** – activity streak, tasks, notepad, Pomodoro, clock, weather, markets and currencies, RSS news, parcels (InPost, DPD, DHL…), a music player (it also controls Spotify), resource monitor, calculator, translator and more – all in the Widget Store (Ctrl+Shift+E).
 

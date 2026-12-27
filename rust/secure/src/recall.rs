@@ -123,7 +123,9 @@ mod tests {
         assert_eq!(r.search("czosnek maslo", 3, |_| false).len(), 0); assert_eq!(r.search("imbir masle", 3, |_| false).len(), 2); assert_eq!(r.search("maśle imbir czosnek", 3, |_| false)[0].url, "https://inna.pl/"); assert_eq!(r.search("lagodniejsza", 1, |u| u.contains("inna")).len(), 1); assert!(r.search("aż", 3, |_| false).is_empty() && r.search("ebuli", 3, |_| false).is_empty());
     }
     #[test] fn zapis_i_usuwanie() {
-        let a = r("b"); let t = now() as i64; a.add("https://a.pl/1", "A", ZUPA, t); a.add("https://a.pl/2", "B", ZUPA, t - 3 * DAY); a.save(); let d = a.dir.clone(); let raw = fs::read(d.join(format!("{}.dat", t / DAY))).unwrap(); assert!(!raw.windows(6).any(|w| w == b"cebuli"));
+        let a = r("b"); let t = now() as i64; a.add("https://a.pl/1", "A", ZUPA, t); a.add("https://a.pl/2", "B", ZUPA, t - 3 * DAY); a.save(); let d = a.dir.clone();
+        if seal(b"x").is_err() { assert_eq!((fs::read_dir(&d).unwrap().count(), a.len()), (0, 2), "bez pęku kluczy tekst zostaje tylko w pamięci"); let _ = fs::remove_dir_all(d); return; }   // np. Linux bez pęku kluczy
+        let raw = fs::read(d.join(format!("{}.dat", t / DAY))).unwrap(); assert!(!raw.windows(6).any(|w| w == b"cebuli"));
         let b = Reads::open(d.clone()); assert_eq!(b.len(), 2); b.forget(|u| u.ends_with("/2")); assert_eq!(Reads::open(d.clone()).len(), 1); b.clear(); assert_eq!(Reads::open(d.clone()).len(), 0); let _ = fs::remove_dir_all(d);
     }
     #[test] fn pomijane() { for u in ["https://www.mbank.pl/", "https://mail.google.com/x", "https://poczta.onet.pl/", "https://a.pl/logowanie", "https://sklep.pl/koszyk?x=1", "http://192.168.1.1/", "https://chatgpt.com/c/1", "file:///c:/a", "https://moj.gov.pl/"] { assert!(!readable(u), "{u}"); } for u in ["https://pl.wikipedia.org/wiki/Bank_centralny", "https://kuchnia.pl/zupa", "https://github.com/a/b", "https://www.onet.pl/x"] { assert!(readable(u), "{u}"); } }

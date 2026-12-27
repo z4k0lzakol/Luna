@@ -134,7 +134,7 @@
 **AI i komunikatory**
 - Panel AI z boku: ChatGPT, Claude, Gemini albo DeepSeek – „Podsumuj stronę”, „Zapytaj o stronę”, „Porównaj karty”. Kolejność ustawisz po swojemu.
 - LunaAI (domyślnie ukryta): wbudowany asystent na Twoim własnym kluczu API albo z modelem na Twoim komputerze. Łączy się prosto z wybranym dostawcą, a jeśli pozwolisz, grupuje karty i szuka w historii.
-- Panel komunikatorów: WhatsApp, Messenger, Telegram, Instagram, Discord i dowolne strony.
+- Panel komunikatorów: WhatsApp, Messenger, Telegram, Instagram i dowolne strony. Discord nie obsługuje silnika Luny, więc panel proponuje otwarcie go w aplikacji.
 
 **Widgety** – seria aktywności, zadania, notatnik, Pomodoro, zegar, pogoda, rynki i waluty, wiadomości RSS, paczki (InPost, DPD, DHL…), odtwarzacz (steruje też Spotify), monitor zasobów, kalkulator, tłumacz i inne – wszystkie w Rynku Widgetów (Ctrl+Shift+E).
 

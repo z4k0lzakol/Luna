@@ -71,6 +71,8 @@ jobs:
             sleep 3
             adb exec-out screencap -p > ekran.png
             adb logcat -d > logcat.txt
+      - name: Szyfrowany schowek (Android Keystore) działa
+        run: grep -a "LUNASCHOWEK" logcat.txt; grep -aq "LUNASCHOWEK działa" logcat.txt
       - name: Ocena płynności
         run: python3 -I tests/perf/frames.py logcat.txt --summary "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
