@@ -295,17 +295,25 @@ const monthsPl = ['stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca', 
 
 String two(int n) => n.toString().padLeft(2, '0');
 
-void toast(BuildContext context, String text, {String? action, VoidCallback? onAction}) {
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(
+/// Komunikat u dołu ekranu. Znika sam także wtedy, gdy ma przycisk (`persist`: nowszy Flutter domyślnie zostawia go na stałe).
+SnackBar lunaSnack(String text, {SnackBarAction? action, required int ms}) => SnackBar(
       content: Text(text, style: const TextStyle(color: C.text)),
-      action: action == null ? null : SnackBarAction(label: action, textColor: C.cream, onPressed: onAction ?? () {}),
+      action: action,
       backgroundColor: const Color(0xFF1C1C1C),
       behavior: SnackBarBehavior.floating,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: C.border2)),
-      duration: const Duration(milliseconds: 2200),
-    ));
+      persist: false,
+      duration: Duration(milliseconds: ms),
+    );
+
+/// Motyw ekranu z paskiem na dole: komunikaty pokazują się nad paskiem, więc nie zasłaniają kart ani menu.
+ThemeData aboveBar(ThemeData t) => t.copyWith(snackBarTheme: t.snackBarTheme.copyWith(insetPadding: const EdgeInsets.fromLTRB(15, 5, 15, 72)));
+
+void toast(BuildContext context, String text, {String? action, VoidCallback? onAction, int? ms}) {
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(lunaSnack(text,
+        action: action == null ? null : SnackBarAction(label: action, textColor: C.cream, onPressed: onAction ?? () {}), ms: ms ?? (action == null ? 2200 : 4500)));
 }
 
 class _LunaTransitions extends PageTransitionsBuilder {

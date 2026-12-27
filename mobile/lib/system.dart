@@ -13,15 +13,18 @@ import 'package:path_provider/path_provider.dart';
 class LunaSystem {
   static const _ch = MethodChannel('luna/system');
   static final pip = ValueNotifier<bool>(false);   // Luna jest teraz okienkiem obrazu w obrazie
+  static final captured = ValueNotifier<bool>(false);   // ekran jest nagrywany albo udostępniany
   static final privateLocked = ValueNotifier<bool>(false);   // prywatne karty czekają na odblokowanie
   static bool _handlers = false;
 
   static void init() {
-    if (_handlers || !Platform.isAndroid) return;
+    if (_handlers || !Platform.isAndroid && !Platform.isIOS) return;
     _handlers = true;
     _ch.setMethodCallHandler((call) async {
       if (call.method == 'pip') pip.value = call.arguments == true;
+      if (call.method == 'captured') captured.value = call.arguments == true;
     });
+    _call<bool>('captured').then((v) => captured.value = v == true);
   }
 
   @visibleForTesting
@@ -74,9 +77,16 @@ class LunaSystem {
     return true;
   }
 
+  /// Udostępnia plik z folderu tymczasowego Luny (plakat).
+  static Future<bool> shareFile(String path, {String name = ''}) async => (await _call<bool>('share', {'path': path, 'title': name})) ?? false;
+
   static Future<bool> isDefaultBrowser() async => (await _call<bool>('isDefaultBrowser')) ?? true;
   static Future<void> askDefaultBrowser() => _call('askDefaultBrowser');
   static Future<bool> online() async => (await _call<bool>('online')) ?? true;
+
+  /// Bezpieczny schowek telefonu (pęk kluczy systemu): ustawienia LunaAI z kluczem API. Pusty tekst usuwa wpis.
+  static Future<String?> secret() => _call<String>('secret');
+  static Future<bool> setSecret(String v) async => (await _call<bool>('setSecret', {'value': v})) ?? false;
 
   static bool _secure = false;
   /// Okno bez podglądu w ostatnich aplikacjach i bez zrzutów ekranu (prywatne karty).

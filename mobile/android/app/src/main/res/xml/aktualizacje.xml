@@ -2,6 +2,8 @@
 <!-- Folder z pobranym Luna-Android.apk (getTemporaryDirectory()/aktualizacje) udostępniany instalatorowi Androida -->
 <paths>
     <cache-path name="aktualizacje" path="aktualizacje/" />
+    <!-- plakaty z „Twojej nocy” do udostępnienia -->
+    <cache-path name="plakaty" path="plakaty/" />
     <!-- pliki odebrane z połączonych urządzeń na Androidzie 7–9 (Pobrane aplikacji / Luna) -->
     <external-files-path name="pobrane" path="Download/Luna/" />
 </paths>

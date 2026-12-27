@@ -110,9 +110,11 @@ const seen = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecti
 $$("[data-wejscie]").forEach(e => seen.observe(e));
 
 /* ---------- okno do wypróbowania ---------- */
-const win = $("#okno"), area = $(".obszar", win), T = PL
+const win = $("#okno"), T = PL
   ? { ask: "Podsumuj stronę", ans: "Cykl faz trwa 29,5 dnia. Od nowiu do pełni oświetlona część rośnie z prawej strony, potem maleje. Widzimy zawsze tę samą półkulę.", blocked: n => `Zablokowano: ${n}`, off: "Blokada wyłączona", cmds: [["Podziel ekran", "split"], ["Przełącz blokadę reklam", "ads"], ["Asystent AI", "ai"], ["Komunikatory", "chat"], ["Pobierz Lunę", "#uruchom"], ["Obejrzyj film", "#film"], ["Co nowego w Lunie", "#nowosci"]], none: "Brak wyników", copied: "Skopiowano", copy: "Kopiuj" }
   : { ask: "Summarize page", ans: "The cycle of phases takes 29.5 days. From new moon to full, the lit part grows from the right, then shrinks. We always see the same side.", blocked: n => `Blocked: ${n}`, off: "Blocking is off", cmds: [["Split the screen", "split"], ["Toggle ad blocking", "ads"], ["AI assistant", "ai"], ["Messengers", "chat"], ["Download Luna", "#uruchom"], ["Watch the film", "#film"], ["What's new in Luna", "#nowosci"]], none: "No results", copied: "Copied", copy: "Copy" };
+if (win) {   // tylko na stronie głównej; podstrony używają reszty skryptu
+const area = $(".obszar", win);
 const S = { split: false, side: "r", ads: true, panel: "", pal: false, tab: 0 }; let typing = 0;
 function render() {
   win.dataset.podzial = S.split ? S.side : ""; win.dataset.karta = S.tab; win.classList.toggle("reklamy", S.ads); win.classList.toggle("paleta-otwarta", S.pal); win.dataset.panel = S.panel;
@@ -205,6 +207,7 @@ function holidays(y) {   // {"miesiąc-dzień": [rysunek, nazwa]}
   };
   $$("[data-miesiac]", win).forEach(b => b.onclick = () => { shift += +b.dataset.miesiac; draw(); }); name.onclick = () => { shift = 0; draw(); }; draw(); }
 list(); render();
+}
 
 /* ---------- filmy, menu, kopiowanie, system ---------- */
 $$(".film").forEach(f => { const v = $("video", f), b = $(".graj", f); if (!b) return; b.onclick = () => { v.controls = true; v.play(); v.focus({ preventScroll: true }); }; v.controls = false; v.addEventListener("play", () => { v.controls = true; f.classList.add("gra"); $$("video").forEach(x => x !== v && x.pause()); }); });
@@ -222,5 +225,6 @@ drawStars(); try { if (!initMoon()) still(); }  catch (e) { console.warn("Księ�
 moon.addEventListener("webglcontextlost", e => { e.preventDefault(); gl = null; }); moon.addEventListener("webglcontextrestored", () => { drawn = ""; initMoon(); wake(); });
 measure(); addEventListener("scroll", wake, { passive: true }); let rt = 0, rw = innerWidth; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { if (innerWidth !== rw) { rw = innerWidth; drawStars(); } measure(); }, 120); });
 new ResizeObserver(() => measure()).observe(document.body); if (matchMedia("(pointer: fine)").matches) addEventListener("pointermove", e => { ptr = [(e.clientX / innerWidth - .5) * .34, (.5 - e.clientY / innerHeight) * .3]; if (scrollY < innerHeight) wake(); }, { passive: true });
+window.LunaStrona = { moonAngle, phasePath, phaseName, lit, odswiez: measure };   // dla przewodnik.js
 requestAnimationFrame(() => root.classList.add("gotowe"));
 })();

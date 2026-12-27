@@ -3,8 +3,10 @@
 import 'package:flutter/material.dart';
 
 import '../adblock.dart';
+import '../rank.dart' show Query, fold;
 import '../state.dart';
 import 'common.dart';
+import 'plus_ui.dart' show ConsentRows;
 
 class _Page extends StatelessWidget {
   final String title;
@@ -47,6 +49,9 @@ class EntryList extends StatefulWidget {
 class _EntryListState extends State<EntryList> {
   String _q = '';
 
+  /// Tytuł i adres gotowe do szukania – liczone raz dla każdego wpisu, dopóki lista jest otwarta.
+  final _hay = Expando<String>();
+
   @override
   Widget build(BuildContext context) => _Page(
         title: widget.title,
@@ -62,10 +67,10 @@ class _EntryListState extends State<EntryList> {
         child: AnimatedBuilder(
           animation: widget.s,
           builder: (ctx, _) {
-            final q = _q.toLowerCase();
-            final list = widget.items().where((e) => q.isEmpty || e.title.toLowerCase().contains(q) || e.url.toLowerCase().contains(q)).toList();
-            return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: [
-              TextField(
+            final list = Query(_q).pick(widget.items(), (e) => _hay[e] ??= fold('${e.title} ${e.url}'));
+            final top = [
+              TextFormField(
+                initialValue: _q,
                 onChanged: (v) => setState(() => _q = v),
                 decoration: InputDecoration(
                   isDense: true,
@@ -77,9 +82,19 @@ class _EntryListState extends State<EntryList> {
                 ),
               ),
               const SizedBox(height: 10),
-              if (list.isEmpty) Padding(padding: const EdgeInsets.all(24), child: Text(widget.empty, textAlign: TextAlign.center, style: const TextStyle(color: C.muted))),
-              for (final e in list.take(300))
-                Dismissible(
+              if (list.isEmpty)
+                Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(_q.trim().isEmpty ? widget.empty : 'Nic nie znaleziono. Spróbuj innego słowa.', textAlign: TextAlign.center, style: const TextStyle(color: C.muted))),
+            ];
+            // wiersze powstają dopiero przy przewijaniu, więc długa historia otwiera się od razu
+            return ListView.builder(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              itemCount: top.length + list.length,
+              itemBuilder: (ctx, i) {
+                if (i < top.length) return top[i];
+                final e = list[i - top.length];
+                return Dismissible(
                   key: ObjectKey(e),
                   onDismissed: (_) {
                     widget.items().remove(e);
@@ -95,8 +110,9 @@ class _EntryListState extends State<EntryList> {
                       widget.onOpen(e.url);
                     },
                   ),
-                ),
-            ]);
+                );
+              },
+            );
           },
         ),
       );
@@ -155,7 +171,11 @@ class ShieldSheet extends StatefulWidget {
   final String host;
   final int blockedHere;
   final VoidCallback onChanged;
-  const ShieldSheet({super.key, required this.s, required this.host, required this.blockedHere, required this.onChanged});
+
+  /// Luna odmówiła na tej stronie zgody na ciasteczka; `onAsk` – strona ma zapytać sama.
+  final bool refused;
+  final VoidCallback? onAsk;
+  const ShieldSheet({super.key, required this.s, required this.host, required this.blockedHere, required this.onChanged, this.refused = false, this.onAsk});
 
   @override
   State<ShieldSheet> createState() => _ShieldSheetState();
@@ -218,6 +238,7 @@ class _ShieldSheetState extends State<ShieldSheet> {
                 }
               : null,
         ),
+      ConsentRows(host: base, refused: widget.refused, onAsk: () => widget.onAsk?.call()),
       const SizedBox(height: 8),
       const SectionLabel('Listy filtrów'),
       for (final l in filterLists) ListTile(contentPadding: EdgeInsets.zero, dense: true, title: Text(l.name), subtitle: Text(Uri.parse(l.url).host, style: const TextStyle(color: C.muted))),

@@ -6,12 +6,12 @@ use luna_secure::util::random;
 use std::{cell::{Cell, RefCell}, sync::LazyLock};
 use QWebEngineScriptE::InjectionPoint::{DocumentCreation, DocumentReady};
 
-const MAP: &str = "luna-mapa"; const NIGHT: &str = "luna-noc"; const CALL: &str = "luna-rozmowa"; const CALL2: &str = "luna-rozmowa-odbior";
+const PAPER: &str = "luna-tlo"; const MAP: &str = "luna-mapa"; const NIGHT: &str = "luna-noc"; const CALL: &str = "luna-rozmowa"; const CALL2: &str = "luna-rozmowa-odbior"; const SHARE: &str = "luna-ekran"; const SHARE2: &str = "luna-ekran-odbior"; const CONSENT_ID: &str = "luna-zgoda";
 #[derive(Clone, Copy, Default, PartialEq)]
-struct On { map: bool, call: bool, night: f64 }
+struct On { map: bool, call: bool, night: f64, share: bool }
 thread_local! { static ON: Cell<On> = Cell::default(); static FIND: RefCell<String> = const { RefCell::new(String::new()) }; }
 
-/// Mapa: nagłówki, akapity, zakreślenia i trafienia szukania w proporcji do całej strony; tylko na długich stronach.
+/// Mapa: nagłówki, akapity, zakreślenia i trafienia szukania w proporcji do całej strony; tylko na długich stronach i nie w wąskich oknach (panel z boku).
 const MAP_JS: &str = r##"(function(){if(window!==window.top)return;var M=window.__lunaMap;if(M){M.on();return}
 var D=document,R=D.documentElement,h,cv,tip,W=16,items=[],hits=[],q='',off=false,hid=false,raf=0,tm=0,big=false,drag=false,hy=-1,show=false,ro,cost=0;
 if(!R||!D.body||!/html/.test(D.contentType||''))return;
@@ -35,7 +35,7 @@ function collect(){tm=0;if(off||!D.body)return;var c0=performance.now();var S=sc
 var l=D.querySelectorAll('h1,h2,h3,h4'),n=0;for(var i=0;i<l.length&&n<400;i++){var r=l[i].getBoundingClientRect();if(r.width<2||r.height<2)continue;var t=text(l[i]);if(!t)continue;n++;items.push({k:'n',l:+l[i].tagName[1],y:r.top+y0,t:t})}
 l=D.querySelectorAll('p,li,pre');for(i=0;i<l.length&&i<1500;i++){r=l[i].getBoundingClientRect();if(r.width<60||r.height<10)continue;items.push({k:'p',y:r.top+y0,h:r.height})}
 l=D.querySelectorAll('mark[data-lhl]');for(i=0;i<l.length;i++){r=l[i].getBoundingClientRect();if(r.height)items.push({k:'z',y:r.top+y0,h:r.height,c:getComputedStyle(l[i]).backgroundColor,t:text(l[i])})}}
-seek(H,y0);var heads=items.filter(function(x){return x.k!=='p'}).length;show=!hid&&H>innerHeight*3&&(heads>1||hits.length>0);
+seek(H,y0);var heads=items.filter(function(x){return x.k!=='p'}).length;show=!hid&&innerWidth>=480&&H>innerHeight*3&&(heads>1||hits.length>0);
 if(show&&!h)make();if(!h)return;if(show&&h.parentNode!==R)R.appendChild(h);h.style.opacity=show?1:0;h.style.visibility=show?'visible':'hidden';draw();cost=performance.now()-c0}
 function seek(H,y0){hits=[];if(q.length<2||H<=innerHeight*3)return;var w=D.createTreeWalker(D.body,4),n,c=0,f=q.toLowerCase(),r=D.createRange();while((n=w.nextNode())&&hits.length<400&&c++<30000){var d=n.data.toLowerCase(),i=-1;if(d.length!==n.data.length)continue;
 while((i=d.indexOf(f,i+1))>=0&&hits.length<400){r.setStart(n,i);r.setEnd(n,i+f.length);var b=r.getBoundingClientRect();if(b.width)hits.push({k:'s',y:b.top+y0,h:b.height,t:n.data.slice(Math.max(0,i-24),i+f.length+30).trim().replace(/\s+/g,' ')})}}}
@@ -50,6 +50,18 @@ M=window.__lunaMap={on:function(){off=false;collect()},off:function(){off=true;s
 state:function(){return JSON.stringify({show:show,n:items.filter(function(i){return i.k==='n'}).length,z:items.filter(function(i){return i.k==='z'}).length,s:hits.length,top:Math.round(sc().scrollTop)})}};
 addEventListener('scroll',draw,{passive:true});addEventListener('resize',later);addEventListener('load',later);try{ro=new ResizeObserver(later);ro.observe(D.body)}catch(x){}
 addEventListener('beforeprint',function(){if(h)h.style.display='none'});addEventListener('afterprint',function(){if(h)h.style.display=''});collect();setTimeout(later,2500)})();"##;
+
+/// Strona bez własnego tła i z ciemnym tekstem dostaje białą kartkę, jak w każdej przeglądarce. Luna trzyma pod stronami czerń,
+/// żeby nic nie błyskało przy wczytywaniu, więc bez tego czarny tekst leżałby na czarnym. Reguła jest poza drzewem strony i sama się
+/// wyłącza, gdy strona ustawi tło; strony z jasnym tekstem (własny ciemny motyw) zostają bez zmian.
+const PAPER_JS: &str = r#"(function(){if(window!==window.top||window.__lunaTlo||!/html|svg/.test(document.contentType||''))return;window.__lunaTlo=1;var D=document,R=D.documentElement,s,t=0,n=0;if(!R)return;
+try{s=new CSSStyleSheet();s.replaceSync(':root{background-color:#fff}')}catch(e){return}
+function clear(e){if(!e)return true;var c=getComputedStyle(e);if(c.backgroundImage!=='none')return false;var m=c.backgroundColor.match(/[\d.]+/g)||[];return m.length===4?+m[3]===0:c.backgroundColor==='transparent'}
+function dark(){var v=(getComputedStyle(D.body||R).color.match(/[\d.]+/g)||[0,0,0]).map(Number);return .299*v[0]+.587*v[1]+.114*v[2]<140}
+function go(){t=0;var l=D.adoptedStyleSheets,h=l.indexOf(s)>=0;s.disabled=true;var w=clear(R)&&clear(D.body)&&dark();s.disabled=!w;if(w&&!h)D.adoptedStyleSheets=[s].concat(Array.from(l))}
+function later(){if(!t&&n++<400)t=setTimeout(go,60)}
+go();addEventListener('load',later);D.addEventListener('load',function(e){var g=e.target;if(g&&(g.tagName==='LINK'||g.tagName==='STYLE'))later()},true);var o=new MutationObserver(later),f={attributes:true,attributeFilter:['class','style','bgcolor','data-theme']};o.observe(R,f);if(D.body)o.observe(D.body,f);
+try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',later)}catch(e){}})();"#;
 
 /// Ciepły filtr mnożony przez kolory strony. Film na pełnym ekranie leży nad nim, więc zostaje bez zmian.
 const NIGHT_JS: &str = r#"(function(k){if(window!==window.top)return;var D=document,S=window.__lunaNight||(window.__lunaNight={e:null,k:0,w:0});S.k=k;
@@ -83,6 +95,11 @@ const CALL_JS: &str = r#"(function(){var m=window.MediaDevices&&MediaDevices.pro
 function chk(){L.forEach(function(x){if(x.readyState!=='live')L.delete(x)});var n=L.size>0;if(n!==on){on=n;D.dispatchEvent(new C('%E%',{detail:n?1:0}))}if(!n&&t){X(t);t=0}}
 m.getUserMedia=new Proxy(m.getUserMedia,{apply:function(f,s,a){var r=Reflect.apply(f,s,a);r.then(function(st){st.getAudioTracks().forEach(function(x){L.add(x)});chk();if(L.size&&!t)t=I(chk,1000)},function(){});return r}})})();"#;
 const CALL_IN_JS: &str = r#"(function(){var o=0;function s(v){if(v!==o){o=v;console.log('%K%call:'+v)}}document.addEventListener('%E%',function(e){s(e.detail?1:0)});addEventListener('pagehide',function(){s(0)})})();"#;
+/// Udostępnianie ekranu: trwa, dopóki żyje choć jedna ścieżka obrazu. Zdarzenie jak przy rozmowie.
+const SHARE_JS: &str = r#"(function(){var m=window.MediaDevices&&MediaDevices.prototype;if(!m||!m.getDisplayMedia)return;var L=new Set(),t=0,D=document,C=CustomEvent,I=setInterval,X=clearInterval;
+function say(n){D.dispatchEvent(new C('%E%s',{detail:n}))}function chk(){L.forEach(function(x){if(x.readyState!=='live')L.delete(x)});if(!L.size){if(t){X(t);t=0}say(0)}}
+m.getDisplayMedia=new Proxy(m.getDisplayMedia,{apply:function(f,s,a){var r=Reflect.apply(f,s,a);r.then(function(st){st.getVideoTracks().forEach(function(x){L.add(x);x.addEventListener('ended',chk)});say(1);if(!t)t=I(chk,700)},function(){if(!L.size)say(0)});return r}})})();"#;
+const SHARE_IN_JS: &str = r#"(function(){var o=0;function s(v){o=v;console.log('%K%x:'+JSON.stringify({k:'share',on:v}))}document.addEventListener('%E%s',function(e){s(e.detail?1:0)});addEventListener('pagehide',function(){if(o)s(0)})})();"#;
 static EVENT: LazyLock<String> = LazyLock::new(|| format!("e{}", random::<8>().iter().map(|b| format!("{b:02x}")).collect::<String>()));
 
 fn put(p: &QWebEngineProfile, name: &str, src: &str, world: i64, point: i64, sub: bool, on: bool) {
@@ -95,7 +112,7 @@ fn scripts(p: &QWebEngineProfile, map: bool, call: bool, night: bool) {
     if night { put(p, NIGHT, &night_src(on.night), APP_WORLD, DocumentCreation, false, on.night > 0.0); }
 }
 /// Skrypty nowego profilu zgodnie z przełącznikami.
-pub(crate) fn extra_scripts(p: &QWebEngineProfile) { scripts(p, true, true, true); }
+pub(crate) fn extra_scripts(p: &QWebEngineProfile) { put(p, PAPER, PAPER_JS, APP_WORLD, DocumentReady, false, true); scripts(p, true, true, true); share_scripts(p); consent_script(p); }
 fn night_src(k: f64) -> String { NIGHT_JS.replace("%V%", &format!("{k:.3}")) }
 fn each(src: &str) { for p in luna_pages() { p.w.runJavaScript_s_i(src, APP_WORLD); } }
 
@@ -116,6 +133,24 @@ pub fn set_night(k: f64) {
 pub fn night_level() -> f64 { ON.get().night }
 /// Wykrywanie rozmów (od następnego wczytania strony).
 pub fn set_call_watch(on: bool) { let mut o = ON.get(); if o.call != on { o.call = on; ON.set(o); for p in all_profiles() { scripts(&p, false, true, false); } } }
+/// Wykrywanie końca udostępniania ekranu (od następnego wczytania strony).
+pub fn set_share_watch(on: bool) { let mut o = ON.get(); if o.share != on { o.share = on; ON.set(o); for p in all_profiles() { share_scripts(&p); } } }
+/// Odmowa zgody w okienkach ciasteczek; treść wspólna z aplikacją na telefon.
+const CONSENT_JS: &str = include_str!("zgoda.js");
+/// Kasuje zapamiętaną odpowiedź na pytanie o ciasteczka (tylko nią: nazwy znanych okienek), żeby strona zapytała jeszcze raz.
+const ASK_AGAIN_JS: &str = r#"(function(){var R=/consent|optanon|didomi|cookie.?(law|notice|yes|script|first|bot|policy|info|ack|accept|hub)|gdpr|rodo|usercentrics|^uc_|iubenda|^_iub|klaro|tarteaucitron|borlabs|cmplz|cky|osano|^cmp|SOCS|notice_(gdpr|pref|beh)|zgod|axeptio|moove|termly|^_sp_(v1|user|enable)/i,h=location.hostname.split('.');
+document.cookie.split(';').forEach(function(c){var n=c.split('=')[0].trim();if(!R.test(n))return;for(var i=-1;i<h.length-1;i++)document.cookie=n+'=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/'+(i<0?'':';domain=.'+h.slice(i).join('.'))});
+[localStorage,sessionStorage].forEach(function(s){Object.keys(s).filter(function(k){return R.test(k)}).forEach(function(k){s.removeItem(k)})});location.reload()})()"#;
+thread_local! { static CONSENT: RefCell<Option<Vec<String>>> = const { RefCell::new(None) }; }
+/// Odmawianie zgody na ciasteczka; `off` – hosty (bez „www.”), na których strona ma pytać sama. None – wyłączone. Od następnego wczytania strony.
+pub fn set_consent(off: Option<Vec<String>>) { if CONSENT.with(|c| *c.borrow() == off) { return; } CONSENT.with(|c| *c.borrow_mut() = off); for p in all_profiles() { consent_script(&p); } }
+fn consent_script(p: &QWebEngineProfile) {
+    let off = CONSENT.with(|c| c.borrow().clone()); let src = off.as_ref().map(|l| format!("{}({},function(){{console.log('%K%x:'+JSON.stringify({{k:'consent'}}))}});", CONSENT_JS.trim_end(), luna_base::json_dumps(&l.iter().map(|x| V::from(&x[..])).collect::<List>().into(), None))).unwrap_or_default(); put(p, CONSENT_ID, &src, APP_WORLD, DocumentReady, true, off.is_some());
+}
+/// Strona zapyta o ciasteczka jeszcze raz (najpierw dopisz jej host do `off`).
+pub fn ask_consent_again(v: &WebView) { v.w.page().runJavaScript_s_i(ASK_AGAIN_JS, APP_WORLD); }
+#[doc(hidden)] pub fn test_share(v: &WebView) { v.w.page().runJavaScript_s_i(&with_key(SHARE_JS).replace("%E%", &EVENT), MAIN_WORLD); }
+fn share_scripts(p: &QWebEngineProfile) { let on = ON.get().share; put(p, SHARE, SHARE_JS, MAIN_WORLD, DocumentCreation, true, on); put(p, SHARE2, SHARE_IN_JS, APP_WORLD, DocumentCreation, true, on); }
 /// Woda na stronie; 0 – brak. `still` – bez ruchu fal.
 pub fn set_tide(v: &WebView, level: f64, still: bool) { safe_js(&v.w, &js_fmt(TIDE_JS, &[&format!("{level:.4}"), &still.to_string()])); }
 /// Głośność karty 0–1 we wszystkich ramkach; `cb` dostaje liczbę odtwarzaczy z każdej ramki.

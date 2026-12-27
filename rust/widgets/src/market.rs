@@ -29,7 +29,7 @@ impl WidgetMarket {
             let holder = clear_widget(); let c = QVBoxLayout::new_Widget(holder); c.setContentsMargins(0, 0, 0, 0); c.setSpacing(4); sa.w.setWidget(holder); holder.layout().setContentsMargins(0, 0, 16, 0); gutter(&sa.w, &holder.layout(), 16); bleed(&v, &sa.w, 16); il.addWidget_Widget_i(b, 1); c
         });
         stack.addWidget(inst); let me = WidgetMarket::make(w, store.clone(), host.clone(), tabs, search, stack, cat_area, cols, Cell::new(0), Cell::new(0));
-        for (i, t) in tabs.iter().enumerate() { t.on_clicked(bind!(me, |_c| me.show_tab(i))); } search.on_textChanged(bind!(me, |_t| me.fill_catalog()));
+        for (i, t) in tabs.iter().enumerate() { t.on_clicked(bind!(me, |_c| me.show_tab(i))); } live_search(&search, bind!(me, | | me.fill_catalog()));
         me.sub.set(store.layout_changed.connect(w, bind!(me, |_x| single_shot(0, bind!(me, | | { me.fill_catalog(); me.fill_installed(); }))))); w.set_resizeEvent(bind!(me, |e| { me.w.base_resizeEvent(e); if me.columns() != me.shown.get() { single_shot(0, bind!(me, | | if me.columns() != me.shown.get() { me.fill_catalog(); })); } })); window_open(&w); w.set_done(bind!(me, |r| { window_ghost(&me.w); me.store.layout_changed.disconnect(me.sub.get()); me.w.base_done(r); })); me.show_tab(0); me
     }
     /// 0 – Katalog, 1 – Zainstalowane.
@@ -65,11 +65,11 @@ impl WidgetMarket {
     fn columns(&self) -> i64 { ((self.w.width() - 2 * EDGE + 12) / 284).clamp(1, 3) }
     pub fn fill_catalog(&self) {
         let n = self.columns(); self.shown.set(n);
-        let q = self.search.text(); let q = strip(&q).to_lowercase(); let inner = clear_widget(); let outer = QVBoxLayout::new_Widget(inner); outer.setContentsMargins(EDGE, EDGE, EDGE, EDGE); outer.setSpacing(0); self.count();
+        let q = Query::new(&self.search.text()); let inner = clear_widget(); let outer = QVBoxLayout::new_Widget(inner); outer.setContentsMargins(EDGE, EDGE, EDGE, EDGE); outer.setSpacing(0); self.count();
         outer.addWidget(lbl_wrap("Dodaj widget do lewego albo prawego panelu. Niezainstalowane widgety nie zajmują pamięci i nie wysyłają żadnych zapytań.", "muted2"));
-        let found: Vec<(String, String)> = txt::WIDGETS().d().keys().into_iter().filter_map(|w| { let (_, cat, desc) = info(&w); (q.is_empty() || format!("{} {desc} {cat}", title(&w)).to_lowercase().contains(&q)).then_some((cat, w)) }).collect();
+        let all: Vec<(String, String, String)> = txt::WIDGETS().d().keys().into_iter().map(|w| { let (_, cat, desc) = info(&w); (fold(&format!("{} {desc} {cat}", title(&w))), cat, w.to_string()) }).collect(); let found: Vec<(&str, &str)> = q.pick(all.iter().map(|x| &x.0[..])).0.into_iter().map(|i| (&all[i].1[..], &all[i].2[..])).collect();
         for cat in ["Produktywność", "Narzędzia", "Informacje", "System", "Multimedia", "Konta", "Inne"] {
-            let mut ids = found.iter().filter(|x| x.0 == cat).map(|x| &x.1).peekable(); if ids.peek().is_none() { continue; } outer.addSpacing(EDGE); outer.addWidget(lbl(&cat.to_uppercase(), "seclabel")); outer.addSpacing(8); let g = QGridLayout::new(); g.setSpacing(12);
+            let mut ids = found.iter().filter(|x| x.0 == cat).map(|x| x.1).peekable(); if ids.peek().is_none() { continue; } outer.addSpacing(EDGE); outer.addWidget(lbl(&cat.to_uppercase(), "seclabel")); outer.addSpacing(8); let g = QGridLayout::new(); g.setSpacing(12);
             for (i, w) in ids.enumerate() { g.addWidget_Widget_i_i(self.card(w), i as i64 / n, i as i64 % n); } for k in 0..n { g.setColumnStretch(k, 1); } outer.addLayout(g);
         }
         if found.is_empty() { outer.addSpacing(EDGE); outer.addWidget(lbl("Nic nie znaleziono.", "muted2")); } outer.addStretch_i(1); let old = self.cat_area.w.takeWidget(); self.cat_area.w.setWidget(inner); gutter(&self.cat_area.w, &outer, EDGE); if !old.is_null() { old.deleteLater(); }

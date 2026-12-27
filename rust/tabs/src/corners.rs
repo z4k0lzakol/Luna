@@ -38,7 +38,7 @@ impl PageCorners {
     #[doc(hidden)] pub fn parts(&self) -> Vec<QWidget> { self.corners.get().into_iter().chain(self.edges.get()).flatten().copied().collect() }
     pub fn in_split(&self) -> bool { self.side().is_some() }
     pub fn border(&self) -> QColor { col(if self.side().is_some_and(|p| V::from(p.property("active")).truthy()) { "#4a4a4a" } else { PANE_LINE }) }
-    pub fn gap(&self) -> &'static str { if self.in_split() { "#141414" } else { PAGE_GAP } }
+    pub fn gap(&self) -> &'static str { if let Some(g) = get_attr::<&'static str>(&self.view, "_gap") { *g } else if self.in_split() { "#141414" } else { PAGE_GAP } }
     pub fn place(&self) {
         let (Some(c), Some(e)) = (self.corners.get(), self.edges.get()) else { return }; let v = self.view;
         let split = self.in_split(); let r = if split { 11 } else { 12 }; self.radius.set(r);

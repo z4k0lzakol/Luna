@@ -27,7 +27,8 @@ pub(crate) fn moon_section(dlg: &SettingsDialog, l: &QVBoxLayout) {
     tiles.addStretch(); v.addLayout(tiles); add_row(l, r);
     more(l, "Dopasuj Księżyc", |l| {
     let phase = QComboBox::new(); phase.addItem_s_v("Dzisiejsza", &"".into()); for (a, n) in PHASES { phase.addItem_s_v(n, &a.to_string()[..].into()); }
-    phase.setCurrentIndex(phase.findData(&look.phase.map(|a| a.to_string()).unwrap_or_default()[..].into()).max(0));
+    let own = st.settings.get("moon_phase") == "noc"; if let Some(t) = crate::night::home_night() { phase.addItem_s_v(&format!("Twoja noc: {t}"), &"noc".into()); }
+    phase.setCurrentIndex(phase.findData(&if own { "noc".to_owned() } else { look.phase.map(|a| a.to_string()).unwrap_or_default() }[..].into()).max(0));
     let tint = QComboBox::new(); for (k, n, _) in TINTS { tint.addItem_s_v(n, &k.into()); } tint.setCurrentIndex(look.tint as i64);
     let slider = |a, b, v| { let s = QSlider::new_Orientation(Qt::Orientation::Horizontal); s.setRange(a, b); s.setValue(v); s }; let (size, light) = (slider(60, 140, look.size), slider(40, 160, look.light));
     let icons = { let b = btns.clone(); let w = dlg.w; move || { let d = w.dpr(); for (k, b) in &b { if alive(b.0) { b.setIcon(&preview(k, d)); } } } }; icons();
@@ -39,7 +40,7 @@ pub(crate) fn moon_section(dlg: &SettingsDialog, l: &QVBoxLayout) {
         row("Wygląd domyślny", "Dzisiejsza faza, zwykły rozmiar i jasność, srebrna barwa, z poświatą.", push("Przywróć", move || { phase.setCurrentIndex(0); size.setValue(100); light.setValue(100); tint.setCurrentIndex(0); glow.setChecked(true); }))];
     for r in &rows { r.setEnabled(look.kind != "off"); add_row(l, *r); }
     for (k, b) in btns { let s = set.clone(); b.on_clicked(move |_| { s("moon", k.into()); for r in &rows { r.setEnabled(k != "off"); } }); }
-    let s = set.clone(); phase.on_currentIndexChanged(move |_| { let d = V::from(phase.currentData()).s(); s("moon_phase", d.parse::<i64>().map_or(V::Null, |a| a.into())) });
+    let s = set.clone(); phase.on_currentIndexChanged(move |_| { let d = V::from(phase.currentData()).s(); s("moon_phase", if d == "noc" { "noc".into() } else { d.parse::<i64>().map_or(V::Null, |a| a.into()) }) });
     let s = set.clone(); tint.on_currentIndexChanged(move |_| s("moon_tint", V::from(tint.currentData())));
     let s = set.clone(); size.on_valueChanged(move |v| s("moon_size", v.into())); light.on_valueChanged(move |v| set("moon_light", v.into()));
     });

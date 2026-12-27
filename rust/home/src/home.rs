@@ -202,7 +202,7 @@ impl HomePage {
         self.w.base_showEvent(*e); self.tick_clock();
         // wejście jak w filmie: zegar, wyszukiwarka i aplikacje wyłaniają się po kolei
         soft_reveal(&[self.headbox, QWidget(self.search.0), self.private.map_or(QWidget(self.grid.0), |x| x.info)], 0, 80, 420, 0.45);
-        if self.dirty.get() { self.refresh(); } else if *self.list_mode.borrow() != "recent" { self.fill_list(); }   // zamknięte karty i lista do przeczytania zmieniają się poza ekranem głównym
+        self.side(true); if self.dirty.get() { self.refresh(); } else if *self.list_mode.borrow() != "recent" { self.fill_list(); }   // zamknięte karty i lista do przeczytania zmieniają się poza ekranem głównym
     }
 
     /// Lista pod kafelkami: „recent”, „closed” albo „reading”.
@@ -272,8 +272,9 @@ impl HomePage {
         self.fit_grid();
         self.w.base_resizeEvent(*e);   // pole wyszukiwania: szerokie, ale z marginesem po bokach
         self.search.setFixedWidth(((self.w.width() as f64 * 0.86) as i64).clamp(320, 560));
-        if let Some(x) = &self.private { x.disc.setFixedHeight((self.w.height() - 330).clamp(90, 220)); }   // niskie okno: mniejsza tarcza, treść się mieści
+        self.side(false); if let Some(x) = &self.private { x.disc.setFixedHeight((self.w.height() - 330).clamp(90, 220)); }   // niskie okno: mniejsza tarcza, treść się mieści
     }
+    fn side(&self, shown: bool) { if self.private.is_none() && !SPARE.with(|s| s.borrow().as_ref().is_some_and(|x| x == self)) { if let Some(f) = home_hooks(|h| h.side.borrow().clone()) { let me = self.clone(); if shown { f(&me, true) } else { single_shot(0, move || if alive(me.w.0) { f(&me, false) }) } } } }
     fn do_search(&self) { let t = self.search.text(); let t = strip(&t); if !t.is_empty() { self.opened.emit(t.into()); self.search.clear(); } }
     /// Po przeciągnięciu kafelka: nowa kolejność trafia do pliku.
     fn reordered(&self) {

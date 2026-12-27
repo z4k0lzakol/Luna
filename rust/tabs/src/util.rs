@@ -1,9 +1,9 @@
 //! Przypomnienia kart odłożonych na później, kolory CSS, ikona ze stanem, upuszczanie karty na przycisk.
 use crate::ext::*;
 use luna_base::{local_parts, now, days_from_civil};
-use luna_core::qt::*;
+use luna_core::{qt::*, *};
 use luna_ui::*;
-use std::{rc::Rc, time::{Duration, UNIX_EPOCH}};
+use std::{cell::RefCell, rc::Rc, time::{Duration, UNIX_EPOCH}};
 use QEventE::Type as Et;
 
 /// Kiedy karta odłożona na później ma wrócić (sekundy od 1970); None – bez przypomnienia. Klucze: `txt::LATER_WHEN()`.
@@ -45,6 +45,20 @@ pub fn drop_filter(mime: &'static str, target: &QWidget, f: impl Fn(Vec<u8>) + '
     });
     target.installEventFilter(o);
 }
+class! {
+    /// Przyciski układane w wierszach: gdy brakuje miejsca, następne schodzą niżej. Wysokość według liczby wierszy.
+    pub struct FlowBox(QWidget) { items: RefCell<Vec<QWidget>> }
+}
+impl FlowBox {
+    pub fn new() -> FlowBox { let w = sub_widget("FlowBox", Nil); w.setObjectName(b"clear"); w.setSizePolicy_Policy_Policy(QSizePolicyE::Policy::Ignored, QSizePolicyE::Policy::Fixed); let me = FlowBox::make(w, RefCell::default()); w.set_resizeEvent(bind!(me, |e| { me.w.base_resizeEvent(e); me.place(); })); w.set_showEvent(bind!(me, |e| { me.w.base_showEvent(e); me.place(); })); me }
+    pub fn set(&self, v: Vec<QWidget>) { for w in &v { w.setParent(self.w); w.show(); } let old = self.items.replace(v); for w in old { if alive(w.0) { w.hide(); w.deleteLater(); } } self.place(); }
+    fn place(&self) {
+        const GAP: i64 = 6; let (max, mut x, mut y, mut high) = (self.w.width(), 0, 0, 0);
+        for w in self.items.borrow().iter() { w.ensurePolished(); let s = w.size(); let k = s.width().min(max.max(40)); if x > 0 && x + k > max { x = 0; y += high + GAP; high = 0; } w.setGeometry_i_i_i_i(x, y, k, s.height()); x += k + GAP; high = high.max(s.height()); }
+        let h = (y + high).max(1); if self.w.height() != h { self.w.setFixedHeight(h); }
+    }
+}
+impl Default for FlowBox { fn default() -> Self { FlowBox::new() } }
 #[cfg(test)] mod t { use super::*;
     // wyniki z luna.py (strefa Europa/Warszawa): tests/later.py
     #[test] fn terminy() {

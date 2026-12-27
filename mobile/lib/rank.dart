@@ -17,6 +17,59 @@ String fold(String s) {
   return s;
 }
 
+/// Czy słowo `w` zaczyna któreś słowo tekstu mimo drobnej literówki: litery złej, brakującej, zbędnej albo zamienionej z sąsiednią.
+/// Pierwsza litera musi się zgadzać (albo być zamieniona z drugą), a krótkie słowa i liczby pasują tylko dokładnie. Oba teksty po `fold`.
+/// Tak samo na komputerze (rust/base/src/search.rs).
+bool near(String hay, String w) {
+  final n = w.length, slack = n <= 4 || w.codeUnits.any((c) => c >= 48 && c <= 57) ? 0 : n <= 8 ? 1 : 2;
+  if (slack == 0) return false;
+  for (var i = 0; i < hay.length;) {
+    if (!_alnum(hay.codeUnitAt(i))) {
+      i++;
+      continue;
+    }
+    final from = i;
+    while (i < hay.length && _alnum(hay.codeUnitAt(i))) {
+      i++;
+    }
+    final t = hay.substring(from, min(i, from + n + slack)), m = t.length;
+    if (m + slack < n || m < 2 || !(t[0] == w[0] || (t[0] == w[1] && t[1] == w[0]))) continue;
+    // odległość Damerau–Levenshteina od początku słowa, wiersz po wierszu
+    var a = List.filled(m + 1, 0), b = [for (var j = 0; j <= m; j++) j];
+    for (var k = 1; k <= n; k++) {
+      final c = List.filled(m + 1, k);
+      for (var j = 1; j <= m; j++) {
+        var v = min(b[j - 1] + (w.codeUnitAt(k - 1) == t.codeUnitAt(j - 1) ? 0 : 1), min(b[j], c[j - 1]) + 1);
+        if (k > 1 && j > 1 && w.codeUnitAt(k - 1) == t.codeUnitAt(j - 2) && w.codeUnitAt(k - 2) == t.codeUnitAt(j - 1)) v = min(v, a[j - 2] + 1);
+        c[j] = v;
+      }
+      a = b;
+      b = c;
+    }
+    if (b.any((d) => d <= slack)) return true;
+  }
+  return false;
+}
+
+/// Szukanie w listach Luny: bez wielkości liter i polskich znaków, słowa w dowolnej kolejności, a gdy nic nie pasuje dokładnie –
+/// z drobną literówką.
+class Query {
+  final List<String> words;
+  Query(String text, [String Function(String)? stem]) : words = [for (final w in _words(fold(text))) stem == null ? w : stem(w)];
+  bool get isEmpty => words.isEmpty;
+
+  /// Wszystkie słowa są w tekście (po `fold`); puste zapytanie pasuje do wszystkiego.
+  bool hits(String hay) => words.every(hay.contains);
+  bool close(String hay) => words.every((w) => hay.contains(w) || near(hay, w));
+
+  /// Pasujące pozycje: dokładne trafienia, a dopiero gdy nie ma żadnego – te z literówką.
+  List<T> pick<T>(List<T> l, String Function(T) hay) {
+    if (isEmpty) return l;
+    final h = [for (final x in l) hay(x)], r = [for (var i = 0; i < l.length; i++) if (hits(h[i])) l[i]];
+    return r.isNotEmpty ? r : [for (var i = 0; i < l.length; i++) if (close(h[i])) l[i]];
+  }
+}
+
 enum Kind { history, bookmark }
 
 /// Strona znana Lunie; `visits` – ile razy otwarta, `t` – kiedy ostatnio (milisekundy).
@@ -212,10 +265,12 @@ class Index {
     return long && p == 1 ? 1 : 0;
   }
 
-  static double _score(_Row r, List<String> words, String joined) {
+  static double _score(_Row r, List<String> words, String joined, bool typo) {
     var m = 0.0;
     for (final w in words) {
-      final s = _word(r, w);
+      var s = _word(r, w);
+      // z drobną literówką: „youtbe” → youtube.com; tylko w nazwie strony i w tytule
+      if (s == 0 && typo) s = near(r.host, w) ? 5 : near(r.title, w) ? 3 : 0;
       if (s == 0) {
         m = 0;
         break;
@@ -229,12 +284,18 @@ class Index {
 
   static List<T> _best<T>(Iterable<(double, T)> l) => (l.toList()..sort((a, b) => b.$1.compareTo(a.$1))).map((x) => x.$2).toList();
 
-  /// Strony pasujące do tekstu, od najtrafniejszej; najwyżej dwie z jednej witryny.
+  /// Strony pasujące do tekstu, od najtrafniejszej; najwyżej dwie z jednej witryny. Gdy nic nie pasuje dokładnie – najwyżej trzy z drobną literówką.
   List<Page> pages(String q, int max) {
     final words = _words(fold(q)).map(_bare).where((w) => w.isNotEmpty).toList(), joined = words.join();
     if (words.isEmpty) return [];
     final n = <String, int>{};
-    return _best([for (final r in _rows) (_score(r, words, joined), r)].where((x) => x.$1 > 0))
+    List<(double, _Row)> all(bool typo) => [for (final r in _rows) (_score(r, words, joined, typo), r)].where((x) => x.$1 > 0).toList();
+    var l = all(false);
+    if (l.isEmpty) {
+      l = all(true);
+      max = min(max, 3);
+    }
+    return _best(l)
         .where((r) => (n[r.host] = (n[r.host] ?? 0) + 1) <= 2)
         .take(max)
         .map((r) => r.p)
@@ -251,7 +312,9 @@ class Index {
             : q.length >= 3 && _words(q).every((w) => _atWord(x.key, w) == 2)
                 ? x.usage
                 : 0;
-    return _best([for (final x in _past) (q.isEmpty ? x.t.toDouble() : score(x), x)].where((x) => q.isEmpty || x.$1 > 0)).take(max).map((x) => x.text).toList();
+    var l = [for (final x in _past) (q.isEmpty ? x.t.toDouble() : score(x), x)].where((x) => q.isEmpty || x.$1 > 0).toList();
+    if (l.isEmpty) l = [for (final x in _past) if (x.key != q && _words(q).every((w) => _atWord(x.key, w) == 2 || near(x.key, w))) (x.usage, x)];   // „pogdoa” → „pogoda w górach”
+    return _best(l).take(max).map((x) => x.text).toList();
   }
 
   /// Najczęściej otwierane witryny: (nazwa, adres).

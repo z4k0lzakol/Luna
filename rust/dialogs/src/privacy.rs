@@ -29,7 +29,7 @@ pub(crate) fn page_privacy(dlg: &SettingsDialog) -> SmoothScroll {
     let show: Rc<dyn Fn()> = { let (sh, last) = (sh.clone(), last.clone()); Rc::new(move || stat.setText(&shield_text(sh.as_ref(), last.get()))) }; show();
     let (s, sw) = (sh.clone(), show.clone());
     upd.on_clicked(move |_| if let Some(s) = &s { let (last, sw) = (last.clone(), sw.clone()); s.update_list(Some(Rc::new(move |ok| { last.set(Some(ok)); sw(); }))); });
-    for id in ["sponsorblock", "login_guard"] { add_row(&l, feature_row(dlg, id)); }
+    for id in ["sponsorblock", "consent", "login_guard"] { add_row(&l, feature_row(dlg, id)); }
     section(&l, "Dane przeglądania", ""); let b2 = b.clone(); add_row(&l, row("Usuń dane przeglądania", "Historia, ciasteczka, pamięć stron i zapisane dane – wybierzesz, co usunąć.", push("Wybierz…", move || { crate::clear::ClearDataDialog::new(&b2).exec(); })));
     let s = st.clone(); add_row(&l, row("Wyczyść historię", "Usuwa odwiedzone strony i sekcję „Ostatnie”.", push("Wyczyść", move || s.clear_history())));
     section(&l, "Uprawnienia i kontenery", ""); permissions(&l); containers(&l, st.clone(), b.clone(), dw);

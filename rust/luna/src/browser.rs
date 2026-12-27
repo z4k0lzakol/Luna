@@ -3,7 +3,7 @@ use crate::prelude::*;
 
 /// Części okna, które powstają przed samym oknem (zwykłe widżety Qt i klasy bez uchwytu okna).
 pub struct Ui {
-    pub bar: TabBar, pub strip: TitleStrip, pub lay: QVBoxLayout, pub tool: QWidget, pub tool_lay: QHBoxLayout, pub bg: BgFrame, pub body: QHBoxLayout, pub stack: QStackedWidget, pub address: QLineEdit, pub chip: QToolButton, pub notice: NoticeBar,
+    pub bar: TabBar, pub strip: TitleStrip, pub lay: QVBoxLayout, pub tool: QWidget, pub tool_lay: QHBoxLayout, pub bg: BgFrame, pub body: QHBoxLayout, pub stack: QStackedWidget, pub address: QLineEdit, pub chip: QToolButton, pub consent: QToolButton, pub curtain: QToolButton, pub notice: NoticeBar,
     pub logo: QToolButton, pub ws_btn: QToolButton, pub plus: QToolButton, pub focus_pill: QToolButton, pub max: QToolButton, pub home: QToolButton, pub shield: QToolButton, pub key: QToolButton, pub split: QToolButton, pub reader: QToolButton,
     pub star: QToolButton, pub ai: QToolButton, pub apps: QToolButton, pub widgets: QToolButton, pub gear: QToolButton, pub prof: QToolButton, pub dl: QToolButton, pub burger: QToolButton, pub burger_m: QMenu, pub dense: Vec<QToolButton>, pub tab_popup: QFrame,
     pub focus_t: QTimer, pub dl_t: QTimer, pub ui_t: QTimer, pub sb_t: QTimer, pub tabs_t: QTimer, pub sleep_t: QTimer,
@@ -104,6 +104,8 @@ impl Browser {
         let address = QLineEdit::new(); address.setObjectName(b"addr"); if private { address.setStyleSheet("QLineEdit#addr { background:#17111f; border:1px solid #3b2d54; } QLineEdit#addr:focus { border:1px solid #7a62a8; }"); } address.addAction_Icon_ActionPosition(&glyph_c("lock", "#7f7f7f"), QLineEditE::ActionPosition::LeadingPosition);
         let chip = QToolButton::new_Widget(address); chip.setObjectName(b"engine"); hand(&chip); chip.setPopupMode(QToolButtonE::ToolButtonPopupMode::InstantPopup); chip.setToolButtonStyle(Qt::ToolButtonStyle::ToolButtonTextBesideIcon); chip.setIconSize(&QSize::new_i_i(18, 18));
         chip.setToolTip("Wybierz wyszukiwarkę"); chip.setMenu(QMenu::new_Widget(chip)); let inner = QHBoxLayout::new_Widget(address); inner.setContentsMargins(0, 0, 6, 0); inner.addStretch(); inner.addWidget(chip);
+        let mark = |icon: QIcon, tip: &str| { let b = QToolButton::new_Widget(address); b.setObjectName(b"addrchip"); hand(&b); b.setToolButtonStyle(Qt::ToolButtonStyle::ToolButtonTextBesideIcon); b.setIcon(&icon); b.setIconSize(&QSize::new_i_i(14, 14)); b.setToolTip(tip); b.setFocusPolicy(Qt::FocusPolicy::NoFocus); b.hide(); inner.addWidget(b); b };
+        inner.setSpacing(6); let consent = mark(glyph_c("check", "#efe9d8"), "Luna odmówiła zgody na reklamy i śledzenie"); consent.setObjectName(b"addrok"); consent.setText("Odmówiono"); let curtain = mark(crate::curtain::red_dot(), "Kurtyna: inne karty i powiadomienia są schowane");
         chip.hide();   // jak w filmie: wybór wyszukiwarki jest w menu Luny (Wyszukiwarka) i w Ustawieniach
         tl.addWidget_Widget_i(address, 1); tl.addSpacing(18); let rg = QHBoxLayout::new(); rg.setSpacing(8); tl.addLayout(rg);   // ikony po prawej – odstępy jak w filmie
         let shield = btn("shield", "Blokada reklam i śledzenia", 38); let key = btn("key", "Hasła i aliasy e-mail", 38); shield.setObjectName(b"acct"); key.setObjectName(b"acct");
@@ -120,7 +122,7 @@ impl Browser {
         let notice = NoticeBar::new(); v.addWidget(notice.w); let stack = QStackedWidget::new(); stack.setSizePolicy_Policy_Policy(QSizePolicyE::Policy::Ignored, QSizePolicyE::Policy::Expanding); stack.setMinimumWidth(0);
         let bg = BgFrame::new(); let body = QHBoxLayout::new_Widget(bg.w); body.setContentsMargins(0, 0, 0, 0); body.setSpacing(0);
         let tab_popup = QFrame::new_Widget_WindowType(w, Qt::WindowType::Popup); tab_popup.setObjectName(b"tabpop"); QVBoxLayout::new_Widget(tab_popup).setContentsMargins(1, 1, 1, 1);   // lista kart z przycisku na pasku
-        let ui = Ui { bar: bar.clone(), strip: strip.clone(), lay: v, tool, tool_lay: tl, bg: bg.clone(), body, stack, address, chip, notice: notice.clone(), logo, ws_btn, plus, focus_pill, max, home, shield, key, split, reader, star, ai, apps, widgets, gear, prof, dl, burger, burger_m: bm, dense, tab_popup,
+        let ui = Ui { bar: bar.clone(), strip: strip.clone(), lay: v, tool, tool_lay: tl, bg: bg.clone(), body, stack, address, chip, consent, curtain, notice: notice.clone(), logo, ws_btn, plus, focus_pill, max, home, shield, key, split, reader, star, ai, apps, widgets, gear, prof, dl, burger, burger_m: bm, dense, tab_popup,
             focus_t: timer(&w, false), dl_t: timer(&w, true), ui_t: timer(&w, true), sb_t: timer(&w, true), tabs_t: timer(&w, true), sleep_t: timer(&w, false) };
         let me = Browser::make(w, store.clone(), primary, private, ui, State::default(), OnceCell::new(), SuggestSlot::default(), Rc::new(Signal::new()));
         me.s.on_batt.set(has_battery() && !power_status().1); let last = store.settings.get("ws_current").s(); let all = me.workspaces(); *me.s.ws.borrow_mut() = if all.contains(&last) { last } else { all[0].clone() };
@@ -139,6 +141,7 @@ impl Browser {
         address.on_returnPressed(bind!(me, | | me.submit())); let sugg = SuggestController::new(&address, Rc::new(me.clone())); { let s = sugg.weak(); address.on_returnPressed(move || if let Some(s) = s.up() { s.hide(); }); }
         me.drop_menu(&shield, |me, m| me.shield_menu(m)); me.drop_menu(&key, |me, m| me.key_menu(m)); me.click(&split, |me| me.split_current()); me.click(&reader, |me| me.toggle_reader()); me.click(&star, |me| me.pin_current()); me.click(&ai, |me| me.toggle_assistant());
         me.click(&apps, |me| me.toggle_webapps()); me.click(&widgets, |me| me.toggle_widgets()); me.click(&gear, |me| me.open_settings("")); me.drop_menu(&prof, |me, m| me.profiles_menu(m)); me.drop_menu(&dl, |me, m| me.downloads_menu(m));
+        me.drop_menu(&curtain, |me, m| me.curtain_menu(m)); me.click(&consent, |me| me.consent_popup());
         me.ui.dl_t.on_timeout(bind!(me, | | me.update_dl_btn()));
         if let Some(d) = downloads() { let id = d.changed.connect(w, bind!(me, |_| me.dl_changed())); me.s.dl_ids.borrow_mut().push((0, id)); } me.update_dl_btn();
         me.click(&burger, |me| me.show_burger()); me.burger_events(); bm.on_aboutToHide(bind!(me, | | { me.ui.burger.setDown(false); me.s.burger_shut.set(Some(Instant::now())); }));
@@ -188,7 +191,7 @@ impl Browser {
         let (me, st, w) = (self, &self.store.settings, self.w); let p = self.primary; let welcome = !env_on("LUNA_NO_WELCOME");
         if p && sync_opt().is_none() { let s = sync_manager(&self.store); single_shot(5000, move || s.start()); }
         if p && link_opt().is_none() && !smoke() { let l = link_manager(&self.store); single_shot(3000, move || { l.start(); }); }   // tylko gdy połączenie urządzeń jest włączone
-        if p { self.start_watching(); self.start_year(); self.start_extras(); if !smoke() { self.later(1500, |b| b.warm_tab()); } }
+        if p { self.start_watching(); self.start_clips(); self.start_recall(); self.start_year(); self.start_extras(); if !smoke() { self.later(1500, |b| b.warm_tab()); } }
         let up = updater(); up.result.connect(w, bind!(me, |s| me.on_update_result(&s)));
         if p && can_self_install() && !st.get("install_never").truthy() && !smoke() { self.later(2500, |me| me.offer_install()); }
         if p && cfg!(windows) && st.get("tour_seen").truthy() && !st.get("default_asked").truthy() && welcome { self.later(25000, |me| me.offer_default_browser()); }   // raz: propozycja domyślnej przeglądarki
@@ -245,7 +248,7 @@ impl Browser {
         let ids = self.s.dl_ids.take(); if let Some(d) = downloads() { for (k, id) in ids { match k { 0 => d.changed.disconnect(id), 1 => d.started.disconnect(id), _ => d.finished.disconnect(id) } } }
         taskbar_progress(&self.w, None); let st = &self.store.settings;
         if self.primary {
-            watcher().stop(); year_log().save(); crate::tide::save_tide(); st.set("session", self.session_data()); self.save_geometry(); st.set("running", false);   // poprawne zamknięcie (brak pytania o przywrócenie kart)
+            watcher().stop(); clips().stop(); if self.feature("recall") { luna_secure::recall::reads().save(); } year_log().save(); crate::tide::save_tide(); st.set("session", self.session_data()); self.save_geometry(); st.set("running", false);   // poprawne zamknięcie (brak pytania o przywrócenie kart)
             if let Some(s) = sync_opt() && s.sync.enabled() { s.sync.write(); }
         }
         self.store.save_settings(); luna_secure::drafts().flush(); self.focus_others();

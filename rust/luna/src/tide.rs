@@ -32,9 +32,9 @@ impl Browser {
     /// Zegary wspólne dla wszystkich okien: Nocne światło, Spokojny ekran i Przypływ.
     pub fn start_extras(&self) {
         let me = self; app_idle(); let t = QTimer::new_Object(self.w); t.on_timeout(bind!(me, | | { me.tide_tick(); me.calm_tick(); })); t.start_i(TICK * 1000); let t = QTimer::new_Object(self.w); t.on_timeout(bind!(me, | | me.apply_night())); t.start_i(60_000);
-        if let Some(f) = self.parts.get().and_then(|p| p.find.up()) { f.edit.on_textChanged(bind!(me, |s| if let Some(v) = me.web() { map_find(&v.page.w, &s); })); }
+        if let Some(f) = self.parts.get().and_then(|p| p.find.up()) { f.asked.connect(self.w, bind!(me, |s| if let Some(v) = me.web() { map_find(&v.page.w, &s); })); }
     }
-    pub fn apply_extras(&self) { self.apply_night(); self.apply_mixer(); self.apply_trail(); self.apply_tide(); }
+    pub fn apply_extras(&self) { self.apply_curtain(); self.apply_consent(); self.clips_relayout(); self.apply_night(); self.apply_mixer(); self.apply_trail(); self.apply_tide(); }
     /// Po zmianie ustawień od razu na otwartych stronach.
     pub fn apply_tide(&self) { for b in windows() { for t in b.tabs() { for v in t.views() { b.tide_show(&v, false); } } } }
 }

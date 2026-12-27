@@ -5,16 +5,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 import '../link/manager.dart';
+import '../rank.dart' show Query, fold;
+import '../plus.dart';
 import '../region.dart';
 import '../state.dart';
 import '../system.dart';
 import '../update.dart';
+import 'ai_settings.dart';
 import 'common.dart';
 import 'devices.dart';
 import 'lists.dart' show ShieldSheet;
 import 'tabs.dart' show askText;
 import 'updates.dart';
 import 'widgets.dart';
+
+part 'plus_settings.dart';
 
 /// Jedna opcja: nazwa i słowa do wyszukiwarki, grupa na stronie i sam wiersz.
 class Opt {
@@ -36,11 +41,6 @@ class Section {
 const _sub = TextStyle(color: C.muted, fontSize: 12.5, height: 1.4);
 const _pad = EdgeInsets.symmetric(horizontal: 16, vertical: 2);
 
-String _fold(String s) {
-  const from = 'ąćęłńóśźż', to = 'acelnoszz';
-  return s.toLowerCase().split('').map((c) => from.contains(c) ? to[from.indexOf(c)] : c).join();
-}
-
 /// Rdzeń bez końcówki, więc „hasło” znajduje „hasła”, a „karta” – „karty”.
 String wordStem(String w) {
   if (w.length <= 4) return w;
@@ -50,9 +50,13 @@ String wordStem(String w) {
 
 /// Trafienia w wyszukiwarce ustawień: najpierw te, które mają słowo w nazwie.
 List<(Section, Opt?)> findSettings(List<Section> all, String q) {
-  final words = _fold(q).split(RegExp(r'\s+')).where((w) => w.isNotEmpty).map(wordStem).toList();
+  final words = Query(q, wordStem);
   if (words.isEmpty) return const [];
-  bool has(String t) => words.every(_fold(t).contains);
+  final r = _findSettings(all, (t) => words.hits(fold(t)));
+  return r.isNotEmpty ? r : _findSettings(all, (t) => words.close(fold(t)));   // „wyszukiwrka” → „Wyszukiwarka”
+}
+
+List<(Section, Opt?)> _findSettings(List<Section> all, bool Function(String) has) {
   final a = <(Section, Opt?)>[], b = <(Section, Opt?)>[];
   for (final s in all) {
     if (has(s.name)) {
@@ -204,6 +208,7 @@ class SettingsScreen extends StatefulWidget {
                   if (!v) Favicons.instance.clear();
                   set(() => s.favicons = v);
                 })),
+        ...plusLook(),
       ]),
       Section('tabs', Icons.filter_none, 'Karty', 'Usypianie i przestrzenie', opts: [
         Opt('Usypiaj nieużywane karty', words: 'pamięć bateria czas', group: 'Pamięć',
@@ -237,6 +242,7 @@ class SettingsScreen extends StatefulWidget {
             (_) => _toggle('Dopełnianie adresów', 'Po pierwszych literach dopisuje adres strony, którą często otwierasz.', s.suggestInline, (v) => set(() => s.suggestInline = v))),
         Opt('Podpowiedzi z sieci', words: 'propozycje pasek adresu prywatność',
             (_) => _toggle('Podpowiedzi z sieci', 'Wpisywany tekst trafia do wyszukiwarki po propozycje (nigdy z karty prywatnej). Wyłącz dla pełnej prywatności.', s.suggestNet, (v) => set(() => s.suggestNet = v))),
+        ...plusSearch(),
       ]),
       Section('privacy', Icons.shield_outlined, 'Prywatność', s.adblock ? 'Tarcza włączona, historia i dane' : 'Tarcza wyłączona, historia i dane', opts: [
         Opt('Tarcza – blokada reklam', words: 'śledzenie adblock', group: 'Ochrona',
@@ -254,8 +260,10 @@ class SettingsScreen extends StatefulWidget {
                     set(() => s.lockPrivate = v);
                   })),
         ],
+        ...plusPrivacy('Ochrona'),
         Opt('Wyczyść historię', words: 'usuń dane', group: 'Dane na tym telefonie', (c) => _row('Wyczyść historię', '', icon: Icons.delete_outline, () {
               set(s.history.clear);
+              Plus.i.reads.clear();
               Favicons.instance.clear(); // ikony też zdradzają odwiedzane strony
               PageStates.instance.clear();
               toast(c, 'Historia wyczyszczona');
@@ -271,6 +279,15 @@ class SettingsScreen extends StatefulWidget {
               }
               if (c.mounted) toast(c, 'Usunięto ciasteczka i dane stron');
             })),
+      ]),
+      Section('ai', Icons.auto_awesome_outlined, 'Asystent AI', 'LunaAI, kolejność, klucz API', page: () => AiSettings(onOpen: onOpen), opts: [
+        // osobny ekran; te wpisy służą wyszukiwarce ustawień
+        for (final (t, w) in const [
+          ('Asystenci w panelu', 'kolejność ukryj włącz chatgpt claude gemini deepseek'),
+          ('Ustawienia LunaAI', 'klucz api dostawca model własne openai testuj połączenie'),
+          ('Pozwól LunaAI zarządzać przeglądarką', 'uprawnienia zgoda narzędzia karty formularze'),
+        ])
+          Opt(t, words: w, (_) => const SizedBox.shrink()),
       ]),
       if (link != null) Section('devices', Icons.devices_outlined, 'Urządzenia', 'Komputer, wysyłanie i pilot', page: () => DevicesScreen(m: link, onOpen: onOpen)),
       Section('about', Icons.info_outline, 'O Lunie', kVersion.isEmpty ? 'Licencja i odnośniki' : 'Wersja $kVersion', opts: [
@@ -329,7 +346,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: widget.s,
+        listenable: Listenable.merge([widget.s, Plus.i]),
         builder: (context, _) {
           final all = widget.sections();
           final hits = findSettings(all, _q);
@@ -337,7 +354,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           return _Frame(
             title: 'Ustawienia',
             child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 40), children: [
-              TextField(
+              TextFormField(
+                initialValue: _q,
                 onChanged: (v) => setState(() => _q = v),
                 textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
@@ -409,7 +427,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: widget.from.s,
+        listenable: Listenable.merge([widget.from.s, Plus.i]),
         builder: (context, _) {
           final p = widget.from.sections().firstWhere((x) => x.id == widget.id);
           final groups = <String, List<Opt>>{};

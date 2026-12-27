@@ -91,6 +91,31 @@ void main() {
     await t.pump(const Duration(seconds: 15));
   }, variant: both);
 
+  testWidgets('komunikat nie zasłania dolnego paska i sam znika', (t) async {
+    t.view.physicalSize = const Size(786, 1704);
+    t.view.devicePixelRatio = 2;
+    t.view.padding = const FakeViewPadding(bottom: 68);
+    t.view.viewPadding = const FakeViewPadding(bottom: 68);
+    addTearDown(t.view.reset);
+    for (final n in ['luna/system', 'luna/links', 'luna/link', 'luna/update', 'com.pichillilorenzo/flutter_inappwebview_manager']) {
+      t.binding.defaultBinaryMessenger.setMockMethodCallHandler(MethodChannel(n), (_) async => null);
+    }
+    await t.pumpWidget(MaterialApp(theme: lunaTheme(), home: BrowserScreen(s: s, userAgent: '', onGuide: () {})));
+    await t.pump(const Duration(seconds: 1));
+    toast(t.element(find.byType(HomeView)), 'Pobieranie: plik', action: 'Pobrane', onAction: () {});
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    final menu = t.getRect(find.byIcon(Icons.menu).last), box = t.getRect(find.descendant(of: find.byType(SnackBar), matching: find.byType(Material)).first);
+    expect(box.bottom, lessThan(menu.top - 8));
+    expect(box.bottom, greaterThan(menu.top - 40));
+    expect(find.byIcon(Icons.menu).last.hitTestable(), findsOneWidget);
+    await t.pump(const Duration(seconds: 5));
+    await t.pump(const Duration(seconds: 1));
+    expect(find.byType(SnackBar), findsNothing);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 15));
+  }, variant: both);
+
   testWidgets('karta prywatna: własny ekran, bez widgetów, zamknięcie wszystkich', (t) async {
     t.view.physicalSize = const Size(786, 1704);
     t.view.devicePixelRatio = 2;

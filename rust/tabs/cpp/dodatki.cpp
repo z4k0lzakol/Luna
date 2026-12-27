@@ -87,3 +87,30 @@ E int t_loading(void* p) { return ((QWebEnginePage*)p)->isLoading(); }
 E void t_setup() { QApplication::setCursorFlashTime(0); }
 E void t_item_clicked(void* l, int i) { emit ((QListWidget*)l)->itemClicked(((QListWidget*)l)->item(i)); }
 E void* t_props(void* o) { auto* w = (QWidget*)o; return new QString(QString("%1|%2|%3|%4").arg(w->isHidden()).arg(w->contentsMargins().left()).arg((int)w->cursor().shape()).arg(w->toolTip())); }
+
+// --- LunaAI: tekst odpowiedzi (HTML tylko z luna_tabs::markdown), wysokość zawsze według treści, nic nie jest wczytywane ---
+struct LunaText : QTextBrowser {
+    Held held; CB f; bool busy = false;   // f(dane, {co, tekst}): 0 – kliknięty link, 1 – link pod myszą, 2 – prawy przycisk
+    LunaText(void* d, CB a, DR r) : held(d, r), f(a) {
+        setFrameShape(QFrame::NoFrame); setOpenLinks(false); setOpenExternalLinks(false); setUndoRedoEnabled(false); setFocusPolicy(Qt::ClickFocus); viewport()->setAutoFillBackground(false);
+        setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff); setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff); setWordWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere); setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+        document()->setDocumentMargin(0); document()->setIndentWidth(20); document()->setDefaultStyleSheet("a{color:#a9b1ff;text-decoration:none}");
+        connect(this, &QTextBrowser::anchorClicked, this, [this](const QUrl& u) { say(0, u.toString(QUrl::FullyEncoded)); }); connect(this, &QTextBrowser::highlighted, this, [this](const QUrl& u) { say(1, u.toString()); });
+    }
+    void say(int k, const QString& s) { u64 a[] = {(u64)k, (u64)&s, 0}; f(held.d, a, 2); }
+    QVariant loadResource(int, const QUrl&) override { return QVariant(); }
+    void wheelEvent(QWheelEvent* e) override { e->ignore(); }
+    void contextMenuEvent(QContextMenuEvent*) override { say(2, QString()); }
+    void resizeEvent(QResizeEvent* e) override { QTextBrowser::resizeEvent(e); fit(); }
+    QSize minimumSizeHint() const override { return QSize(40, 10); }
+    void fit() { if (busy) return; busy = true; document()->setTextWidth(qMax(20, viewport()->width())); int h = qMax(10, qCeil(document()->size().height())); if (h != height()) setFixedHeight(h); busy = false; }
+};
+E void* t_text_new(void* d, CB f, DR r) { return reg(new LunaText(d, f, r)); }
+E void t_text_set(LunaText* w, const char* s, size_t n) { w->setHtml(u(s, n)); w->fit(); }
+E int t_text_ideal(LunaText* w) { w->document()->setTextWidth(-1); int k = qCeil(w->document()->idealWidth()) + 1; w->fit(); return k; }
+E int t_text_op(LunaText* w, int k) { if (k == 1) w->selectAll(); if (k == 2) w->copy(); return w->textCursor().hasSelection(); }
+E char* t_text_plain(LunaText* w) { return (char*)new QString(w->toPlainText()); }
+/// Ile wierszy zajmuje tekst w polu wpisywania (razem z zawiniętymi) i wysokość wiersza (od 16. bitu).
+E void t_edit_end(QPlainTextEdit* e) { e->moveCursor(QTextCursor::End); }
+E int t_edit_lines(QPlainTextEdit* e) { return qBound(1, qRound(e->document()->size().height()), 999) | (QFontMetrics(e->font()).lineSpacing() << 16); }
+E void t_on_range(QScrollBar* b, void* d, CB f, DR r) { auto s = std::make_shared<Held>(d, r); QObject::connect(b, &QAbstractSlider::rangeChanged, b, [s, f](int, int) { u64 a[] = {0}; f(s->d, a, 0); }); }

@@ -2,10 +2,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../plus.dart';
+import '../rank.dart' show Query, fold;
 import '../state.dart';
 import '../system.dart';
 import 'common.dart';
 import 'page_tools.dart';
+import 'plus_ui.dart' show CurtainBanner;
 
 class TabsScreen extends StatefulWidget {
   final LunaState s;
@@ -32,10 +35,9 @@ class _TabsScreenState extends State<TabsScreen> {
     super.dispose();
   }
 
-  bool _match(String title, String url) {
-    final q = _q.trim().toLowerCase();
-    return q.isEmpty || title.toLowerCase().contains(q) || url.toLowerCase().contains(q);
-  }
+  List<TabData> _shown(List<TabData> l) => Plus.i.curtain ? [for (final t in l) if (!Plus.i.behind.contains(t.id)) t] : l;
+
+  static String _tabHay(TabData t) => fold('${t.title} ${t.url}');
 
   Future<void> pickSpace() async {
     final name = await showLunaSheet<String>(context, heightFactor: 0.5, (ctx) => ListView(children: [
@@ -43,7 +45,7 @@ class _TabsScreenState extends State<TabsScreen> {
             ListTile(
               leading: Icon(sp == s.space ? Icons.radio_button_checked : Icons.radio_button_unchecked, color: C.text2),
               title: Text(sp),
-              trailing: Text('${s.tabs.where((t) => t.space == sp && !t.private).length}', style: const TextStyle(color: C.muted)),
+              trailing: Text('${_shown(s.tabs).where((t) => t.space == sp && !t.private).length}', style: const TextStyle(color: C.muted)),
               onTap: () => Navigator.pop(ctx, sp),
             ),
           ListTile(leading: const Icon(Icons.add), title: const Text('Nowa przestrzeń'), onTap: () => Navigator.pop(ctx, '+')),
@@ -95,19 +97,21 @@ class _TabsScreenState extends State<TabsScreen> {
       backgroundColor: C.bg,
       body: SafeArea(
         child: AnimatedBuilder(
-          animation: Listenable.merge([s, LunaSystem.privateLocked]),
+          animation: Listenable.merge([s, Plus.i, LunaSystem.privateLocked]),
           builder: (ctx, _) {
             LunaSystem.secureList(s.securePrivate && _seg == 2 && s.privateTabs.isNotEmpty);
-            final open = s.openTabs.where((t) => _match(t.title, t.url)).toList();
-            final priv = s.privateTabs.where((t) => _match(t.title, t.url)).toList();
-            final later = s.later.where((e) => _match(e.title, e.url)).toList();
+            final tabs = _shown(s.openTabs), own = _shown(s.privateTabs), kept = Plus.i.curtain ? <Entry>[] : s.later;
+            final q = Query(_q), open = q.pick(tabs, _tabHay), priv = q.pick(own, _tabHay), later = q.pick(kept, (e) => fold('${e.title} ${e.url}'));
             return Column(children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 12, 12, 0),
                 child: Row(children: [
                   const Text('Karty', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w500)),
                   const Spacer(),
-                  IconButton(tooltip: 'Szukaj kart', onPressed: () => setState(() => _search = !_search), icon: const Icon(Icons.search, color: C.text2)),
+                  IconButton(tooltip: 'Szukaj kart', onPressed: () => setState(() {
+                    _search = !_search;
+                    _q = '';   // schowane pole nie może dalej filtrować kart
+                  }), icon: const Icon(Icons.search, color: C.text2)),
                   OutlinedButton.icon(
                     onPressed: pickSpace,
                     icon: const Icon(Icons.layers_outlined, size: 16),
@@ -117,6 +121,7 @@ class _TabsScreenState extends State<TabsScreen> {
                   ),
                 ]),
               ),
+              if (Plus.i.curtain) CurtainBanner(Plus.i.behind.where((id) => s.byId(id) != null).length),
               if (_search)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
@@ -136,13 +141,15 @@ class _TabsScreenState extends State<TabsScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
                 child: Segmented(
-                  labels: ['Otwarte · ${s.openTabs.length}', 'Na później · ${s.later.length}', 'Prywatne · ${s.privateTabs.length}'],
+                  labels: ['Otwarte · ${tabs.length}', 'Na później · ${kept.length}', 'Prywatne · ${own.length}'],
                   index: _seg,
                   onChanged: (i) => setState(() => _seg = i),
                 ),
               ),
               Expanded(
-                child: _seg == 1
+                child: !q.isEmpty && (_seg == 0 ? open : _seg == 1 ? later : priv).isEmpty && !(_seg == 2 && LunaSystem.privateLocked.value)
+                    ? const Center(child: Text('Nic nie znaleziono. Spróbuj innego słowa.', style: TextStyle(color: C.muted)))
+                    : _seg == 1
                     ? _laterList(later)
                     : _seg == 2 && LunaSystem.privateLocked.value && s.privateTabs.isNotEmpty
                     ? ValueListenableBuilder<bool>(
@@ -179,7 +186,13 @@ class _TabsScreenState extends State<TabsScreen> {
             if (_seg != 1)
               OutlinedButton(
                 onPressed: () {
-                  s.closeAll(private: _seg == 2);
+                  if (Plus.i.curtain) {   // za kurtyną zamykają się tylko karty, które widać
+                    for (final t in _shown(_seg == 2 ? s.privateTabs : s.openTabs)) {
+                      s.close(t.id);
+                    }
+                  } else {
+                    s.closeAll(private: _seg == 2);
+                  }
                   if (_seg == 0) Navigator.pop(context);
                 },
                 style: OutlinedButton.styleFrom(

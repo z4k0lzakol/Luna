@@ -19,13 +19,14 @@ void main() {
   test('menu ma wszystkie polecenia, każde raz', () {
     final ids = menuItems().map((m) => m.id).toList();
     expect(ids.toSet().length, ids.length);
-    expect(ids.toSet(), {'new', 'private', 'tabs', 'settings', 'history', 'bookmarks', 'downloads', 'notes', 'widgets', 'find', 'translate', 'share', 'addBookmark', 'later', 'reader', 'dark', 'desktop', 'copy', 'sendTab', 'split', 'space', 'focus', 'panel', 'devices', 'sendFiles', 'remote', 'shield', 'guide', 'updates'});
+    expect(ids.toSet(), {'new', 'private', 'tabs', 'settings', 'history', 'bookmarks', 'downloads', 'notes', 'widgets', 'find', 'translate', 'share', 'addBookmark', 'later', 'reader', 'dark', 'desktop', 'copy', 'sendTab', 'split', 'space', 'focus', 'panel', 'devices', 'sendFiles', 'remote', 'shield', 'guide', 'updates', 'clip', 'curtain', 'night'});
   });
   test('wyszukiwarka ustawień', () {
     final all = screen(LunaState()).sections();
     String first(String q) => findSettings(all, q).map((h) => h.$2?.title ?? h.$1.name).firstOrNull ?? '';
     expect(first('historie'), 'Wyczyść historię');
-    expect(first('ciasteczko'), 'Usuń ciasteczka i dane stron');
+    expect(findSettings(all, 'ciasteczko').map((h) => h.$2?.title), ['Ciasteczka bez pytania', 'Usuń ciasteczka i dane stron']);
+    expect(first('usuń ciasteczka'), 'Usuń ciasteczka i dane stron');
     expect(first('karta'), 'Karty');
     expect(first('reklamy'), 'Tarcza – blokada reklam');
     expect(findSettings(all, 'xyzxyz'), isEmpty);

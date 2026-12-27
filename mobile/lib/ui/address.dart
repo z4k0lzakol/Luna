@@ -5,11 +5,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../plus.dart';
 import '../rank.dart' hide Page;
 import '../region.dart';
 import '../state.dart';
 import '../suggest.dart';
 import 'common.dart';
+import 'plus_ui.dart' show ReadRow;
 import 'private.dart';
 
 class AddressEditor extends StatefulWidget {
@@ -27,6 +29,9 @@ class AddressEditor extends StatefulWidget {
   final void Function(String text) onGo;
   final void Function(String url) onOpen;
 
+  /// Otwarcie strony na zdaniu znalezionym w jej treści.
+  final void Function(ReadHit hit)? onRead;
+
   /// Przejście do otwartej karty z listy podpowiedzi; `tab` to karta, której adres jest edytowany.
   final void Function(String id) onTab;
   final String tab;
@@ -40,6 +45,7 @@ class AddressEditor extends StatefulWidget {
       required this.top,
       required this.onGo,
       required this.onOpen,
+      this.onRead,
       required this.onTab,
       this.tab = '',
       required this.onCancel});
@@ -79,10 +85,16 @@ class _AddressEditorState extends State<AddressEditor> {
   late final _addr = TextEditingController.fromValue(
       TextEditingValue(text: widget.initial, selection: TextSelection(baseOffset: 0, extentOffset: widget.initial.length)));
   final _focus = FocusNode();
-  late Index _index = indexOf(widget.s);
+  /// W karcie prywatnej i za kurtyną historia i zakładki się nie pokazują.
+  bool get _quiet => widget.private || Plus.i.curtain;
+  Index _known() => Plus.i.curtain ? Index(const [], 0) : indexOf(widget.s);
+  late Index _index = _known();
   late final _done = _Complete((t) => widget.s.suggestInline && !appKeywords.containsKey(t.toLowerCase()) ? _index.inline(t) : null);
-  late List<Hint> _hints = widget.private ? [] : startHints(_index);
+  late List<Hint> _hints = _quiet ? [] : startHints(_index);
   List<Net> _net = [];
+  List<ReadHit> _reads = const [];
+  String _readFor = '';
+  Timer? _readT;
   String _netFor = '', _seen = '';
   Timer? _netT;
   DateTime _since = DateTime.now();
@@ -104,6 +116,7 @@ class _AddressEditorState extends State<AddressEditor> {
   @override
   void dispose() {
     _netT?.cancel();
+    _readT?.cancel();
     _addr.dispose();
     _focus.dispose();
     super.dispose();
@@ -112,8 +125,8 @@ class _AddressEditorState extends State<AddressEditor> {
   void _show() {
     _held = null;
     _hints = _done.typed.trim().isEmpty
-        ? (widget.private ? [] : startHints(_index))
-        : hintsFor(widget.s, _index, _done.typed, private: widget.private, self: widget.tab, done: _done.hit, net: _net);
+        ? (_quiet ? [] : startHints(_index))
+        : hintsFor(widget.s, _index, _done.typed, private: widget.private, self: widget.tab, done: _done.hit, net: _net, reads: _reads);
   }
 
   /// Nie wystarczy samo „tekst się zmienił”: litera zgodna z dopełnieniem zostawia w polu ten sam tekst.
@@ -123,9 +136,27 @@ class _AddressEditorState extends State<AddressEditor> {
     _typed();
   }
 
+  /// Szukanie w treści stron zaczyna się po krótkiej przerwie w pisaniu, więc nie spowalnia klawiatury.
+  void _lookUp() {
+    final q = _done.typed.trim();
+    if (_quiet || !Plus.i.on('recall') || Plus.i.reads.list.isEmpty) return;
+    if (_readFor.isEmpty || !q.startsWith(_readFor)) _reads = const [];
+    _readT?.cancel();
+    _readT = Timer(const Duration(milliseconds: 130), () async {
+      final r = await Plus.i.reads.find(q, 2, () => !mounted || _done.typed.trim() != q);
+      if (r == null || !mounted || _done.typed.trim() != q || (r.isEmpty && _reads.isEmpty)) return;
+      setState(() {
+        _reads = r;
+        _readFor = q;
+        _show();
+      });
+    });
+  }
+
   void _typed() {
+    _lookUp();
     final s = widget.s, q = netText(_done.typed);
-    final ask = s.suggestNet && !widget.private && q.length >= 2 && !q.contains('://') && (q.contains(' ') || !q.contains('.'));
+    final ask = s.suggestNet && !widget.private && q.length >= 2 && q.length <= longestNet && !q.contains('://') && (q.contains(' ') || !q.contains('.'));
     final known = ask ? cachedNet(s.engine, q) : null;
     if (known != null) {
       _net = known;
@@ -157,8 +188,13 @@ class _AddressEditorState extends State<AddressEditor> {
     final now = netText(_done.typed);
     if (!now.startsWith(q) || (now != q && _netFor.length > q.length)) return;   // tekst jest już inny albo jest nowsza odpowiedź
     setState(() {
-      _net = r;
-      _netFor = q;
+      if (r == null) {   // brak odpowiedzi: zostają podpowiedzi, które wciąż pasują
+        final k = fold(now);
+        _net = [for (final x in _net) if (fold(x.text).startsWith(k)) x];
+      } else {
+        _net = r;
+        _netFor = q;
+      }
       _show();
     });
   }
@@ -177,6 +213,8 @@ class _AddressEditorState extends State<AddressEditor> {
         toast(context, 'Skopiowano wynik: ${h.text}');
       case HintKind.go:
         widget.onGo(_done.typed);
+      case HintKind.read:
+        widget.onRead == null ? widget.onOpen(h.url) : widget.onRead!(h.read!);
       default:
         widget.onOpen(h.url.isEmpty ? widget.s.searchFor(h.text) : h.url);
     }
@@ -189,11 +227,15 @@ class _AddressEditorState extends State<AddressEditor> {
 
   void _remove(Hint h) {
     removeHint(widget.s, h);
-    _index = indexOf(widget.s);
+    _index = _known();
     setState(_show);
   }
 
   Widget _row(Hint h, bool top) {
+    if (h.read != null) {   // nagłówek stoi nad pierwszą z tych podpowiedzi, a nad klawiaturą lista rośnie w górę
+      final l = _hints.where((x) => x.read != null);
+      return ReadRow(h.read!, head: identical(h, top ? l.first : l.last), onTap: () => _choose(h));
+    }
     const style = TextStyle(fontSize: 14.5), muted = TextStyle(color: C.muted, fontSize: 12.5);
     final page = h.kind == HintKind.url || h.kind == HintKind.tab, query = h.kind == HintKind.search || h.kind == HintKind.past;
     final icon = switch (h.kind) {

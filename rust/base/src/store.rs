@@ -20,6 +20,11 @@ pub struct Hooks {
     /// `full_style()`: arkusz stylów całej aplikacji – nakładany ponownie po pobraniu czcionek.
     pub full_style: Hook<dyn Fn() -> String>,
 }
+type Gone = std::rc::Rc<dyn Fn(Option<&std::collections::HashSet<String>>)>;
+thread_local! { static GONE: std::cell::RefCell<Option<Gone>> = const { std::cell::RefCell::new(None) }; }
+/// Kto jeszcze trzyma coś o stronach z historii: dostaje usunięte adresy (None – cała historia), żeby zapomnieć to samo.
+pub fn on_history_gone(f: Gone) { GONE.with(|g| *g.borrow_mut() = Some(f)); }
+fn history_gone(l: Option<&std::collections::HashSet<String>>) { if l.is_some_and(|l| l.is_empty()) { return; } let f = GONE.with(|g| g.borrow().clone()); if let Some(f) = f { f(l); } }
 thread_local! {
     static HOOKS: Hooks = Hooks::default();
     static LOAD_FAILED: RefCell<HashSet<String>> = RefCell::default();
@@ -205,6 +210,7 @@ impl Store {
     // --- ustawienia (odpowiednik localStorage: plik JSON w katalogu domowym) ---
     /// Usuwa wpisy historii spełniające warunek (także z sekcji „Ostatnie”).
     pub fn remove_history(&self, pred: impl Fn(&V) -> bool) {
+        history_gone(Some(&self.history().iter().filter(|h| pred(h)).map(|h| h.get("url").s()).collect()));
         {   // domena bez żadnego wpisu w historii znika też z „Roku w Lunie”
             let (mut gone, mut kept) = (std::collections::BTreeSet::new(), std::collections::BTreeSet::new()); for h in self.history().iter() { let host = crate::host_of(&h.get("url").s()); if pred(&h) { gone.insert(host); } else { kept.insert(host); } }
             gone.retain(|h| !kept.contains(h)); if !gone.is_empty() { year_log().forget(&gone); }
@@ -214,6 +220,7 @@ impl Store {
         self.hist_dirty.set(true); write_json(&recent_path(), self.recent()); self.save_soon(); self.changed.emit(());
     }
     pub fn clear_history(&self) {
+        history_gone(None);
         for f in fs::read_dir(thumbs_dir()).into_iter().flatten().flatten() { if has_ext(&f.path(), &["jpg"]) { let _ = fs::remove_file(f.path()); } }
         self.set_history(List::new()); self.set_recent(List::new()); self.hist_dirty.set(true); year_log().clear_sites(); clear_trail();
         write_json(&recent_path(), List::new()); self.save_settings(); self.changed.emit(());
@@ -322,9 +329,10 @@ impl Store {
     }
     /// Szuka miejscowości (do 10); cb(lista) – każda z województwem/regionem, powiatem, krajem i współrzędnymi,
     /// żeby dało się rozróżnić miejscowości o tej samej nazwie (np. dwa Olsztyny).
-    pub fn find_cities(&self, query: &str, cb: impl Fn(Vec<Dict>) + 'static) {
+    /// None – nie udało się połączyć.
+    pub fn find_cities(&self, query: &str, cb: impl Fn(Option<Vec<Dict>>) + 'static) {
         let q = String::from_utf8_lossy(&QUrl::toPercentEncoding(query)).into_owned();
-        self.get_json(&format!("https://geocoding-api.open-meteo.com/v1/search?name={q}&count=10&language={}&format=json", language()), move |j| cb(city_results(&j)));
+        self.get_json(&format!("https://geocoding-api.open-meteo.com/v1/search?name={q}&count=10&language={}&format=json", language()), move |j| cb((!j.is_null()).then(|| city_results(&j))));
     }
     /// Pogoda dla położenia urządzenia, a bez zgody na nie – dla przybliżonego miejsca z adresu IP – odświeża się sama po zmianie miejsca.
     pub fn auto_city(&self) { self.settings.pop("weather_city"); self.save_settings(); if self.geo_on() { let me = self.clone(); self.locate(move |r| if r != Located::Ok { me.fetch_weather(); }); } else { self.fetch_weather(); } }
@@ -353,7 +361,7 @@ impl Store {
         let Some(u) = urls.first() else { return }; let me = self.clone(); let r = self.nam.get(&Self::request(u, 8000));
         r.on_finished(bind!(me, | | {
             let pm = QPixmap::new(); let ok = r.error() == QNetworkReplyE::NetworkError::NoError && pm.loadFromData(&r.readAll()) && pm.width() >= 16; r.deleteLater();
-            if ok { let _ = fs::create_dir(icons_dir()); pm.save_s_s(&icon_path(&page).to_string_lossy(), "PNG"); me.changed.emit(()); } else { me.try_icons(urls[1..].to_vec(), page.clone()); }
+            if ok { let _ = fs::create_dir(icons_dir()); pm.save_s_s(&icon_path(&page).to_string_lossy(), "PNG"); icon_saved(); me.changed.emit(()); } else { me.try_icons(urls[1..].to_vec(), page.clone()); }
         }));
     }
 

@@ -1,6 +1,6 @@
 //! Inteligentny pasek wyszukiwania (podpowiedzi: sieć + historia + kafelki + otwarte karty).
 use crate::{answer::answer, hooks::*, rank::{Index, Kind, Page, fits, fold, page_key, query_of}};
-use luna_base::{app_match, current_engine, host_of, icon_path, normalize, now, quote, search_url, split_ws, strip, suggest_params, txt, win_id, HttpReply, Store};
+use luna_base::{app_match, current_engine, curtain_down, host_of, icon_path, icons_version, normalize, now, quote, search_url, split_ws, strip, suggest_params, txt, win_id, HttpReply, Store};
 use luna_core::{qt::*, *};
 use luna_ui::*;
 use std::{cell::{Cell, RefCell}, collections::HashMap, rc::Rc};
@@ -14,29 +14,45 @@ pub fn gpix(kind: &str, color: &str) -> QPixmap {
 }
 /// Ikona strony, jeśli Luna już ją ma (sama nic nie pobiera); inaczej zwykły symbol.
 fn site_pix(url: &str, kind: &str) -> QPixmap {
-    thread_local! { static G: RefCell<HashMap<String, QPixmap>> = RefCell::default(); }
-    let h = host_of(url); if let Some(p) = G.with(|g| g.borrow().get(&h).cloned()) { return p; } if h.is_empty() || !icon_path(url).exists() { return gpix(kind, "#9a9a9a"); }
-    let p = mini_icon(&h, url).pixmap_i_i(16, 16); G.with(|g| { let mut g = g.borrow_mut(); if g.len() > 300 { g.clear(); } g.insert(h, p.clone()); }); p
+    // None – strona bez ikony; to też zostaje zapamiętane, więc rysowanie listy nie pyta dysku. Zapis nowej ikony czyści pamięć.
+    thread_local! { static G: RefCell<(u64, HashMap<String, Option<QPixmap>>)> = RefCell::default(); }
+    let (h, v) = (host_of(url), icons_version()); let known = G.with(|g| { let mut g = g.borrow_mut(); if g.0 != v || g.1.len() > 300 { *g = (v, HashMap::new()); } g.1.get(&h).cloned() });
+    let p = known.unwrap_or_else(|| { let p = (!h.is_empty() && icon_path(url).exists()).then(|| mini_icon(&h, url).pixmap_i_i(16, 16)); G.with(|g| g.borrow_mut().1.insert(h, p.clone())); p }); p.unwrap_or_else(|| gpix(kind, "#9a9a9a"))
 }
 /// Szerokość pola z krzyżykiem (usuń z historii) przy prawej krawędzi wiersza.
 const DEL_W: i64 = 34;
 /// Wysokość wiersza podpowiedzi.
 pub const SUGGEST_ROW: i64 = 36;
+/// Wiersz z treści strony: tytuł, dzień i kawałek zdania; pierwszy ma nad sobą nagłówek.
+pub const READ_ROW: i64 = 56; const READ_HEAD: i64 = 26;
+fn row_height(d: &V) -> i64 { if d.get("type").str() != Some("read") { SUGGEST_ROW } else { READ_ROW + if d.get("part").truthy() { READ_HEAD } else { 0 } } }
+/// Rysuje kawałek zdania z podświetlonymi słowami; za długi koniec zastępuje wielokropek.
+fn draw_snip(p: &QPainter, r: &QRectF, d: &V) {
+    let c: Vec<char> = d.get("snip").s().chars().collect(); let mut at = 0; let mut x = r.left(); let fm = p.fontMetrics(); let y = r.center().y(); let h = fm.height() as f64 + 3.0;
+    let mut parts: Vec<(String, bool)> = vec![]; for m in d.get("marks").l().iter() { let (a, b) = ((m.at(0).i().max(0) as usize).min(c.len()), (m.at(1).i().max(0) as usize).min(c.len())); if a < at || b <= a { continue; } parts.push((c[at..a].iter().collect(), false)); parts.push((c[a..b].iter().collect(), true)); at = b; } parts.push((c[at..].iter().collect(), false));
+    for (t, on) in parts {
+        if t.is_empty() { continue; } let left = r.right() - x; if left < 18.0 { break; } let pad = if on { 4.0 } else { 0.0 }; let w = fm.horizontalAdvance(&t) as f64; let s = if w + 2.0 * pad > left { fm.elidedText(&t, Qt::TextElideMode::ElideRight, (left - 2.0 * pad) as i64) } else { t }; let w = fm.horizontalAdvance(&s) as f64;
+        if on { p.setPen_PenStyle(Qt::PenStyle::NoPen); p.setBrush(&QBrush::new_Color(&col("#efe6c8"))); p.drawRoundedRect(&rf(x, y - h / 2.0, w + 2.0 * pad, h), 4.0, 4.0); } p.setPen(&col(if on { "#1a1814" } else { "#9c9ca4" })); p.drawText_RectF_i_s(&rf(x + pad, r.top(), w + 4.0, r.height()), Al::AlignVCenter | Al::AlignLeft, &s); x += w + 2.0 * pad;
+    }
+}
 /// Rysuje wiersz: ikona, tekst (dopisana część pogrubiona) i wskazówka po prawej, a pod myszą krzyżyk usuwania z historii – bez widgetów-wierszy (lekko). (`SuggestDelegate`)
 pub fn suggest_delegate(list: &QListWidget) -> QStyledItemDelegate {
     let (d, list) = (QStyledItemDelegate::new_Object(*list), *list);
-    d.set_sizeHint(|o, _| QSize::new_i_i(o.rect().width(), SUGGEST_ROW));
+    d.set_sizeHint(|o, i| QSize::new_i_i(o.rect().width(), row_height(&V::from(i.data_i(UserRole)))));
     d.set_paint(move |p, o, i| {
         let d = V::from(i.data_i(UserRole)); let g = |k: &str, x: &str| d.get(k).s_or(x);
         p.save(); p.setRenderHint(QPainterE::RenderHint::Antialiasing);
-        let r = QRectF::new_Rect(&o.rect()).adjusted(3.0, 1.0, -3.0, -1.0); let st = o.state();
+        let read = d.get("type").str() == Some("read"); let part = d.get("part").s(); let top = if part.is_empty() { 0.0 } else { READ_HEAD as f64 };
+        let r = QRectF::new_Rect(&o.rect()).adjusted(3.0, 1.0 + top, -3.0, -1.0); let st = o.state(); let f0 = QFont::new_Font(&p.font());
+        if !part.is_empty() { let f = QFont::new_Font(&f0); if f.pixelSize() > 0 { f.setPixelSize(f.pixelSize() - 1); } p.setFont(&f); p.setPen(&col("#7d7d85")); p.drawText_RectF_i_s(&rf(r.left() + 10.0, r.top() - top, r.width() - 20.0, top), Al::AlignVCenter | Al::AlignLeft, &part); p.setFont(&f0); }
         let bg = |a: i64| { p.setPen_PenStyle(Qt::PenStyle::NoPen); p.setBrush(&QBrush::new_Color(&rgba(255, 255, 255, a))); p.drawRoundedRect(&r, 9.0, 9.0); };
         if st & QStyleE::StateFlag::State_Selected != 0 { bg(34) } else if st & QStyleE::StateFlag::State_MouseOver != 0 { bg(16) }
         p.drawPixmap_i_i_Pixmap((r.left() + 10.0) as i64, (r.center().y() - 8.0) as i64, &if !g("fav", "").is_empty() { site_pix(&g("fav", ""), &g("icon", "history")) } else { gpix(&g("icon", "search"), "#9a9a9a") });
         let del = d.get("del").truthy() && st & (QStyleE::StateFlag::State_Selected | QStyleE::StateFlag::State_MouseOver) != 0;
         let hint = if del { String::new() } else { g("hint", "") }; let fm = list.fontMetrics();
         let hw = if del { DEL_W as f64 - 8.0 } else if hint.is_empty() { 0.0 } else { (fm.horizontalAdvance(&hint) + 6) as f64 };
-        let tr = rf(r.left() + 36.0, r.top(), (r.width() - 36.0 - hw - 14.0).max(20.0), r.height());
+        if read { draw_snip(&p, &rf(r.left() + 36.0, r.top() + 27.0, r.width() - 50.0, 22.0), &d); let f = QFont::new_Font(&f0); f.setWeight(QFontE::Weight::DemiBold); p.setFont(&f); }
+        let r = if read { rf(r.left(), r.top() + 3.0, r.width(), 25.0) } else { r }; let tr = rf(r.left() + 36.0, r.top(), (r.width() - 36.0 - hw - 14.0).max(20.0), r.height());
         p.setPen(&col("#ececec"));
         let text = g("text", ""); let head: String = text.chars().take(d.get("head").i().max(0) as usize).collect(); let hd = if head.is_empty() { 0.0 } else { fm.horizontalAdvance(&head) as f64 };
         if head.is_empty() || head.len() == text.len() || hd >= tr.width() - 20.0 { p.drawText_RectF_i_s(&tr, Al::AlignVCenter | Al::AlignLeft, &fm.elidedText(&text, Qt::TextElideMode::ElideRight, tr.width() as i64)); }
@@ -44,7 +60,7 @@ pub fn suggest_delegate(list: &QListWidget) -> QStyledItemDelegate {
             p.drawText_RectF_i_s(&tr, Al::AlignVCenter | Al::AlignLeft, &head); let (f0, f) = (QFont::new_Font(&p.font()), QFont::new_Font(&p.font())); f.setWeight(QFontE::Weight::DemiBold); p.setFont(&f);
             let rest = rf(tr.left() + hd, tr.top(), tr.width() - hd, tr.height()); p.drawText_RectF_i_s(&rest, Al::AlignVCenter | Al::AlignLeft, &p.fontMetrics().elidedText(&text[head.len()..], Qt::TextElideMode::ElideRight, rest.width() as i64)); p.setFont(&f0);
         }
-        if del { p.drawPixmap_i_i_Pixmap((r.right() - DEL_W as f64 / 2.0 - 8.0) as i64, (r.center().y() - 8.0) as i64, &gpix("close", "#9a9a9a")); }
+        if read { p.setFont(&f0); } if del { p.drawPixmap_i_i_Pixmap((r.right() - DEL_W as f64 / 2.0 - 8.0) as i64, (r.center().y() - 8.0) as i64, &gpix("close", "#9a9a9a")); }
         if !hint.is_empty() { p.setPen(&col("#7d7d85")); p.drawText_RectF_i_s(&rf(r.right() - hw - 10.0, r.top(), hw, r.height()), Al::AlignVCenter | Al::AlignRight, &hint); }
         p.restore();
     });
@@ -88,7 +104,7 @@ impl SuggestPopup {
     pub fn set_entries(&self, entries: &[Dict]) {
         self.list.clear();
         for e in entries { let it = QListWidgetItem::new_s(&e.get("text").s()); it.setData(UserRole, &V::from(e).json()); self.list.addItem(it); }
-        self.list.setFixedHeight(entries.len() as i64 * SUGGEST_ROW + 4);
+        self.list.setFixedHeight(entries.iter().map(|e| row_height(&V::from(e))).sum::<i64>() + 4);
         self.list.setCurrentRow(0);   // pierwszy wiersz to właśnie to, co zrobi Enter
     }
     pub fn move_sel(&self, d: i64) {
@@ -126,17 +142,23 @@ impl Drop for SuggestSlot { fn drop(&mut self) { if let Some(p) = self.get() { p
 /// Podpowiedź z sieci: tekst albo adres strony z tytułem.
 #[derive(Clone)] struct Net { text: String, url: String }
 thread_local! {
-    static INDEX: RefCell<Option<(f64, Rc<Index>)>> = const { RefCell::new(None) };
+    static INDEX: RefCell<Option<Ready>> = const { RefCell::new(None) };
+    /// Kłopoty z siecią: do kiedy nie pytać i ile razy z rzędu się nie udało.
+    static REST: Cell<(f64, u32)> = const { Cell::new((0.0, 0)) };
     /// Ostatnie odpowiedzi wyszukiwarki – powrót do tego samego tekstu nie pyta drugi raz. Tylko w pamięci.
     #[allow(clippy::type_complexity)] static CACHE: RefCell<Vec<((String, String), Vec<Net>)>> = const { RefCell::new(Vec::new()) };
 }
-/// Historia, kafelki i zakładki gotowe do oceny; odświeżane co kilka sekund pisania.
+/// Gotowy indeks razem z danymi, z których powstał.
+struct Ready { at: f64, hist: List, tiles: (List, usize), marks: (List, usize), idx: Rc<Index> }
+/// Historia, kafelki i zakładki gotowe do oceny. Powstają od nowa, gdy coś się w nich zmieni (najrzadziej co 20 s), a nie w trakcie pisania.
 fn index(store: &Store) -> Rc<Index> {
-    if let Some(i) = INDEX.with(|x| x.borrow().as_ref().filter(|x| (now() - x.0).abs() < 5.0).map(|x| x.1.clone())) { return i; }
+    let hide = curtain_down(); let marks = if hide { List::new() } else { home_hooks(|h| h.bookmarks.borrow().clone()).map(|f| f()).unwrap_or_default() }; let (hist, tiles) = (if hide { List::new() } else { store.history() }, store.items());   // Kurtyna: bez historii i zakładek
+    let fresh = |r: &&Ready| (now() - r.at).abs() < 20.0 && r.hist.same(&hist) && r.tiles.0.same(&tiles) && r.tiles.1 == tiles.len() && r.marks.0.same(&marks) && r.marks.1 == marks.len();
+    if let Some(i) = INDEX.with(|x| x.borrow().as_ref().filter(fresh).map(|x| x.idx.clone())) { return i; }
     let page = |h: &V, name: &str, kind| Page { url: h.get("url").s(), title: h.get(name).s(), visits: if kind == Kind::History { h.get("n").f().max(1.0) } else { 0.0 }, t: h.get("t").f(), kind };
-    let marks = home_hooks(|h| h.bookmarks.borrow().clone()).map(|f| f()).unwrap_or_default(); let mut l: Vec<Page> = store.items().iter().map(|b| page(&b, "name", Kind::Tile)).collect();
-    l.extend(marks.iter().map(|b| Page { t: 0.0, ..page(&b, "title", Kind::Bookmark) })); l.extend(store.history().iter().map(|h| page(&h, "name", Kind::History)));
-    let i = Rc::new(Index::new(l, now())); INDEX.with(|x| *x.borrow_mut() = Some((now(), i.clone()))); i
+    let mut l: Vec<Page> = tiles.iter().map(|b| page(&b, "name", Kind::Tile)).collect();
+    l.extend(marks.iter().map(|b| Page { t: 0.0, ..page(&b, "title", Kind::Bookmark) })); l.extend(hist.iter().map(|h| page(&h, "name", Kind::History)));
+    let i = Rc::new(Index::new(l, now())); let (n, m) = (tiles.len(), marks.len()); let old = INDEX.with(|x| x.replace(Some(Ready { at: now(), hist, tiles: (tiles, n), marks: (marks, m), idx: i.clone() }))); drop(old); i
 }
 fn forget_index() { INDEX.with(|x| *x.borrow_mut() = None); }
 fn parse_net(j: &V) -> Vec<Net> {
@@ -150,13 +172,17 @@ class! {
     /// Podpowiedzi pod polem tekstowym. Historia, zakładki, kafelki i otwarte karty – od razu, z oceny w `rank.rs`; sieć – po chwili
     /// pisania i nigdy z okna prywatnego. Adres znanej strony dopełnia się w polu („you” → „youtube.com”). Strzałki / Enter / Esc / Shift+Delete.
     pub struct SuggestController(QObject) {
-        pub edit: QLineEdit, br: Rc<dyn HomeBrowser>, store: Store, net: RefCell<Vec<Net>>, net_for: RefCell<String>, seq: Cell<i64>, reply: Cell<Option<QNetworkReply>>,
+        pub edit: QLineEdit, br: Rc<dyn HomeBrowser>, store: Store, net: RefCell<Vec<Net>>, net_for: RefCell<String>, seq: Cell<i64>,
+        /// Zapytania w drodze; „false” – odpowiedź już nikogo nie obchodzi.
+        waiting: RefCell<Vec<(Rc<Cell<bool>>, QNetworkReply)>>,
         /// To, co naprawdę wpisano: w polu może stać dopełniony adres albo wiersz wybrany strzałką.
         typed: RefCell<String>, inline: RefCell<Option<(String, String)>>, nav: Cell<bool>, busy: Cell<bool>, wait: Cell<f64>,
         /// Czeka na zapytanie do sieci.
         pub timer: QTimer,
     }
 }
+/// O dłuższy tekst (np. wklejony akapit) Luna nie pyta wyszukiwarki.
+const LONGEST: usize = 200;
 unsafe extern "C" { fn h_edit_cursor(_: P) -> i32; fn h_edit_select(_: P, _: i32, _: i32); }
 fn cursor(e: &QLineEdit) -> i64 { if alive(e.0) { unsafe { h_edit_cursor(e.0) as i64 } } else { -1 } }
 /// Zaznaczenie od `at`; ujemna długość zostawia kursor przed zaznaczonym tekstem.
@@ -173,7 +199,7 @@ impl SuggestController {
     pub fn new(edit: &QLineEdit, browser: Rc<dyn HomeBrowser>) -> SuggestController {
         let o = QObject::new_Object(*edit); let store = browser.store();
         let timer = QTimer::new_Object(o); timer.setSingleShot(true);
-        let me = SuggestController::make(o, *edit, browser, store, RefCell::default(), RefCell::default(), Cell::new(0), Cell::new(None), RefCell::default(), RefCell::default(), Cell::new(false), Cell::new(false), Cell::new(0.0), timer);
+        let me = SuggestController::make(o, *edit, browser, store, RefCell::default(), RefCell::default(), Cell::new(0), RefCell::default(), RefCell::default(), RefCell::default(), Cell::new(false), Cell::new(false), Cell::new(0.0), timer);
         timer.on_timeout(bind!(me, | | me.fetch_net()));
         o.set_eventFilter(bind!(me => false, |obj, ev| me.event_filter(&obj, &ev)));
         edit.installEventFilter(o); edit.on_textEdited(bind!(me, |t| me.on_text(&t))); me
@@ -186,10 +212,12 @@ impl SuggestController {
     pub fn visible(&self) -> bool { self.mine().is_some_and(|p| p.w.isVisible()) }
     pub fn hide(&self) { self.timer.stop(); self.abort(); self.nav.set(false); self.hide_popup(); }
     /// Odpowiedzi na wcześniejsze zapytania przestają być ważne.
-    pub fn abort(&self) { self.seq.set(self.seq.get() + 1); if let Some(r) = self.reply.take() { r.abort(); } }
+    pub fn abort(&self) { self.seq.set(self.seq.get() + 1); self.drop_oldest(0); }
+    /// Przerywa najstarsze zapytania, aż zostanie najwyżej `keep`.
+    fn drop_oldest(&self, keep: usize) { loop { let x = { let mut w = self.waiting.borrow_mut(); if w.len() <= keep { return; } w.remove(0) }; x.0.set(false); x.1.abort(); } }
     fn text(&self) -> String { strip(&self.typed.borrow()).to_owned() }
     /// Tekst dla wyszukiwarki; po słowie kluczowym aplikacji tylko to, co po nim. None – nie ma o co pytać.
-    fn net_text(&self) -> Option<String> { let t = self.text(); let t = match app_match(&t) { Some((_, _, q)) if q.is_empty() || q.starts_with(['@', '#']) => return None, Some((_, _, q)) => q, None => t }; (!t.is_empty()).then_some(t) }
+    fn net_text(&self) -> Option<String> { let t = self.text(); let t = match app_match(&t) { Some((_, _, q)) if q.is_empty() || q.starts_with(['@', '#']) => return None, Some((_, _, q)) => q, None => t }; (!t.is_empty() && t.chars().count() <= LONGEST).then_some(t) }
     pub fn on_text(&self, raw: &str) {
         if self.busy.get() { return; }
         self.nav.set(false); let old = self.typed.replace(raw.to_owned());
@@ -213,19 +241,26 @@ impl SuggestController {
     fn net_on(&self) -> bool { self.store.feature("suggest_net") && !self.br.private() }
     /// Zapytanie do sieci o obecny tekst (woła je `timer`).
     pub fn fetch_net(&self) {
-        if !self.store.feature("suggest") || !self.net_on() { return; } let Some(t) = self.net_text() else { return };
+        if !self.store.feature("suggest") || !self.net_on() || (0.0..=15.0).contains(&(REST.get().0 - now())) { return; } let Some(t) = self.net_text() else { return };
         let n = self.seq.get(); let urls = txt::SUGGEST_URLS().d(); let eng = current_engine(); let eng = if urls.has(&eng) { eng } else { "DuckDuckGo".to_owned() };
         let url = urls.get(&eng).s() + &quote(&t, "/") + &suggest_params(&eng);
-        let me = self.clone(); let done: Rc<dyn Fn(HttpReply)> = Rc::new(bind!(me, |r| me.got_net(n, &t, &r.json)));
+        let (me, live) = (self.clone(), Rc::new(Cell::new(true))); let mine = live.clone();
+        let done: Rc<dyn Fn(HttpReply)> = Rc::new(bind!(me, |r| { me.waiting.borrow_mut().retain(|x| !Rc::ptr_eq(&x.0, &mine)); if mine.get() { me.got_net(n, &t, &r); } }));
         if let Some(h) = home_hooks(|h| h.http.borrow().clone()) && h(&url, done.clone()) { return; }
-        self.reply.set(Some(self.store.http_ex(&url, &[], 6000, false, move |r| done(r))));
+        self.drop_oldest(1); let r = self.store.http_ex(&url, &[], 6000, false, move |r| done(r)); self.waiting.borrow_mut().push((live, r));   // na wolnym łączu najwyżej dwa naraz
     }
     /// Odpowiedź przydaje się też wtedy, gdy w międzyczasie dopisano kolejne litery.
-    fn got_net(&self, n: i64, q: &str, j: &V) {
-        let l = parse_net(j); if !l.is_empty() { CACHE.with(|c| { let mut c = c.borrow_mut(); let k = (current_engine(), q.to_owned()); c.retain(|x| x.0 != k); if c.len() >= 80 { c.remove(0); } c.push((k, l.clone())); }); }
+    fn got_net(&self, n: i64, q: &str, r: &HttpReply) {
+        if r.err.is_some() || r.status.is_some_and(|s| s >= 400) { return self.failed(n); } REST.set((0.0, 0));
+        let l = parse_net(&r.json); if !l.is_empty() { CACHE.with(|c| { let mut c = c.borrow_mut(); let k = (current_engine(), q.to_owned()); c.retain(|x| x.0 != k); if c.len() >= 80 { c.remove(0); } c.push((k, l.clone())); }); }
         if n != self.seq.get() || !self.visible() { return; } let Some(t) = self.net_text().filter(|t| t.starts_with(q)) else { return };
         if t != q && self.net_for.borrow().len() > q.len() { return; }   // nowsza odpowiedź już jest
         *self.net_for.borrow_mut() = q.to_owned(); *self.net.borrow_mut() = l; self.keep_net(&t, t == q); if !self.nav.get() { self.rebuild(); }   // wiersz wybrany strzałką nie ucieka
+    }
+    /// Bez sieci: zostają poprzednie podpowiedzi, które dalej pasują, a następne pytanie idzie dopiero po przerwie (2, 5, potem 15 s).
+    fn failed(&self, n: i64) {
+        let k = REST.get().1; REST.set((now() + [2.0, 5.0, 15.0][k.min(2) as usize], k + 1)); if n != self.seq.get() || !self.visible() { return; } let Some(q) = self.net_text().map(|q| fold(&q)) else { return };
+        let gone = { let mut l = self.net.borrow_mut(); let was = l.len(); l.retain(|x| fold(&x.text).contains(&q)); l.len() != was }; if gone && !self.nav.get() { self.rebuild(); }
     }
     fn recall(&self, q: &str) -> bool { let e = current_engine(); let Some(l) = CACHE.with(|c| c.borrow().iter().find(|x| x.0.0 == e && x.0.1 == q).map(|x| x.1.clone())) else { return false }; *self.net.borrow_mut() = l; *self.net_for.borrow_mut() = q.to_owned(); true }
     /// Zanim przyjdzie nowa odpowiedź, zostają poprzednie podpowiedzi: pasujące na początku, więc lista nie miga i nie skacze.
@@ -234,7 +269,7 @@ impl SuggestController {
         let k = fold(q); self.net.borrow_mut().sort_by_key(|x| !fold(&x.text).starts_with(&k));
     }
     /// Zapomina ostatnie podpowiedzi z sieci (testy).
-    #[doc(hidden)] pub fn clear_net(&self) { self.net.borrow_mut().clear(); self.net_for.borrow_mut().clear(); CACHE.with(|c| c.borrow_mut().clear()); forget_index(); }
+    #[doc(hidden)] pub fn clear_net(&self) { self.net.borrow_mut().clear(); self.net_for.borrow_mut().clear(); CACHE.with(|c| c.borrow_mut().clear()); REST.set((0.0, 0)); forget_index(); }
     /// Podpowiedzi dla tekstu: słowniki type, text, hint, icon oraz url albo index (numer karty). Pierwsza to działanie klawisza Enter.
     pub fn entries(&self, q: &str) -> Vec<Dict> {
         let net = self.net.borrow().clone(); let eng = current_engine();
@@ -262,9 +297,13 @@ impl SuggestController {
             let k = page_key(&p.url); if n == 0 { break; } if urls.contains(&k) { continue; } n -= 1; urls.push(k); let d = url_row(if p.title.is_empty() { &p.url } else { &p.title }, &host_of(&p.url), match p.kind { Kind::Tile => "app", Kind::Bookmark => "star", Kind::History => "history" }, &p.url);
             d.set("fav", &p.url[..]); if p.kind == Kind::History { d.set("del", true); } out.push(d);
         }
+        if let Some(f) = home_hooks(|h| h.recall.borrow().clone()).filter(|_| !self.br.private()) {   // słowa z treści przeczytanych stron
+            for (i, d) in f(q, &|u| urls.contains(&page_key(u))).into_iter().enumerate() { if i == 0 { d.set("part", "Z treści stron w Twojej historii"); } urls.push(page_key(&d.get("url").s())); out.push(d); }
+        }
+        let most = 10 - out.iter().filter(|d| d.get("type").str() == Some("read")).count();
         for x in idx.past(q, if net.is_empty() { 4 } else { 2 }) { said.push(fold(x)); out.push(search_row(x, q, true)); }
         for x in &net {
-            if out.len() >= 10 { break; } if x.url.is_empty() { let k = fold(&x.text); if !said.contains(&k) { said.push(k); out.push(search_row(&x.text, q, false)); } }
+            if out.len() >= most { break; } if x.url.is_empty() { let k = fold(&x.text); if !said.contains(&k) { said.push(k); out.push(search_row(&x.text, q, false)); } }
             else { let k = page_key(&x.url); if !urls.contains(&k) { urls.push(k); let d = url_row(&x.text, &host_of(&x.url), "external", &x.url); d.set("fav", &x.url[..]); out.push(d); } }
         }
         out
@@ -290,6 +329,7 @@ impl SuggestController {
         match e.get("type").str() {
             Some("tab") => { if let Some(t) = self.br.tabs().get(e.get("index").i() as usize) { self.br.activate(t); } }
             Some("url") => self.br.go(&tab, &e.get("url").s()),
+            Some("read") => self.br.go_read(&tab, e),
             Some("search") => self.br.go(&tab, &search_url(&quote(&e.get("text").s(), "/"))),
             _ => { let t = if typed.is_empty() { self.edit.text() } else { typed }; if !self.br.ai_login_link(&t) { self.br.go(&tab, &t); } }
         }
@@ -298,14 +338,14 @@ impl SuggestController {
     /// Usuwa podpowiedź z historii: stronę albo wcześniejsze wyszukiwanie.
     pub fn remove(&self, e: &Dict) {
         if !e.get("del").truthy() { return; }
-        if e.get("type").str() == Some("url") { let k = page_key(&e.get("url").s()); self.store.remove_history(|h| page_key(&h.get("url").s()) == k); }
+        if matches!(e.get("type").str(), Some("url" | "read")) { let k = page_key(&e.get("url").s()); self.store.remove_history(|h| page_key(&h.get("url").s()) == k); }
         else { let k = fold(&e.get("text").s()); self.store.remove_history(|h| query_of(&h.get("url").s()).is_some_and(|q| fold(&q) == k)); }
         forget_index(); self.nav.set(false); let t = self.typed.borrow().clone(); self.edit.setText(&t); self.inline.take(); if strip(&t).is_empty() { self.show_empty(); } else { self.rebuild(); }
     }
     /// Strzałki: wybrany wiersz widać też w polu, więc można go jeszcze poprawić.
     fn step(&self, p: &SuggestPopup, d: i64) {
         p.move_sel(d); self.nav.set(true); let Some(e) = p.current() else { return }; let typed = self.typed.borrow().clone();
-        let t = if p.list.currentRow() == 0 && !typed.is_empty() { self.inline.borrow().as_ref().map_or(typed, |x| x.0.clone()) } else { match e.get("type").str() { Some("url") => e.get("url").s(), Some("search") => e.get("text").s(), _ => typed } };
+        let t = if p.list.currentRow() == 0 && !typed.is_empty() { self.inline.borrow().as_ref().map_or(typed, |x| x.0.clone()) } else { match e.get("type").str() { Some("url" | "read") => e.get("url").s(), Some("search") => e.get("text").s(), _ => typed } };
         self.edit.setText(&t); self.edit.setModified(true);
     }
     fn event_filter(&self, obj: &QObject, ev: &QEvent) -> bool {

@@ -18,10 +18,15 @@ import android.os.CancellationSignal
 import android.os.Handler
 import android.os.LocaleList
 import android.os.Looper
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
 import android.util.Rational
 import android.view.WindowManager
+import java.util.function.Consumer
 import android.webkit.CookieManager
 import android.webkit.URLUtil
+import android.content.ClipData
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -39,7 +44,12 @@ import androidx.webkit.Profile
 import androidx.webkit.ProfileStore
 import androidx.webkit.WebViewFeature
 import java.io.File
+import java.security.KeyStore
 import java.util.Locale
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -150,7 +160,12 @@ class MainActivity : FlutterActivity() {
                             (getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).remove(call.argument<Number>("id")!!.toLong())
                             result.success(true)
                         }
-                        "share" -> { share(call.argument<String>("text")!!, call.argument<String>("title")); result.success(true) }
+                        "share" -> {
+                            val path = call.argument<String>("path")
+                            if (path != null) shareFile(File(path)) else share(call.argument<String>("text")!!, call.argument<String>("title"))
+                            result.success(true)
+                        }
+                        "captured" -> result.success(captured)
                         "isDefaultBrowser" -> result.success(isDefaultBrowser())
                         "askDefaultBrowser" -> { askDefaultBrowser(); result.success(true) }
                         "online" -> result.success(online())
@@ -168,6 +183,8 @@ class MainActivity : FlutterActivity() {
                             result.success(true)
                         }
                         "languages" -> { setLanguages(call.argument<List<String>>("tags") ?: emptyList()); result.success(true) }
+                        "secret" -> result.success(secret())
+                        "setSecret" -> { setSecret(call.argument<String>("value") ?: ""); result.success(true) }
                         "unlock" -> unlock(call.argument<String>("title") ?: "Luna", result)
                         else -> result.notImplemented()
                     }
@@ -176,6 +193,31 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }
+    }
+
+    // --- bezpieczny schowek: ustawienia LunaAI z kluczem API, zaszyfrowane kluczem, który nie opuszcza Android Keystore ---
+    private fun secretKey(): SecretKey {
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (store.getKey(SECRET, null) as? SecretKey)?.let { return it }
+        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").apply {
+            init(KeyGenParameterSpec.Builder(SECRET, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build())
+        }.generateKey()
+    }
+
+    private fun secrets() = getSharedPreferences(SECRET, Context.MODE_PRIVATE)
+
+    private fun secret(): String? {
+        val b = Base64.decode(secrets().getString("dane", null) ?: return null, Base64.NO_WRAP)
+        val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, secretKey(), GCMParameterSpec(128, b, 0, 12)) }
+        return String(c.doFinal(b, 12, b.size - 12), Charsets.UTF_8)
+    }
+
+    private fun setSecret(v: String) {
+        if (v.isEmpty()) { secrets().edit().remove("dane").apply(); return }
+        val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, secretKey()) }
+        val b = c.iv + c.doFinal(v.toByteArray(Charsets.UTF_8))   // 12 bajtów wektora, potem dane
+        secrets().edit().putString("dane", Base64.encodeToString(b, Base64.NO_WRAP)).apply()
     }
 
     // --- pobieranie: systemowy menedżer pobierania (postęp w powiadomieniu, pliki w Pobrane/Luna) ---
@@ -284,6 +326,46 @@ class MainActivity : FlutterActivity() {
             if (!title.isNullOrBlank()) putExtra(Intent.EXTRA_SUBJECT, title)
         }
         startActivity(Intent.createChooser(send, null))
+    }
+
+    /** Plakat z folderu tymczasowego Luny. */
+    private fun shareFile(file: File) {
+        val uri = FileProvider.getUriForFile(this, "$packageName.aktualizacje", file)
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "image/png"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            clipData = ClipData.newRawUri(null, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivity(Intent.createChooser(send, null))
+    }
+
+    // --- nagrywanie i udostępnianie ekranu (Android 15 i nowsze) ---
+    private var captured = false
+    private var captureWatch: Consumer<Int>? = null
+
+    override fun onStart() {
+        super.onStart()
+        if (Build.VERSION.SDK_INT < 35) return
+        val watch = Consumer<Int> { state -> setCaptured(state == WindowManager.SCREEN_RECORDING_STATE_VISIBLE) }
+        try {
+            setCaptured(windowManager.addScreenRecordingCallback(mainExecutor, watch) == WindowManager.SCREEN_RECORDING_STATE_VISIBLE)
+            captureWatch = watch
+        } catch (_: Exception) {
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        val watch = captureWatch ?: return
+        captureWatch = null
+        if (Build.VERSION.SDK_INT >= 35) windowManager.removeScreenRecordingCallback(watch)
+    }
+
+    private fun setCaptured(on: Boolean) {
+        if (on == captured) return
+        captured = on
+        systemChannel?.invokeMethod("captured", on)
     }
 
     // --- położenie telefonu i język stron ---
@@ -659,6 +741,7 @@ class MainActivity : FlutterActivity() {
 
     companion object {
         private const val PRIVATE_PROFILE = "luna-prywatne"
+        private const val SECRET = "luna_ai"
         private const val PICK = 4711
         private const val UNLOCK = 4712
         private const val ROLE = 4713

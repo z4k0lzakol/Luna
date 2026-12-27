@@ -2,7 +2,7 @@
 use crate::*;
 use luna_base::txt;
 use luna_core::{qt::*, *};
-use luna_ui::{app_icon, btn, primary, DlgOpts, LunaDialog};
+use luna_ui::{app_icon, btn, primary, switch_row, DlgOpts, LunaDialog};
 use std::{cell::{Cell, RefCell}, rc::Rc};
 use QMessageBoxE::ButtonRole::{AcceptRole, RejectRole};
 
@@ -35,20 +35,21 @@ pub fn permission_box(win: &QWidget, text: &str) -> (QMessageBox, QPushButton) {
 /// Udostępnianie ekranu (np. w Google Meet): wybór całego ekranu albo jednego okna.
 pub fn choose_screen(page: &QWebEnginePage, req: &QWebEngineDesktopMediaRequest) {
     let v = QWebEngineView::forPage(page); let win = if v.is_null() { QWidget::null() } else { v.window() };
-    let (d, l) = screen_dialog(&win, &page.url().host(), &media_rows(req, false), &media_rows(req, true));
+    let (d, l, veil) = screen_dialog(&win, &page.url().host(), &media_rows(req, false), &media_rows(req, true));
     let pick = (d.exec() == 1).then(|| l.currentItem()).filter(|i| !i.is_null()).map(|i| V::from(i.data(Qt::ItemDataRole::UserRole)));
-    match pick { Some(p) => media_select(req, p.at(0) == "window", p.at(1).i()), None => req.cancel() }
+    match pick { Some(p) => { if veil.get() && let Some(f) = page_hooks(|h| h.curtain.borrow().clone()) { f(page); } media_select(req, p.at(0) == "window", p.at(1).i()) } None => req.cancel() }
     d.deleteLater();
 }
-/// Okno wyboru ekranu albo okna; w `UserRole` wierszy: ["screen"|"window", numer].
-pub fn screen_dialog(win: &QWidget, host: &str, screens: &[String], windows: &[String]) -> (QDialog, QListWidget) {
-    let ld = LunaDialog::new(*win, "Udostępnij ekran", "external", DlgOpts { size: (520, 440), subtitle: &format!("{host} chce zobaczyć Twój ekran. Wybierz, co udostępnić:"), ..DlgOpts::default() }); let d = ld.w; let lay = ld.body;
+/// Okno wyboru ekranu albo okna; w `UserRole` wierszy: ["screen"|"window", numer]. Trzecia wartość: stan przełącznika Kurtyny.
+pub fn screen_dialog(win: &QWidget, host: &str, screens: &[String], windows: &[String]) -> (QDialog, QListWidget, Rc<Cell<bool>>) {
+    let ld = LunaDialog::new(*win, "Udostępnij ekran", "external", DlgOpts { size: (520, 500), subtitle: &format!("{host} chce zobaczyć Twój ekran. Wybierz, co udostępnić:"), ..DlgOpts::default() }); let d = ld.w; let lay = ld.body;
     let l = QListWidget::new(); l.setObjectName(b"wlist"); l.setHorizontalScrollBarPolicy(Qt::ScrollBarPolicy::ScrollBarAlwaysOff); l.viewport().setAutoFillBackground(false); lay.addWidget_Widget_i(l, 1);
     for (kind, label, rows) in [("screen", "Cały ekran: ", screens), ("window", "Okno: ", windows)] {
         for (r, name) in rows.iter().enumerate() { let it = QListWidgetItem::new_s(&format!("{label}{name}")); it.setData(Qt::ItemDataRole::UserRole, &json!([kind, r])); l.addItem(it); }
     }
     if l.count() > 0 { l.setCurrentRow(0); }
-    ld.footer(vec![], vec![btn("Anuluj", move || d.reject()), primary("Udostępnij", move || d.accept())]); l.on_itemDoubleClicked(move |_| d.accept()); (d, l)
+    let veil = Rc::new(Cell::new(luna_base::feature_on("curtain") && !luna_base::curtain_down())); if veil.get() { let v = veil.clone(); lay.addWidget(switch_row("Kurtyna", "Schowa pozostałe karty, powiadomienia i podpowiedzi z historii.", true, move |on| v.set(on))); }
+    ld.footer(vec![], vec![btn("Anuluj", move || d.reject()), primary("Udostępnij", move || d.accept())]); l.on_itemDoubleClicked(move |_| d.accept()); (d, l, veil)
 }
 
 class! {
@@ -68,7 +69,7 @@ impl SiteNotifications {
         let old = self.cb.replace(cb); drop(old); if !self.tray.isVisible() { self.tray.show(); }
     }
     /// Dymek systemu od samej Luny (np. koniec pobierania); kliknięcie wywołuje `on_click`.
-    pub fn toast(title: &str, text: &str, on_click: Option<Rc<dyn Fn()>>) { let s = Self::inst(); let (title, text) = if luna_base::screen_locked() { ("Luna", title) } else { (title, text) };   // zablokowana Luna nie pokazuje treści
+    pub fn toast(title: &str, text: &str, on_click: Option<Rc<dyn Fn()>>) { let s = Self::inst(); let (title, text) = if luna_base::screen_locked() || luna_base::curtain_down() { ("Luna", title) } else { (title, text) };   // zablokowana Luna nie pokazuje treści
         s.set(QWebEngineNotification::null(), on_click); s.tray.showMessage_s_s_Icon_i(title, text, &app_icon(), 6000); }
     /// Powiadomienie strony (podpięte do każdego profilu).
     pub fn present(n: QWebEngineNotification) {

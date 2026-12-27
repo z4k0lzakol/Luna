@@ -20,3 +20,7 @@ pub fn brand_svg(name: &str, color: Option<&str>) -> Option<String> {
     let b = BRANDS.iter().find(|b| b.0 == name)?;
     Some(format!(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="{}" d="{}"/></svg>"#, color.filter(|c| !c.is_empty()).unwrap_or(b.1), b.2))
 }
+/// Znak LunaAI (128x128), narysowany dla Luny.
+pub const LUNA_AI_SVG: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><defs><linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1b2350"/><stop offset="0.55" stop-color="#2d2a72"/><stop offset="1" stop-color="#5a3fa6"/></linearGradient>
+<linearGradient id="s" x1="0" y1="0" x2="0.6" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#b9c0e2"/></linearGradient></defs><circle cx="64" cy="64" r="64" fill="url(#b)"/>
+<path d="M74.5 26.6A39 39 0 1 0 103 76.5 32.5 32.5 0 0 1 74.5 26.6Z" fill="url(#s)"/><path d="M90 30c1.6 8.4 4.6 11.4 13 13-8.4 1.6-11.4 4.6-13 13-1.6-8.4-4.6-11.4-13-13 8.4-1.6 11.4-4.6 13-13Z" fill="#dfe3fb"/></svg>"##;

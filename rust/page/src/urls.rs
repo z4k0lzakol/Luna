@@ -4,7 +4,7 @@ use luna_base::quote_plus;
 use luna_core::qt::*;
 use regex::Regex;
 use std::sync::LazyLock;
-use unicode_normalization::{UnicodeNormalization, char::canonical_combining_class};
+use unicode_normalization::UnicodeNormalization;
 
 /// `origin_of(url)`: protokół, serwer i port.
 pub fn origin_of(url: &str) -> String { let u = QUrl::new_s(url); let p = u.port(); format!("{}://{}", u.scheme(), u.host()) + &if p > 0 { format!(":{p}") } else { String::new() } }
@@ -16,8 +16,7 @@ pub fn same_site(a: &str, b: &str) -> bool {
     if ha == hb { return true; }
     let Some(s) = shield().filter(|s| s.has_psl()) else { return false }; let r = s.registrable(&ha); r == s.registrable(&hb) && r != s.public_suffix(&r)
 }
-/// Do wyszukiwania: małe litery bez polskich znaków („Tłumacz” ~ „tlumacz”).
-pub fn fold(s: &str) -> String { s.to_lowercase().replace('ł', "l").nfkd().filter(|c| canonical_combining_class(*c) == 0).collect() }
+pub use luna_base::fold;
 
 /// `urllib.parse.unquote`
 pub fn unquote(s: &str) -> String {

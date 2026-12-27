@@ -33,7 +33,7 @@ impl Browser {
         self.close_btn(t, !on); let s = t.title_text(); self.set_tab_text(t, if s.is_empty() { HOME_TAB } else { &s }); self.decorate(t); self.refresh_close_icons(); self.tabs_changed(); self.bar().updateGeometry(); self.bar().adjustSize();   // wąska karta – pasek od razu się zwęża
     }
     pub fn activate(&self, t: &Tab) {
-        let i = self.nr(t); if i < 0 { return; } if !self.in_view(t) { let ws = t.ws.borrow().clone(); self.s.ws_last.borrow_mut().insert(ws.clone(), t.weak()); self.switch_ws(&ws); }   // karta z innej przestrzeni roboczej
+        let i = self.nr(t); if i < 0 { return; } self.unveil(t); if !self.in_view(t) { let ws = t.ws.borrow().clone(); self.s.ws_last.borrow_mut().insert(ws.clone(), t.weak()); self.switch_ws(&ws); }   // karta z innej przestrzeni roboczej
         if self.bar().currentIndex() == i { t.wake(); self.decorate(t); } self.bar().setCurrentIndex(i);
     }
     pub fn close_tab(&self, t: &Tab, remember: bool) {
@@ -135,7 +135,7 @@ impl Browser {
     pub fn apply_tabs(&self) {
         let all = self.tabs(); for (i, t) in all.iter().enumerate() { self.bar().setTabVisible(i as i64, self.in_view(t)); } let ws = self.ws(); let mut c = self.cur();
         if let Some(x) = &c && !self.in_view(x) {
-            let mine: Vec<&Tab> = all.iter().filter(|t| *t.ws.borrow() == ws).collect(); let last = self.s.ws_last.borrow().get(&ws).and_then(|w| w.up()); let Some(t) = last.filter(|l| mine.contains(&l)).or_else(|| mine.first().map(|t| (*t).clone())) else { self.new_tab_here(); return };
+            let mine: Vec<&Tab> = all.iter().filter(|t| self.in_view(t)).collect(); let last = self.s.ws_last.borrow().get(&ws).and_then(|w| w.up()); let Some(t) = last.filter(|l| mine.contains(&l)).or_else(|| mine.first().map(|t| (*t).clone())) else { self.new_tab_here(); return };
             self.activate(&t); c = Some(t);
         }
         if let Some(c) = &c { let k = c.ws.borrow().clone(); self.s.ws_last.borrow_mut().insert(k, c.weak()); }

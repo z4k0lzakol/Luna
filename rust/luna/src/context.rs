@@ -48,22 +48,24 @@ impl Browser {
 
     // --- AI znające stronę (podsumowanie, pytania, porównanie kart, wyjaśnienie zaznaczenia) ---
     pub fn ai_ask(&self, mode: &str, sel: &str) {
-        if !self.feature("assistant") { return self.notice().info("Asystent AI jest wyłączony (Ustawienia → Dodatki).", 4000, "assistant"); } let (me, tpl) = (self, txt::AI_PROMPTS().get(mode).s());
+        if !self.feature("assistant") { return self.notice().info("Asystent AI jest wyłączony (Ustawienia → Asystent AI).", 4000, "assistant"); } let (me, tpl) = (self, txt::AI_PROMPTS().get(mode).s());
         if mode == "compare" {
             let v: Vec<WebView> = self.tabs().iter().filter(|t| !t.on_home() && !t.asleep.get() && t.pending.borrow().is_empty()).filter_map(|t| t.main()).filter(|v| v.w.url().scheme().starts_with("http")).take(6).collect();
             if v.len() < 2 { return self.notice().info("Do porównania otwórz co najmniej dwie karty ze stronami.", 4000, "assistant"); } let got: Rc<RefCell<Vec<Option<V>>>> = Rc::new(RefCell::new(vec![None; v.len()]));
             for (i, w) in v.iter().enumerate() { let (got, tpl) = (got.clone(), tpl.clone()); safe_js_cb(&w.w, &js_fmt(txt::PAGE_TEXT_JS, &["4000"]), bind!(me, |r| {
                 got.borrow_mut()[i] = Some(r); if got.borrow().iter().any(|x| x.is_none()) { return; }
-                let p: Vec<String> = got.borrow().iter().flatten().enumerate().filter_map(|(k, r)| page_text(r).map(|[t, u, x]| format!("### {}. {t}\n{u}\n\n{x}", k + 1))).collect(); me.ai_send(&fill(&tpl, &[("pages", &p.join("\n\n"))]), true, None);
+                let p: Vec<String> = got.borrow().iter().flatten().enumerate().filter_map(|(k, r)| page_text(r).map(|[t, u, x]| format!("### {}. {t}\n{u}\n\n{x}", k + 1))).collect(); me.ai_send(&format!("Porównaj otwarte karty ({})", p.len()), &fill(&tpl, &[("pages", &p.join("\n\n"))]), true, None);
             })); } return;
         }
         let Some(v) = self.web().filter(|v| ["http", "https", "file"].contains(&&v.w.url().scheme()[..])) else { return self.notice().info("Najpierw otwórz stronę w karcie.", 3000, "assistant") };
-        if mode == "explain" { return self.ai_send(&fill(&tpl, &[("title", &v.w.title()), ("url", &v.url()), ("text", &cut(sel, 6000))]), true, None); } let send = mode != "ask";
-        safe_js_cb(&v.w, &js_fmt(txt::PAGE_TEXT_JS, &["14000"]), bind!(me, |r| if let Some([t, u, x]) = page_text(&r) { me.ai_send(&fill(&tpl, &[("title", &t), ("url", &u), ("text", &x)]), send, None); }));
+        if mode == "ask" && self.ai().on_luna() { if !self.ai().w.isVisible() { self.toggle_assistant(); } self.ai().ensure(); if let Some(c) = self.ai().luna() { c.attach_page(); } return; }
+        if mode == "explain" { return self.ai_send(&format!("Wyjaśnij: „{}”", cut(sel, 300)), &fill(&tpl, &[("title", &v.w.title()), ("url", &v.url()), ("text", &cut(sel, 6000))]), true, None); } let send = mode != "ask";
+        safe_js_cb(&v.w, &js_fmt(txt::PAGE_TEXT_JS, &["14000"]), bind!(me, |r| if let Some([t, u, x]) = page_text(&r) { me.ai_send(&format!("Podsumuj stronę „{}”", cut(&t, 120)), &fill(&tpl, &[("title", &t), ("url", &u), ("text", &x)]), send, None); }));
     }
     /// Wkleja tekst (albo obraz) w pole czatu otwartej usługi AI – prawdziwe wklejenie – i opcjonalnie wysyła Enterem. Bez kluczy API: używa Twojej sesji w panelu.
-    pub fn ai_send(&self, text: &str, submit: bool, image: Option<&QPixmap>) {
-        if !self.ai().w.isVisible() { self.toggle_assistant(); } self.ai().ensure(); let Some(v) = self.ai().current() else { return };
+    /// Gdy wybrana jest LunaAI, tekst idzie prosto do rozmowy, a widać w niej krótkie `label`.
+    pub fn ai_send(&self, label: &str, text: &str, submit: bool, image: Option<&QPixmap>) {
+        if !self.ai().w.isVisible() { self.toggle_assistant(); } self.ai().ensure(); if self.ai().on_luna() && let Some(c) = self.ai().luna() { return match image { Some(p) => c.set_image(Some(p)), None => c.ask_about(label, text) }; } let Some(v) = self.ai().current() else { return };
         self.ai_go(Rc::new(AiJob { v, name: self.ai().provider(), text: text.into(), submit, image: image.map(|p| p.copy()), old: QGuiApplication::clipboard().text() }), 0);
     }
     fn ai_go(&self, j: Rc<AiJob>, tries: i64) {
@@ -120,6 +122,7 @@ impl Browser {
             self.act(m, "save", "Zapisz stronę jako…", "Ctrl+S", true, |b| b.save_page()); self.act(m, "print", "Drukuj…", "Ctrl+P", true, |b| b.print_page()); self.speed_menu(m, v); m.addSeparator(); self.act(m, "app", "Wyświetl źródło strony", "Ctrl+U", true, |b| b.view_source());
         }
         if !self.private && self.feature("watch") && v.url().starts_with("http") { let (v, pt) = (v.clone(), d.pt); self.act(m, "eye", "Obserwuj ten fragment…", "", true, move |b| if v.exists() { b.watch_pick(&v, Some(pt), 0); }); }
+        if !self.private && self.feature("live_tiles") && v.url().starts_with("http") { let (v, pt) = (v.clone(), d.pt); self.act(m, "home", "Przypnij kawałek do ekranu głównego", "", true, move |b| if v.exists() { b.clip_pick(&v, pt.0, pt.1); }); }
         if !d.edit { let (v, pt) = (v.clone(), d.pt); self.act(m, "target", "Ukryj ten element…", "", true, move |b| if v.exists() { b.pick_element(&v, Some(pt), 0); }); }
         if !link.is_empty() { let c = v.container.clone(); self.act(m, "eye", "Podgląd linku (Shift+klik)", "", true, move |b| b.peek(&link, &c)); } trig("tools", "Zbadaj element", A::InspectElement); m.popup(pos);
     }

@@ -393,14 +393,7 @@ class Updater extends ChangeNotifier {
     if (m == null) return;
     m
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        content: Text(text, style: const TextStyle(color: C.text)),
-        action: action,
-        backgroundColor: const Color(0xFF1C1C1C),
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: C.border2)),
-        duration: Duration(milliseconds: long ? 15000 : 3000),
-      ));
+      ..showSnackBar(lunaSnack(text, action: action, ms: long ? 15000 : 3000));
   }
 }
 

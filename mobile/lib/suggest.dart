@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'answer.dart';
+import 'plus.dart';
 import 'rank.dart';
 import 'region.dart';
 import 'state.dart';
@@ -60,20 +61,43 @@ List<Net> parseNet(dynamic j) {
   return out;
 }
 
-Future<List<Net>> netSuggestions(String engine, String q, {String params = ''}) async {
+/// Dłuższy tekst (wklejony akapit) nie idzie do wyszukiwarki po podpowiedzi.
+const longestNet = 200;
+
+/// Po błędzie albo braku sieci Luna przez chwilę nie pyta: kolejno 2, 5 i 15 sekund.
+final _clock = Stopwatch()..start();
+int _fails = 0, _quiet = 0;
+bool get netResting => _clock.elapsedMilliseconds < _quiet;
+void wakeNet() => _fails = _quiet = 0;
+
+/// Podpowiedzi z sieci; null – nie udało się ich pobrać (albo trwa przerwa po błędzie), więc zostają te, które już są.
+Future<List<Net>?> netSuggestions(String engine, String q, {String params = ''}) async {
+  final at = _endpoints[engine];
+  if (at == null) return [];
+  if (netResting) return null;
+  HttpClientRequest? req;
+  Future<List<Net>> ask() async {
+    final r = req = await _client.getUrl(Uri.parse(at + Uri.encodeQueryComponent(q) + params)), res = await r.close();
+    if (res.statusCode != 200) throw HttpException('${res.statusCode}');
+    return parseNet(jsonDecode(await res.transform(const Utf8Decoder(allowMalformed: true)).join()));
+  }
+
   try {
-    final req = await _client.getUrl(Uri.parse(_endpoints[engine]! + Uri.encodeQueryComponent(q) + params));
-    final res = await req.close().timeout(const Duration(seconds: 4));
-    if (res.statusCode != 200) return [];
-    final l = parseNet(jsonDecode(await res.transform(const Utf8Decoder(allowMalformed: true)).join()));
+    final l = await ask().timeout(const Duration(seconds: 4));
+    wakeNet();
     rememberNet(engine, q, l);
     return l;
   } catch (_) {
-    return [];
+    req?.abort();
+    if (!netResting) {
+      _quiet = _clock.elapsedMilliseconds + const [2000, 5000, 15000][_fails];
+      if (_fails < 2) _fails++;
+    }
+    return null;
   }
 }
 
-enum HintKind { go, url, search, past, tab, answer }
+enum HintKind { go, url, search, past, tab, answer, read }
 
 /// Jeden wiersz podpowiedzi.
 class Hint {
@@ -85,7 +109,10 @@ class Hint {
 
   /// Pochodzi z historii, więc można go z niej usunąć.
   final bool del;
-  const Hint(this.kind, this.text, {this.sub = '', this.url = '', this.head = 0, this.del = false});
+
+  /// Miejsce znalezione w treści przeczytanej strony.
+  final ReadHit? read;
+  const Hint(this.kind, this.text, {this.sub = '', this.url = '', this.head = 0, this.del = false, this.read});
 }
 
 /// Historia i zakładki gotowe do oceny.
@@ -103,7 +130,7 @@ String netText(String typed) {
 int _head(String text, String q) => q.isNotEmpty && text.length > q.length && fold(text.substring(0, q.length)) == fold(q) ? q.length : 0;
 
 /// Podpowiedzi dla tekstu. Pierwsza to działanie klawisza „Idź”; `done` – dopełniony adres z pola.
-List<Hint> hintsFor(LunaState s, Index idx, String typed, {required bool private, String self = '', (String, String)? done, List<Net> net = const []}) {
+List<Hint> hintsFor(LunaState s, Index idx, String typed, {required bool private, String self = '', (String, String)? done, List<Net> net = const [], List<ReadHit> reads = const []}) {
   final q = typed.trim();
   if (q.isEmpty) return [];
   final kw = q.split(' ').first.toLowerCase();
@@ -125,7 +152,7 @@ List<Hint> hintsFor(LunaState s, Index idx, String typed, {required bool private
   }
   final a = answer(q);
   if (a != null) out.add(Hint(HintKind.answer, a, sub: 'Kopiuj wynik'));
-  for (final t in s.tabs.where((t) => t.id != self && t.private == private && !t.isHome && fits(q, t.title, t.url)).take(2)) {
+  for (final t in s.tabs.where((t) => t.id != self && t.private == private && !t.isHome && !Plus.i.behind.contains(t.id) && fits(q, t.title, t.url)).take(2)) {
     out.add(Hint(HintKind.tab, t.title.isEmpty ? t.url : t.title, sub: 'Przejdź do karty', url: t.id));
     urls.add(pageKey(t.url));
   }
@@ -139,6 +166,9 @@ List<Hint> hintsFor(LunaState s, Index idx, String typed, {required bool private
   for (final x in idx.past(q, net.isEmpty ? 4 : 2)) {
     said.add(fold(x));
     out.add(Hint(HintKind.past, x, head: _head(x, q), del: true));
+  }
+  for (final h in reads) {
+    out.add(Hint(HintKind.read, h.title, url: h.url, read: h));
   }
   for (final x in net) {
     if (out.length >= 10) break;
@@ -160,6 +190,7 @@ void removeHint(LunaState s, Hint h) {
     s.history.removeWhere((e) => fold(queryOf(e.url) ?? '') == fold(h.text));
   } else {
     s.history.removeWhere((e) => pageKey(e.url) == pageKey(h.url));
+    Plus.i.reads.forget((u) => pageKey(u) == pageKey(h.url));
   }
   s.changed();
 }

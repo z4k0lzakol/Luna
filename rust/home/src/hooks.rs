@@ -37,12 +37,16 @@ pub trait HomeBrowser {
 
     /// Karty w kolejności stosu (`stack.widget(i)` = `all_tabs()`).
     fn tabs(&self) -> Vec<QWidget>;
+    /// Karta zasłonięta Kurtyną.
+    fn veiled(&self, _t: &QWidget) -> bool { false }
     /// Bieżąca karta (`cur()`); `QWidget::null()` – brak.
     fn cur(&self) -> QWidget;
     /// `activate(t)`
     fn activate(&self, t: &QWidget);
     /// `t.go(text)`: adres albo szukany tekst.
     fn go(&self, t: &QWidget, text: &str);
+    /// Otwiera stronę znalezioną po treści i przewija do zdania.
+    fn go_read(&self, t: &QWidget, e: &Dict) { self.go(t, &e.get("url").s()) }
     /// (tytuł, adres) strony karty (`t.web`); None – karta bez strony.
     fn tab_web(&self, t: &QWidget) -> Option<(String, String)>;
     fn tab_info(&self, t: &QWidget) -> TabInfo;
@@ -77,6 +81,11 @@ pub struct Hooks {
     pub add_dialog: Hook<dyn Fn(&QWidget, &HashSet<String>) -> Option<Vec<(String, String)>>>,
     /// `ReadLater.get().items`: lista „Do przeczytania” (słowniki id, url, title, t, read).
     pub read_later: Hook<dyn Fn() -> List>,
+    /// Żywe kafelki po bokach zegara: wołane po zmianie rozmiaru (false) i pokazaniu ekranu głównego (true).
+    pub side: Hook<dyn Fn(&crate::HomePage, bool)>,
+    /// „Gdzie ja to czytałem?”: strony, w których treści są wpisane słowa (wiersze typu „read”); drugi argument mówi, które adresy już są na liście.
+    #[allow(clippy::type_complexity)]
+    pub recall: Hook<dyn Fn(&str, &dyn Fn(&str) -> bool) -> Vec<Dict>>,
     /// Zakładki (słowniki title, url) – do podpowiedzi.
     pub bookmarks: Hook<dyn Fn() -> List>,
     /// Podmiana sieci w testach: (adres, odbiorca odpowiedzi) → true, gdy przejęto. W programie zostaje puste.

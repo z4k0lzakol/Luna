@@ -6,6 +6,8 @@ impl Browser {
         if !self.feature("year") { return self.notice().ask("„Rok w Lunie” jest wyłączony, więc nie zbiera danych.", vec![("Włącz".into(), self.act_fn(|b| b.open_settings("features")), true), ("Zamknij".into(), None, false)], "year"); }
         if YearStory::open(&self.br(), self.year_pick()).is_none() { self.notice().info("Podsumowanie zacznie się zapełniać od pierwszej otwartej strony.", 4500, "year"); }
     }
+    /// „Twoja noc”: Księżyc z wybranego dnia.
+    pub fn show_night(&self) { YourNight::open(&self.br(), None); }
     /// W styczniu od razu poprzedni rok, potem bieżący.
     fn year_pick(&self) -> Option<Period> { year_ready(std::time::SystemTime::now()).map(|y| Period { year: y, month: 0 }) }
     pub fn start_year(&self) {

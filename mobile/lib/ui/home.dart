@@ -3,9 +3,11 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../plus.dart';
 import '../state.dart';
 import '../system.dart';
 import 'common.dart';
+import 'plus_ui.dart';
 import 'widgets.dart';
 
 class HomeView extends StatefulWidget {
@@ -14,7 +16,10 @@ class HomeView extends StatefulWidget {
   final VoidCallback onSpaces;
   final VoidCallback onLater;
   final VoidCallback onSearch;
-  const HomeView({super.key, required this.s, required this.onOpen, required this.onSpaces, required this.onLater, required this.onSearch});
+
+  /// Odświeżenie żywego kafelka na żądanie.
+  final Future<void> Function(LiveClip c)? onRefreshClip;
+  const HomeView({super.key, required this.s, required this.onOpen, required this.onSpaces, required this.onLater, required this.onSearch, this.onRefreshClip});
 
   @override
   State<HomeView> createState() => _HomeViewState();
@@ -137,7 +142,9 @@ class _HomeViewState extends State<HomeView> {
             ]),
           ),
     ];
-    final widgets = <Widget>[
+    // za kurtyną zostają zegar, wyszukiwarka i skróty stron
+    final widgets = Plus.i.curtain ? const <Widget>[] : <Widget>[
+          ClipCards(onOpen: widget.onOpen, onRefresh: widget.onRefreshClip),
           if (s.later.isNotEmpty)
             Reveal(5, child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 26, 16, 0),
@@ -165,16 +172,19 @@ class _HomeViewState extends State<HomeView> {
             ]),
           ),
     ];
+    final clockTop = MediaQuery.paddingOf(context).top + 60 + (landscape ? 8 : 48), night = Plus.i.night;
     return StarField(
-      child: SafeArea(
+      child: Stack(children: [
+        if (night != null) Positioned.fill(right: landscape && widgets.isNotEmpty ? 380 : 0, child: NightBehind(night, clockTop: clockTop, clockHeight: clockSize + 26)),
+        SafeArea(
         bottom: false,
         child: landscape
             ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Expanded(child: ListView(padding: const EdgeInsets.only(bottom: 16), children: [top, ...clock])),
-                SizedBox(width: 380, child: ListView(padding: const EdgeInsets.only(bottom: 16, right: 8), children: widgets)),
+                if (widgets.isNotEmpty) SizedBox(width: 380, child: ListView(padding: const EdgeInsets.only(bottom: 16, right: 8), children: widgets)),
               ])
             : ListView(padding: const EdgeInsets.fromLTRB(0, 0, 0, 24), children: [top, ...clock, ...widgets]),
-      ),
+      )]),
     );
   }
 

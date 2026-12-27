@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -13,7 +14,12 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../adblock.dart';
+import '../ai.dart';
+import '../ai_chat.dart';
+import '../ai_tools.dart';
 import '../link/manager.dart';
+import '../plus.dart';
+import '../plus_js.dart';
 import '../scripts.dart';
 import '../state.dart';
 import '../system.dart';
@@ -26,11 +32,14 @@ import 'lists.dart';
 import 'menu.dart';
 import 'page_tools.dart';
 import 'panel.dart';
+import 'plus_ui.dart';
 import 'private.dart';
 import 'settings.dart';
 import 'tabs.dart';
 import 'updates.dart';
 import 'widgets.dart';
+
+part 'browser_plus.dart';
 
 /// Zmienia się po pobraniu / aktualizacji list – strony na iOS dostają wtedy nowe reguły.
 final blockerVersion = ValueNotifier<int>(0);
@@ -46,6 +55,7 @@ class BrowserScreen extends StatefulWidget {
 }
 
 class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserver {
+  final _p = _PlusTools();
   static const _maxAlive = 4;
   final _used = <String, DateTime>{};   // ostatnie użycie karty – usypianie nieużywanych
   Timer? _sleepT;
@@ -58,6 +68,10 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
   final _alive = <String>[];
   Map<String, Uint8List> get _thumbs => ThumbStore.instance.map;
   final _zoom = <String, int>{};
+  final _loading = <String>{};   // karty, których strona właśnie się wczytuje (LunaAI czeka z czytaniem)
+  late final _ai = _AiLink(this);
+  void _wake(String id) => setState(() => _touch(id));
+  late final _chat = LunaChat(_ai), _chatPrivate = LunaChat(_ai, private: true);
   final _progress = <String, ValueNotifier<double>>{}; // pasek postępu odświeża tylko siebie, nie cały ekran
   final _lastY = <String, int>{};
 
@@ -85,7 +99,7 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
   UnmodifiableListView<UserScript> _scripts(TabData t) => UnmodifiableListView([
         if (_desktop.contains(t.id)) _desktopViewport,
         UserScript(source: youtubeScript, injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START, forMainFrameOnly: true),
-        UserScript(source: consentScript, injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END, forMainFrameOnly: true),
+        ..._plusScripts(t),
         if (Platform.isAndroid) UserScript(source: mediaScript, injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END, forMainFrameOnly: true),
         if (s.bgPlay) UserScript(source: backgroundPlayScript, injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START, forMainFrameOnly: true),
       ]);
@@ -93,6 +107,7 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
   @override
   void initState() {
     super.initState();
+    _plusInit();
     blockerVersion.addListener(_applyBlocker);
     WidgetsBinding.instance.addObserver(this);
     ThumbStore.instance.load({for (final t in s.tabs) t.id});
@@ -112,6 +127,9 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
 
   @override
   void dispose() {
+    _plusDispose();
+    _chat.dispose();
+    _chatPrivate.dispose();
     blockerVersion.removeListener(_applyBlocker);
     LunaSystem.pip.removeListener(_onPip);
     LunaSystem.privateLocked.removeListener(_rebuild);
@@ -145,8 +163,11 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
     _windows.removeWhere(gone);
     _moving.removeWhere(gone);
     _popups.removeWhere((id) => gone(id, null));
+    _plusForget(gone);
+    _loading.removeWhere((id) => gone(id, null));
     final private = s.privateTabs.isNotEmpty;
     if (_hadPrivate && !private) {
+      _chatPrivate.clear();
       Timer(const Duration(milliseconds: 700), () {   // gdy widok ostatniej prywatnej strony już zniknął
         if (s.privateTabs.isEmpty) LunaSystem.clearPrivate();
       });
@@ -185,6 +206,7 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
     _media.remove(id);
     _find.remove(id);
     _ctls.remove(id);
+    _loading.remove(id);
     _ptr.remove(id);
     _progress.remove(id);
   }
@@ -265,6 +287,7 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
         findInteractionController: _findCtl(t.id),
         onWebViewCreated: (c) async {
           _ctls[t.id] = c;
+          _plusHandlers(t, c);
           c.addJavaScriptHandler(
               handlerName: 'lunaMedia',
               callback: (a) {
@@ -282,6 +305,8 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
           if (!ok) await c.loadUrl(urlRequest: URLRequest(url: WebUri(t.url)));
         },
         onLoadStart: (c, u) {
+          _loading.add(t.id);
+          _plusStarted(t);
           if (_errors.remove(t.id) != null && mounted) setState(() {});
           _media.remove(t.id);
           s.blockedByTab[t.id] = 0;
@@ -296,6 +321,7 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
               }
             : null,
         onLoadStop: (c, u) async {
+          _loading.remove(t.id);
           _ptr[t.id]?.endRefreshing();
           final pl = _perfLoad.remove(t.id);
           if (pl != null) {
@@ -304,6 +330,7 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
           if (u == null || _errors.containsKey(t.id)) return;
           final title = await c.getTitle() ?? '';
           s.pageLoaded(t, u.toString(), title);
+          _plusLoaded(t);
           if (!t.private && s.favicons) Favicons.instance.fetch(c, u.host, widget.userAgent);
           if (t.dark) await c.evaluateJavascript(source: darkScript(true));
           Future.delayed(const Duration(milliseconds: 900), () => _thumb(t.id));
@@ -314,6 +341,7 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
           final type = err.type.toString();
           const ignore = {'CANCELLED', 'UNKNOWN', 'UNSUPPORTED_SCHEME', 'FRAME_LOAD_INTERRUPTED_BY_POLICY_CHANGE'};
           if (ignore.contains(type)) return;
+          _loading.remove(t.id);
           final online = await LunaSystem.online();
           final PageProblem kind;
           if (!online || type.contains('NOT_CONNECTED') || type.contains('CONNECTION_LOST') || type.contains('ROAMING') || type == 'DATA_NOT_ALLOWED') {
@@ -478,6 +506,7 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
           onOpen: (u) => _openIn(t, u),
           onSpaces: _spaces,
           onLater: () => _openTabs(segment: 1),
+          onRefreshClip: (c) => _refreshClip(c, asked: true),
           onSearch: search);
       if (!_split) return home;
       return Listener(
@@ -678,6 +707,7 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
       t.title = hostOf(url);
       s.activate(t.id);
     } else {
+      _loading.add(t.id);
       _ctls[t.id]!.loadUrl(urlRequest: URLRequest(url: WebUri(url)));
       s.activate(t.id);
     }
@@ -750,7 +780,7 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
       });
 
   Future<void> _chooseSplit() async {
-    final others = s.openTabs.where((t) => t.id != s.currentId).toList();
+    final others = _inFront(s.openTabs).where((t) => t.id != s.currentId).toList();
     final id = await showLunaSheet<String>(context, heightFactor: 0.6, (ctx) => ListView(padding: const EdgeInsets.symmetric(horizontal: 8), children: [
           Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 8), child: Text(_o == Orientation.landscape ? 'Druga strona obok' : 'Druga strona pod spodem', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w500))),
           ListTile(leading: const Icon(Icons.add), title: const Text('Nowa karta'), onTap: () => Navigator.pop(ctx, '+')),
@@ -850,6 +880,8 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
             s: s,
             host: cur.isHome ? '' : cur.host,
             blockedHere: s.blockedByTab[cur.id] ?? 0,
+            refused: _refusedOn(cur),
+            onAsk: () => _askCookies(cur),
             onChanged: () {
               blockerVersion.value++;
               _ctls[cur.id]?.reload();
@@ -866,9 +898,10 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
     if (!mounted) return;
     await showLunaSheet(
         context,
-        heightFactor: 0.8,
+        heightFactor: Ai.i.lunaOn ? 0.94 : 0.8,   // rozmowa z LunaAI potrzebuje miejsca nad klawiaturą
         (ctx) => PanelSheet(
               s: s,
+              chat: cur.private ? _chatPrivate : _chat,
               pageTitle: cur.isHome ? '' : cur.title,
               pageUrl: cur.isHome ? '' : cur.url,
               selection: sel.length > 600 ? sel.substring(0, 600) : sel,
@@ -892,6 +925,7 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
               dark: cur.dark,
               desktop: _desktop.contains(cur.id),
               focus: s.focus,
+              hide: _plusHide,
               zoom: _zoom[cur.id] ?? 100,
               onZoom: (z) async {
                 _zoom[cur.id] = z;
@@ -906,11 +940,12 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
               },
             ));
     if (id == null || !mounted) return;
-    final needsPage = {'later', 'addBookmark', 'reader', 'translate', 'dark', 'copy', 'sendTab', 'find', 'share', 'desktop'};
+    final needsPage = {'later', 'addBookmark', 'reader', 'translate', 'dark', 'copy', 'sendTab', 'find', 'share', 'desktop', 'clip'};
     if (needsPage.contains(id) && cur.isHome) {
       toast(context, 'Najpierw otwórz stronę');
       return;
     }
+    if (_plusMenu(id)) return;
     switch (id) {
       case 'new':
         s.newTab();
@@ -925,6 +960,7 @@ class _BrowserScreenState extends State<BrowserScreen> with WidgetsBindingObserv
             empty: 'Historia jest pusta.',
             onClear: () {
               s.history.clear();
+              plus.reads.clear();
               s.changed();
             }));
       case 'settings':
@@ -1259,6 +1295,7 @@ f();document.addEventListener('DOMContentLoaded',f);})();''');
   /// Wyjście z Luny: zapis stanu stron (wstecz, przewinięcie) i blokada prywatnych kart.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    _p.active = state == AppLifecycleState.resumed;
     if (state != AppLifecycleState.paused) return;
     if (s.lockPrivate && s.privateTabs.isNotEmpty && !_pip) LunaSystem.privateLocked.value = true;
     _persistPages();
@@ -1303,8 +1340,11 @@ f();document.addEventListener('DOMContentLoaded',f);})();''');
     ]);
   }
 
+  ThemeData? _above;
+
   Widget _bar(TabData cur, {bool top = false}) {
-    final count = cur.private ? s.privateTabs.length : s.openTabs.length;
+    final count = _inFront(cur.private ? s.privateTabs : s.openTabs).length;
+    if (_p.clipping == cur.id) return _clipBar();
     if (_finding) {
       final f = _find[cur.id];
       return FindBar(
@@ -1339,6 +1379,11 @@ f();document.addEventListener('DOMContentLoaded',f);})();''');
           _stopEditing();
           _openIn(target, url);
         },
+        onRead: (hit) {
+          final target = s.byId(_editId ?? '') ?? s.current;
+          _stopEditing();
+          _openRead(target, hit);
+        },
         onTab: (id) {
           _stopEditing();
           s.activate(id);
@@ -1365,11 +1410,14 @@ f();document.addEventListener('DOMContentLoaded',f);})();''');
                 const SizedBox(width: 8),
               ],
               if (!cur.isHome) ...[
-                Icon(cur.url.startsWith('https') ? Icons.lock_outline : Icons.info_outline, size: 14, color: const Color(0xFF8F8F8F)),
+                if (_chipOn(cur))
+                  const Icon(Icons.check, size: 15, color: C.cream)
+                else
+                  Icon(cur.url.startsWith('https') ? Icons.lock_outline : Icons.info_outline, size: 14, color: const Color(0xFF8F8F8F)),
                 const SizedBox(width: 8),
               ],
               Expanded(
-                child: Text(cur.isHome ? 'Szukaj lub wpisz adres' : _locked ? 'Prywatna karta' : (top ? cur.url : hostOf(cur.url)),
+                child: Text(cur.isHome ? 'Szukaj lub wpisz adres' : _locked ? 'Prywatna karta' : _chipOn(cur) ? 'Odmówiono ciasteczek' : (top ? cur.url : hostOf(cur.url)),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 14, color: cur.isHome ? const Color(0xFF8F8F8F) : const Color(0xFFDCDCDC))),
@@ -1386,7 +1434,7 @@ f();document.addEventListener('DOMContentLoaded',f);})();''');
       ),
     );
     final tabs = SquareButton(
-      label: 'Karty: $count otwarte',
+      label: plus.curtain ? 'Karty: $count otwarte, kurtyna opuszczona' : 'Karty: $count otwarte',
       onTap: _openTabs,
       onLongPress: () {
         HapticFeedback.lightImpact();
@@ -1396,8 +1444,8 @@ f();document.addEventListener('DOMContentLoaded',f);})();''');
         width: 22,
         height: 22,
         alignment: Alignment.center,
-        decoration: BoxDecoration(border: Border.all(color: C.text2, width: 1.7), borderRadius: BorderRadius.circular(6)),
-        child: Text(count > 99 ? ':)' : '$count', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+        decoration: BoxDecoration(border: Border.all(color: plus.curtain ? C.cream : C.text2, width: 1.7), borderRadius: BorderRadius.circular(6)),
+        child: plus.curtain ? const Icon(Icons.theater_comedy, size: 13, color: C.cream) : Text(count > 99 ? ':)' : '$count', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
       ),
     );
     final menu = SquareButton(label: 'Menu Luny', onTap: _menu, child: const Icon(Icons.menu, size: 20, color: C.text2));
@@ -1436,7 +1484,7 @@ f();document.addEventListener('DOMContentLoaded',f);})();''');
         if (v.abs() > 350) {
           HapticFeedback.selectionClick();
           _dir = v < 0 ? 1 : -1;
-          s.step(v < 0 ? 1 : -1);
+          s.step(v < 0 ? 1 : -1, plus.behind);
           Future.delayed(const Duration(milliseconds: 400), () => _dir = 0);
         }
       },
@@ -1528,7 +1576,9 @@ f();document.addEventListener('DOMContentLoaded',f);})();''');
             onPopInvokedWithResult: (did, _) {
               if (!did) _back();
             },
-            child: Scaffold(
+            child: Theme(
+              data: _above ??= aboveBar(Theme.of(context)),
+              child: Scaffold(
               backgroundColor: C.bg,
               resizeToAvoidBottomInset: true,
               body: SafeArea(
@@ -1575,6 +1625,7 @@ f();document.addEventListener('DOMContentLoaded',f);})();''');
                   ),
                 ]),
               ),
+            ),
             ),
           );
         },
@@ -1632,5 +1683,39 @@ class _BarSlotState extends State<BarSlot> with SingleTickerProviderStateMixin {
         child: widget.child,
       ),
     );
+  }
+}
+
+/// Przeglądarka dla LunaAI: przechodzenie pod adres i czytanie stron (narzędzia: ai_tools.dart).
+class _AiLink implements AiHost {
+  final _BrowserScreenState b;
+  _AiLink(this.b);
+
+  @override
+  LunaState get s => b.s;
+
+  @override
+  void go(TabData t, String url) => b._openIn(t, url);
+
+  @override
+  Map<String, AiSetting> get settings => {
+        for (final e in plusFeatures.entries) if (e.key != 'recall') e.key: AiSetting(e.value.$1, () => Plus.i.on(e.key), (v) => Plus.i.setOn(e.key, v)),
+      };
+
+  @override
+  Future<String?> js(TabData t, String code) async {
+    if (t.isHome || !b.mounted) return null;
+    if (b._ctls[t.id] == null) {   // karta uśpiona albo dopiero otwarta
+      b._loading.add(t.id);
+      b._wake(t.id);
+    }
+    for (var i = 0; i < 60; i++) {
+      if (!b.mounted || s.byId(t.id) == null || b._errors.containsKey(t.id)) return null;
+      if (b._ctls[t.id] != null && !b._loading.contains(t.id)) break;
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    }
+    final c = b._ctls[t.id];
+    if (c == null || !'${await c.getUrl() ?? ''}'.startsWith('http')) return null;
+    return (await c.evaluateJavascript(source: code).timeout(const Duration(seconds: 8)))?.toString();
   }
 }

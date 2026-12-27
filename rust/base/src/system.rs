@@ -334,6 +334,10 @@ pub fn unregister_default_browser() {
         if let Ok(k) = Key::open(HKEY_CURRENT_USER, r"Software\RegisteredApplications", windows::Win32::System::Registry::KEY_SET_VALUE) { let _ = k.delete_value("Luna"); }
     }
 }
+/// Czy na komputerze jest program obsługujący adresy `schemat://` (np. aplikacja Discord).
+pub fn has_app(scheme: &str) -> bool { #[cfg(windows)] { win::get_sz(win::HKEY_CLASSES_ROOT, scheme, "URL Protocol").is_some() } #[cfg(not(windows))] { let _ = scheme; false } }
+/// Otwiera adres poza Luną: w domyślnej przeglądarce, a gdy jest nią Luna – w Edge (Windows).
+pub fn open_outside(url: &str) { let u = if cfg!(windows) && is_default_browser() { format!("microsoft-edge:{url}") } else { url.to_owned() }; QDesktopServices::openUrl(&QUrl::new_s(&u)); }
 pub fn is_default_browser() -> bool {
     #[cfg(windows)] {
         use win::*;

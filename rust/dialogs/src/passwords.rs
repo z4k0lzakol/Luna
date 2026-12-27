@@ -19,13 +19,14 @@ pub(crate) fn page_passwords(dlg: &SettingsDialog) -> SmoothScroll {
     more(&l, "Więcej opcji", |l| {
     section(l, "Lista haseł", ""); let (r, bv) = block("Zapisane hasła", ""); let flt = glass_in("Szukaj strony lub loginu…"); bv.addWidget(flt); let lw = wlist(0); lw.setMinimumHeight(170); bv.addWidget(lw);
     let fill = Rc::new(move || {
-        lw.clear(); let Some(v) = vault() else { return }; let t = flt.text().to_lowercase(); let q = strip(&t); let mut all = v.logins(None); all.sort_by_key(|x| x.get("origin").s());
-        for x in all {
-            let (o, u) = (x.get("origin").s(), x.get("user").s()); if !q.is_empty() && !o.to_lowercase().contains(q) && !u.to_lowercase().contains(q) { continue; }
-            let it = QListWidgetItem::new_s(&(entry(&x, HIDDEN) + if x.get("totp").truthy() { "   ·   2FA" } else { "" })); it.setData(UserRole, &V::from(list![o, u]).json()); lw.addItem(it);
+        lw.clear(); let Some(v) = vault() else { return }; let q = luna_base::Query::new(&flt.text()); let mut all = v.logins(None); all.sort_by_key(|x| x.get("origin").s());
+        let hay: Vec<String> = all.iter().map(|x| fold(&format!("{} {}", x.get("origin").s(), x.get("user").s()))).collect();
+        for x in q.pick(hay.iter().map(|h| &h[..])).0.into_iter().map(|i| &all[i]) {
+            let (o, u) = (x.get("origin").s(), x.get("user").s());
+            let it = QListWidgetItem::new_s(&(entry(x, HIDDEN) + if x.get("totp").truthy() { "   ·   2FA" } else { "" })); it.setData(UserRole, &V::from(list![o, u]).json()); lw.addItem(it);
         }
     });
-    let f = fill.clone(); flt.on_textChanged(move |_| f()); fill();
+    let f = fill.clone(); live_search(&flt, move || f()); fill();
     let cur = move || { let d = user_data(&lw.currentItem()); if d.is_null() { return None; } vault()?.find(&d.at(0).s(), &d.at(1).s()) };
     let host = |x: &Dict| QUrl::new_s(&x.get("origin").s()).host();
     let f = fill.clone(); let remove = move || if let Some(x) = cur() && question(&dw, "Luna", &format!("Usunąć hasło dla {}?", host(&x))) && let Some(v) = vault() { v.remove(&x.get("origin").s(), &x.get("user").s()); f(); };

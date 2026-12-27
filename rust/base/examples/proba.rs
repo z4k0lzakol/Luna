@@ -60,7 +60,7 @@ fn run() {
         "pasek" => { let w = QWidget::new(); let p = |f| { taskbar_progress(&w, f); w.property("_tb_progress").to_string() }; say("PASEK", &[p(None), p(Some(0.42)), p(Some(-1.0)), p(Some(1.0)), p(None)].join(" ")); }
         "zywe" => {   // prawdziwa sieć: ikona, miasta, pogoda, czcionki
             let s = Store::new(); let k = Rc::new(Cell::new(0)); let c = k.clone(); s.fetch_icon("https://www.wikipedia.org/", false); s.ensure_fonts(); s.set_city(&dict! {"name" => "Łódź", "region" => "Łódzkie", "lat" => 51.77, "lon" => 19.46});
-            s.find_cities("Olsztyn", move |l| { c.set(l.len()); }); hooks(|h| *h.full_style.borrow_mut() = Some(Rc::new(|| { say("STYL", ""); String::new() })));
+            s.find_cities("Olsztyn", move |l| { c.set(l.map_or(0, |l| l.len())); }); hooks(|h| *h.full_style.borrow_mut() = Some(Rc::new(|| { say("STYL", ""); String::new() })));
             single_shot(9000, QCoreApplication::quit); QApplication::exec(); say("ZYWE", &format!("miasta {} pogoda {:?} ikona {} czcionki {}", k.get(), s.weather(), icon_path("https://www.wikipedia.org/").exists(), std::fs::read_dir(font_dir()).map_or(0, |d| d.count())));
         }
         "profile" => { let l = profile_lock(""); say("BLOKADA", &format!("{} {:?} {}", l.tryLock_i(0), list_profiles(), is_default_browser())); }

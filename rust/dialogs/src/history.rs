@@ -1,13 +1,15 @@
 //! Pełna historia (Ctrl+H): wyszukiwanie po tytule i adresie, grupy według dni, otwieranie, kopiowanie i usuwanie wpisów.
 use crate::{hooks::*, kit::*};
-use luna_base::{Store, days_from_civil, host_of, icon_path, split_ws, strip, thumb_path};
+use luna_base::{Query, Store, days_from_civil, host_of, strip, thumb_path};
 use luna_core::{qt::*, *};
 use luna_ui::*;
-use std::{cell::{Cell, RefCell}, collections::{HashMap, HashSet}};
+use std::{cell::{Cell, RefCell}, collections::{HashMap, HashSet}, rc::Rc};
 use Qt::{ContextMenuPolicy::CustomContextMenu, ItemDataRole::UserRole};
 
 const MONTHS: [&str; 12] = ["stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca", "lipca", "sierpnia", "września", "października", "listopada", "grudnia"];
-class! { pub struct HistoryDialog(QDialog) { pub d: LunaDialog, b: Br, store: Store, pub search: QLineEdit, pub grid_btn: QToolButton, pub count: QLabel, pub list: QListWidget, pub grid: QListWidget, views: QStackedWidget, icons: RefCell<HashMap<String, QIcon>>, t: QTimer } }
+class! { pub struct HistoryDialog(QDialog) { pub d: LunaDialog, b: Br, store: Store, pub search: QLineEdit, pub grid_btn: QToolButton, pub count: QLabel, pub list: QListWidget, pub grid: QListWidget, views: QStackedWidget, blank: RefCell<HashMap<String, QIcon>>, rows: RefCell<Option<(List, Rc<Vec<Entry>>)>> } }
+/// Wpis przygotowany do szukania; `hay` – tytuł i adres po `fold`.
+struct Entry { name: String, url: String, t: f64, hay: String }
 /// „Dziś”, „Wczoraj”, „3 maja”, „3 maja 2024”; bez daty – „Wcześniej”.
 fn day_label(t: f64) -> String {
     if t == 0.0 { return "Wcześniej".into(); } let p = parts(t); let (d, now) = (days_from_civil(p[0], p[1], p[2]), today());
@@ -28,36 +30,37 @@ impl HistoryDialog {
         let fit = move || { let cell = cell_width(&grid); let iw = (cell - 24).clamp(80, 208); let ih = iw * 130 / 208; if wide.replace(cell) != cell { grid.setIconSize(&QSize::new_i_i(iw, ih)); grid.setGridSize(&QSize::new_i_i(cell, ih + 56)); for i in 0..grid.count() { caption(&grid, &grid.item(i)); } } };
         fit(); grid.set_resizeEvent(move |e| { fit(); grid.base_resizeEvent(e); }); grid.setWordWrap(true); grid.setResizeMode(QListViewE::ResizeMode::Adjust); grid.setMovement(QListViewE::Movement::Static); grid.setUniformItemSizes(true);
         grid.setSelectionMode(QAbstractItemViewE::SelectionMode::ExtendedSelection); grid.setVerticalScrollMode(QAbstractItemViewE::ScrollMode::ScrollPerPixel); grid.setFrameShape(QFrameE::Shape::NoFrame); grid.viewport().setAutoFillBackground(false);
-        let views = QStackedWidget::new(); views.setObjectName(b"clear"); for l in [list, grid] { let h = QWidget::new(); h.setObjectName(b"clear"); let v = QVBoxLayout::new_Widget(h); v.setContentsMargins(0, 0, 8, 0); v.addWidget(l); gutter(&l, &v, 8); views.addWidget(h); } views.setCurrentIndex(gb.isChecked() as i64); d.panel(&views, "history", "", "").layout().setContentsMargins(8, 8, 0, 8); let t = QTimer::new_Object(w); t.setSingleShot(true);
-        let me = HistoryDialog::make(w, d.clone(), b.clone(), store, search, gb, count, list, grid, views, RefCell::default(), t);
-        search.on_textChanged(move |_| t.start_i(150)); t.on_timeout(bind!(me, | | me.fill())); gb.on_toggled(bind!(me, |on| { me.store.settings.set("history_grid", on); me.store.save_soon(); me.views.setCurrentIndex(on as i64); me.fill(); }));
+        let views = QStackedWidget::new(); views.setObjectName(b"clear"); for l in [list, grid] { let h = QWidget::new(); h.setObjectName(b"clear"); let v = QVBoxLayout::new_Widget(h); v.setContentsMargins(0, 0, 8, 0); v.addWidget(l); gutter(&l, &v, 8); views.addWidget(h); } views.setCurrentIndex(gb.isChecked() as i64); d.panel(&views, "history", "", "").layout().setContentsMargins(8, 8, 0, 8);
+        let me = HistoryDialog::make(w, d.clone(), b.clone(), store, search, gb, count, list, grid, views, RefCell::default(), RefCell::default());
+        live_search(&search, bind!(me, | | me.fill())); gb.on_toggled(bind!(me, |on| { me.store.settings.set("history_grid", on); me.store.save_soon(); me.views.setCurrentIndex(on as i64); me.fill(); }));
         for l in [list, grid] { l.on_itemActivated(bind!(me, |i| me.open(&i, false))); l.setContextMenuPolicy(CustomContextMenu); l.on_customContextMenuRequested(bind!(me, |p| me.menu(&p, &l))); shortcut("Delete", l, bind!(me, | | me.remove_selected())); }
         d.footer(vec![primary("Otwórz", bind!(me, | | for i in me.selected() { me.open(&i, false); })), btn("Usuń zaznaczone", bind!(me, | | me.remove_selected()))], vec![btn("Wyczyść całą historię…", bind!(me, | | me.clear_all()))]);
         shortcut("Ctrl+F", w, move || { search.setFocus(); search.selectAll(); }); me.fill(); search.setFocus(); me
     }
-    fn icon(&self, url: &str) -> QIcon {
-        let h = host_of(url); if let Some(i) = self.icons.borrow().get(&h) { return i.clone(); }
-        let p = icon_path(url); let i = if p.exists() { QIcon::new_s(&p.to_string_lossy()) } else { luna_ui::site_logo() }; self.icons.borrow_mut().insert(h, i.clone()); i
-    }
     fn thumb(&self, url: &str) -> QIcon {
         let f = thumb_path(url); if f.exists() { return QIcon::new_s(&f.to_string_lossy()); }
-        let pm = QPixmap::new_i_i(208, 130); pm.fill_Color(&col("#161616")); let p = Pt::aa(&pm); self.icon(url).paint(&p, &QRect::new_i_i_i_i(88, 49, 32, 32)); drop(p); QIcon::new_Pixmap(&pm)
+        let h = host_of(url); if let Some(i) = self.blank.borrow().get(&h) { return i.clone(); }   // bez miniatury: jeden obrazek na witrynę zamiast osobnego dla każdego wpisu
+        let pm = QPixmap::new_i_i(208, 130); pm.fill_Color(&col("#161616")); let p = Pt::aa(&pm); site_icon(url).paint(&p, &QRect::new_i_i_i_i(88, 49, 32, 32)); drop(p); let i = QIcon::new_Pixmap(&pm); self.blank.borrow_mut().insert(h, i.clone()); i
+    }
+    /// Wpisy gotowe do szukania; powstają od nowa tylko po zmianie historii.
+    fn rows(&self) -> Rc<Vec<Entry>> {
+        let l = self.store.history(); if let Some(r) = self.rows.borrow().as_ref().filter(|r| r.0.same(&l)) { return r.1.clone(); }
+        let r: Rc<Vec<Entry>> = Rc::new(l.iter().map(|h| { let (name, url) = (h.get("name").s(), h.get("url").s()); Entry { hay: fold(&format!("{name} {url}")), t: h.get("t").f(), name, url } }).collect()); *self.rows.borrow_mut() = Some((l, r.clone())); r
     }
     pub fn fill(&self) {
-        let raw = self.search.text(); let q = strip(&raw).to_lowercase(); let words = split_ws(&q); self.list.clear(); self.grid.clear(); let grid = self.views.currentIndex() == 1; let (mut shown, mut last) = (0, String::new()); let all = self.store.history();
-        for h in all.iter() {
-            let (name, url, t) = (h.get("name").s(), h.get("url").s(), h.get("t").f()); let hay = format!("{name} {url}").to_lowercase(); if !words.iter().all(|w| hay.contains(w)) { continue; }
-            let title = if name.is_empty() { host_of(&url) } else { name };
+        let raw = self.search.text(); let q = Query::new(&raw); self.list.clear(); self.grid.clear(); let grid = self.views.currentIndex() == 1; let (mut shown, mut last) = (0, String::new()); let all = self.rows();
+        for i in q.pick(all.iter().map(|h| &h.hay[..])).0 {
+            let (url, t) = (&all[i].url, all[i].t); let title = if all[i].name.is_empty() { host_of(url) } else { all[i].name.clone() };
             if grid {
                 if shown < 300 {
-                    let time = hour(t); let it = QListWidgetItem::new_Icon_s(&self.thumb(&url), "");
+                    let time = hour(t); let it = QListWidgetItem::new_Icon_s(&self.thumb(url), "");
                     it.setData(UserRole + 1, &title[..].into()); it.setData(UserRole + 2, &format!("{}{}{time}", day_label(t), if time.is_empty() { "" } else { ", " })[..].into());
-                    it.setData(UserRole, &url[..].into()); it.setToolTip(&url); caption(&self.grid, &it); self.grid.addItem(it);
+                    it.setData(UserRole, &url[..].into()); it.setToolTip(url); caption(&self.grid, &it); self.grid.addItem(it);
                 }
                 shown += 1; continue;
             }
             let day = day_label(t); if day != last { self.list.addItem(head_item(&day)); last = day; }
-            self.list.addItem(row_item(&title, Row { sub: &short_url(&url), side: &hour(t), icon: Some(self.icon(&url)), data: V::from(&url[..]), tip: &url, ..Row::default() })); shown += 1;
+            self.list.addItem(row_item(&title, Row { sub: &short_url(url), side: &hour(t), icon: Some(site_icon(url)), data: V::from(&url[..]), tip: url, ..Row::default() })); shown += 1;
         }
         let n = all.len(); self.count.setText(&if q.is_empty() { format!("{n} {} w historii", if n == 1 { "strona" } else { "stron" }) } else { format!("Znaleziono {shown} z {n}") }); self.count.setVisible(n > 0);
         if q.is_empty() { self.d.show_empty(shown == 0, Some(("Historia jest pusta", "Odwiedzone strony pojawią się tutaj, pogrupowane według dni."))); } else { self.d.show_empty(shown == 0, Some(("Brak wyników", &format!("Nic w historii nie pasuje do „{}”.", strip(&raw))))); }

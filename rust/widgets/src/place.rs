@@ -19,7 +19,7 @@ impl WeatherPlaceDialog {
     }
     pub fn find(&self) {
         let q = self.search.text(); let q = strip(&q); if q.chars().count() < 2 { self.cities.borrow_mut().clear(); self.list.clear(); self.dlg.show_empty(true, Some(HINT)); return; }
-        let me = self.clone(); let n = self.seq.get() + 1; self.seq.set(n); self.dlg.show_empty(true, Some(("Szukam…", ""))); self.store.find_cities(q, bind!(me, |v| me.fill(v, n)));
+        let me = self.clone(); let n = self.seq.get() + 1; self.seq.set(n); self.dlg.show_empty(true, Some(("Szukam…", ""))); self.store.find_cities(q, bind!(me, |v| match v { Some(v) => me.fill(v, n), None if n == me.seq.get() && me.w.isVisible() => { me.cities.borrow_mut().clear(); me.list.clear(); me.dlg.show_empty(true, Some(("Brak połączenia", "Sprawdź internet i spróbuj jeszcze raz."))); } None => {} }));
     }
     /// Pokazuje wyniki wyszukiwania numer `n` (starsze są pomijane).
     pub fn fill(&self, v: Vec<Dict>, n: u64) {

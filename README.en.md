@@ -82,6 +82,8 @@
 </tr>
 </table>
 
+**[The Luna manual](https://z4k0lzakol.github.io/Luna/en/manual.html)** covers every feature, setting and shortcut, with examples and advice for when something goes wrong.
+
 **Tabs and windows**
 - Tab groups, workspaces (e.g. Work, Shopping), pinned tabs, a vertical tab panel.
 - Split screen with 2–3 pages, a preview while dragging, and saved layouts (“Work: Gmail + Calendar + Notion”).
@@ -95,16 +97,20 @@
 - The Board: images, quotes, links and notes from different pages on one topic, laid out side by side. Every clipping remembers where it came from.
 - Page map: headings, highlights and search matches along the right edge of long pages.
 - Mixer: a separate volume for every tab, and the other tabs turn down on their own during a call.
+- Live tiles: a piece of any page on the home screen, such as a score, a rate or departures. It refreshes by itself while you can see it.
 - The Trail (off by default): your path between pages drawn as a constellation.
 - Settings in ten searchable sections and gentle window animations that you can turn off.
 - On Windows: a taskbar jump list (New tab, New private window), download progress on the icon and a notification when a download finishes.
 - Your year in Luna: a slideshow and a poster made of Moons, where every day has its real phase. A summary of the whole year or a chosen month.
 - An optional Moon on the home screen: behind the clock, on the horizon or above the clock, in tonight's real phase (Settings → Appearance).
+- Your night: the Moon from a chosen day, such as a birthday, as a poster or on the home screen.
 - Calm screen: after a few minutes without movement the home screen dims and the Moon rises in tonight's phase. Night light (off by default) warms page colours after sunset.
 
 **Privacy and security**
 - Ad and tracker blocking (uBlock Origin lists, EasyList, Polish filters), including YouTube ads and pop-ups. When YouTube makes you wait for a video to start after an ad is blocked, Luna immediately reloads it in ad-free mode (it starts in about 5 s instead of 11 s), and videos opened from the address bar or a bookmark play on their own.
 - Skipping sponsored segments on YouTube (SponsorBlock).
+- Cookies without asking: Luna declines ads and tracking for you and never gives consent.
+- The Curtain (**Ctrl+Alt+K**): while you share your screen, the other tabs, notifications and suggestions from history are hidden.
 - A keychain encrypted on your computer: passwords, 2FA codes, payment cards (without the CVC code), addresses and forms. Luna asks before saving anything and then helps you fill it in; you can view and delete saved entries in one window.
 - The Luna lock (off by default): a PIN, a lock made of Moon phases, or Windows Hello with a fingerprint or face. Turn it on in Settings → Passwords and lock; it comes with a recovery code and locking after inactivity.
 - Private windows and tabs have their own eclipse screen without widgets or tiles, so you can see at once where you are.
@@ -115,6 +121,7 @@
 **Everyday comfort**
 - The **Ctrl+K** command palette – commands, tabs, history and settings in a single box.
 - Address bar suggestions: pages you open often and recently come first, addresses complete after a few letters, and you get earlier searches and ready results, e.g. `12*7`.
+- Search inside pages (off by default): find a page you have read by a few words from its text, which stays encrypted on your computer.
 - Pages in your language, with weather and search region matched to your device's location if you allow it (Settings → General).
 - The Tide (off by default): a daily time limit for the sites you choose.
 - Search apps straight from the address bar: `yt concert`, `sp lofi`, `tt @name`, `ig #sea`.
@@ -124,7 +131,8 @@
 - A bookmark manager with export and import (HTML file compatible with Chrome, Edge, Firefox and Safari).
 
 **AI and messengers**
-- An AI side panel: ChatGPT, Claude, Gemini or DeepSeek – “Summarize page”, “Ask about page”, “Compare tabs”.
+- An AI side panel: ChatGPT, Claude, Gemini or DeepSeek – “Summarize page”, “Ask about page”, “Compare tabs”. Put them in any order you like.
+- LunaAI (hidden by default): a built-in assistant that runs on your own API key or with a model on your own computer. It talks directly to the provider you choose and, if you allow it, groups tabs and searches your history.
 - A messengers panel: WhatsApp, Messenger, Telegram, Instagram, Discord and any website you like.
 
 **Widgets** – activity streak, tasks, notepad, Pomodoro, clock, weather, markets and currencies, RSS news, parcels (InPost, DPD, DHL…), a music player (it also controls Spotify), resource monitor, calculator, translator and more – all in the Widget Store (Ctrl+Shift+E).
@@ -242,6 +250,7 @@ Everything lives in your user folder (e.g. `C:\Users\<you>`), in files and folde
 - `.luna_teksty.bin` and `.luna_blokada.bin` – rescued texts and lock settings, also encrypted,
 - `.luna_polka.json`, `.luna_obserwowane.json`, `.luna_rok.json` – the Shelf (its images are in the `.luna_polka` folder), watched page fragments and the numbers for “Your year in Luna”,
 - `.luna_tablica.json`, `.luna_przyplyw.json` – the Board (its images are in the `.luna_tablica` folder) and today's time on sites with a limit,
+- `.luna_ai.json`, `.luna_kafelki.dat`, `.luna_przeczytane` – LunaAI settings with the API key, live tiles (pictures in the `.luna_kafelki` folder) and the remembered text of pages, all encrypted,
 - `.luna_profile` – the browser profile (website logins, cookies),
 - `.luna_profile_uzytkownikow\<name>` – additional profiles.
 

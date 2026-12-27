@@ -13,7 +13,7 @@ impl Browser {
         *self.s.ws.borrow_mut() = name.into(); self.store.settings.set("ws_current", name); self.store.save_soon(); self.apply_tabs();
     }
     /// Karta widoczna w bieżącym widoku (bez przestrzeni roboczych widać wszystkie karty).
-    pub fn in_view(&self, t: &Tab) -> bool { !self.feature("workspaces") || *t.ws.borrow() == *self.s.ws.borrow() }
+    pub fn in_view(&self, t: &Tab) -> bool { (!self.feature("workspaces") || *t.ws.borrow() == *self.s.ws.borrow()) && !crate::curtain::veiled(t) }
     pub fn ws_menu(&self, m: &QMenu) {
         m.clear(); m.addAction_Icon_s(&glyph("layers"), "Przestrzenie robocze").setEnabled(false); let (ws, all) = (self.workspaces(), self.tabs()); let n = ws.len();
         for w in ws { let c = all.iter().filter(|t| *t.ws.borrow() == w).count(); let x = w.clone(); let a = self.act_plain(m, &format!("{w}  ·  {c}"), move |b| b.switch_ws(&x)); a.setCheckable(true); a.setChecked(w == self.ws()); }
@@ -44,7 +44,7 @@ impl Browser {
 
     // --- grupy kart ---
     pub fn groups(&self) -> Vec<String> { let mut v: Vec<String> = vec![]; for t in self.tabs() { let g = t.group.borrow().clone(); if self.in_view(&t) && !g.is_empty() && !v.contains(&g) { v.push(g); } } v }
-    fn put_group(&self, t: &Tab, g: &str) { *t.group.borrow_mut() = g.into(); self.decorate(t); self.tabs_changed(); }
+    pub(crate) fn put_group(&self, t: &Tab, g: &str) { *t.group.borrow_mut() = g.into(); self.decorate(t); self.tabs_changed(); }
     pub fn group_dialog(&self, t: Option<&Tab>) {
         let Some(t) = t else { return }; let mut g = self.groups(); if g.is_empty() { g.push("Projekt".into()); } let Some(n) = get_item_text(&self.w, "Grupa kart", "Nazwa grupy (projektu):", &g).map(|s| strip(&s).to_owned()).filter(|s| !s.is_empty() && self.has(t)) else { return };
         self.put_group(t, &n); if !self.feature("vertical_tabs") { self.tip("Grupy widać pod przyciskiem „Karty i grupy” na pasku narzędzi."); }

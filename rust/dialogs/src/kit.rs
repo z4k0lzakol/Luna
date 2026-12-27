@@ -3,7 +3,6 @@ use crate::hooks::*;
 use luna_core::{qt::*, *};
 use luna_ui::*;
 use std::cell::OnceCell;
-use unicode_normalization::{UnicodeNormalization, char::canonical_combining_class};
 use Qt::AlignmentFlag as Al;
 
 unsafe extern "C" {
@@ -69,8 +68,7 @@ pub(crate) fn thousands(n: i64) -> String {
     let s = n.unsigned_abs().to_string(); let mut o = String::from(if n < 0 { "-" } else { "" });
     for (i, c) in s.chars().enumerate() { if i > 0 && (s.len() - i) % 3 == 0 { o.push(' '); } o.push(c); } o
 }
-/// Do wyszukiwania: małe litery bez polskich znaków („Tłumacz” ~ „tlumacz”).
-pub(crate) fn fold(s: &str) -> String { s.to_lowercase().replace('ł', "l").nfkd().filter(|c| canonical_combining_class(*c) == 0).collect() }
+pub(crate) use luna_base::fold;
 /// Adres bez protokołu i końcowych ukośników.
 pub(crate) fn short_url(u: &str) -> String { u.split_once("://").map_or(u, |x| x.1).trim_end_matches('/').to_owned() }
 /// `tab_icon`: favicon (albo ciemny kwadracik) + kropka kontenera; uśpiona karta – przygaszona.

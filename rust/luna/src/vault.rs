@@ -17,6 +17,9 @@ impl Browser {
                 }
             }
         }
+        if self.feature("consent") && url.starts_with("http") {
+            m.addSeparator(); let s = ab::base_domain(&QUrl::new_s(&url).host()); let a = m.addAction(&format!("Odmawiaj ciasteczek na {s}")); a.setCheckable(true); a.setChecked(self.consent_on(&s)); let me = self; let k = s.clone(); a.on_toggled(bind!(me, |on| me.set_consent_on(&k, on))); self.act_plain(m, "Pokaż pytanie strony o ciasteczka", |b| b.consent_ask());
+        }
         m.addSeparator(); self.act_plain(m, "Prywatność…", |b| b.open_settings("privacy"));
     }
     /// Co zablokowano na tej stronie (domeny i liczby) + odblokowanie jednej domeny tylko na tej stronie.

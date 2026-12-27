@@ -29,7 +29,7 @@
 
 <article>
 <h1>Privacy policy</h1>
-<p class="meta">Effective from 14 November 2026 (updated 23 December 2026: Luna lock, Text rescue, the Shelf, watched page fragments and Your year in Luna; 24 December 2026: device location, language and region, the Board, the Tide and the Trail) · applies to the Luna program and the website z4k0lzakol.github.io/Luna ·
+<p class="meta">Effective from 14 November 2026 (updated 23 December 2026: Luna lock, Text rescue, the Shelf, watched page fragments and Your year in Luna; 24 December 2026: device location, language and region, the Board, the Tide and the Trail; 27 December 2026: LunaAI, search inside pages, live tiles and cookies without asking) · applies to the Luna program and the website z4k0lzakol.github.io/Luna ·
   this is a translation; the <a href="../privacy.html">Polish version</a> is authoritative</p>
 
 <div class="box hi" id="summary">
@@ -56,9 +56,12 @@ privacy policies.</p>
   <li>images, quotes, links and notes on the Board together with the address of the page they come from, and the list of sites with a time limit and today's time on them (the Tide, off by default). Your path between pages in the Trail (off by default) is kept only in memory and disappears when you close Luna. Private windows are skipped;</li>
   <li>the language and region you chose and, with your consent, the last place: the name of the town and coordinates rounded to about a kilometre;</li>
   <li>Luna lock settings – <b>encrypted</b>; instead of your PIN and Moon-phase pattern Luna keeps only their hashes, and your fingerprint and face are checked by Windows Hello – Luna only receives a “yes” or “no”;</li>
+  <li>the text of pages you have read (Search inside pages, off by default) – <b>encrypted</b>, for at most 365 days and 10 MB. Private windows, banks, mail, messengers and pages with a sign-in form are skipped, and the text is not included in sync or backups;</li>
+  <li>live tiles: page addresses, the chosen spot and its latest picture – <b>encrypted</b>;</li>
+  <li>LunaAI settings together with your API key – <b>encrypted</b>; the key is not included in sync, backups or the error log. Conversations with LunaAI are kept only in memory, until you close the window;</li>
   <li>the program's error log (<code>.luna_bledy.log</code>) – local only, never sent anywhere.</li>
 </ul>
-<p>You can delete history, cookies, cache, passwords, cards, addresses and forms from Luna's menu (Clear browsing data, Ctrl+Shift+Del), single entries in the Keychain window, shelf items, the Board, rescued texts and watched pages in their own windows, the summary data in the menu of “Your year in Luna”, and all data by deleting these files.
+<p>You can delete history, cookies, cache, passwords, cards, addresses and forms from Luna's menu (Clear browsing data, Ctrl+Shift+Del; the remembered text of pages goes together with the history), single entries in the Keychain window, shelf items, the Board, rescued texts and watched pages in their own windows, the summary data in the menu of “Your year in Luna”, and all data by deleting these files.
 Luna profiles keep separate data in the <code>.luna_profile_uzytkownikow</code> folder.</p>
 
 <h2 id="services">Connections to third-party services</h2>
@@ -71,6 +74,9 @@ In addition, some of Luna's features use third-party services:</p>
 <tr><td>Translator widget</td><td>MyMemory (translated.net)</td><td>the text you type</td><td>only when you use the widget</td></tr>
 <tr><td>Search by image</td><td>Google Lens</td><td>the selected part of the page or the image</td><td>only when you choose this option</td></tr>
 <tr><td>AI panel and messengers</td><td>the service you chose (e.g. ChatGPT, Claude, WhatsApp)</td><td>what you type; with “Summarize page” – the page's text</td><td>only when you use the panel; the features can be turned off in Settings</td></tr>
+<tr><td>LunaAI</td><td>the provider you chose: OpenAI, Anthropic, Google, DeepSeek, Inferaft, a model on your own computer or an address you enter</td><td>your questions, earlier messages from that conversation, an attached page or image, and your API key; if you allow LunaAI to manage the browser, also what it reads at your request: tab titles and addresses, results from your history and bookmarks, the text of the open page. Everything goes straight to the provider, never through the author</td><td>off by default; you turn it on and enter the key in Settings → AI assistant</td></tr>
+<tr><td>Live tiles</td><td>the page you pin a piece of</td><td>the same as when you open the page yourself (IP address, that site's cookies)</td><td>every 1–60 minutes, only while the home screen is visible; unpin a tile with a right-click or turn them off in Settings → Extras</td></tr>
+<tr><td>Cookies without asking</td><td>the site that asks for consent</td><td>a refusal clicked in its own box, the same as when you decline by hand</td><td>on by default; turn off in Settings → Privacy or for one site in the shield menu</td></tr>
 <tr><td>Weather</td><td>Open-Meteo; ipwho.is</td><td>the city's coordinates; your IP address to estimate an approximate location when no city is chosen</td><td>when the Weather widget is on; choose a city to avoid IP-based location</td></tr>
 <tr><td>Device location and place name</td><td>the system's location service (Windows, macOS, Linux, Android); on the computer also Photon (OpenStreetMap)</td><td>coordinates rounded to about a kilometre – for the place name and weather; a website gets your location only if you allow it</td><td>only after you agree; turn off in Settings → General → Language and region</td></tr>
 <tr><td>Language and region</td><td>websites you visit; Google, Bing and DuckDuckGo</td><td>the chosen language (Accept-Language header), and for the search engine also the country</td><td>change in Settings → General → Language and region</td></tr>
@@ -94,7 +100,7 @@ can be turned off in Settings) and search suggestions from the chosen search eng
 in Settings). The app fetches a visited site's icon from that same site (the icon address given by the site, at most once a week,
 in normal tabs only) and keeps it on the phone – turn off “Site icons” in Settings; “Clear history” also deletes stored icons.
 Downloads are fetched by Android's system download manager from the file's server (with that site's cookies, as in any browser)
-into the Downloads/Luna folder. The AI assistant and messengers open their websites only after you choose them. Tabs, history,
+into the Downloads/Luna folder. The AI assistant and messengers open their websites only after you choose them. LunaAI, live tiles, cookies without asking and search inside pages work as they do on the computer. The API key is encrypted on the phone, while the remembered text of pages and the tile pictures are kept in the app's private folder, which other apps cannot access. Tabs, history,
 bookmarks, notes, tasks and the remembered state of pages (back history, scroll position) stay on the phone; private tabs save
 nothing. Updates: when opened (and when you return after a few hours) the app checks the latest version number on GitHub and may
 download the new release file – background downloading can be turned off in Menu → Updates. On Android 12 and newer the downloaded

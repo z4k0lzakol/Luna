@@ -95,6 +95,7 @@ impl Tab {
         p.form_event.connect(w, bind!(v, |d| on(&v, |_, b| b.on_form(&v, &d))));
         p.draft_event.connect(w, bind!(v, |d| on(&v, |_, b| b.on_draft(&v, &d))));
         p.call_event.connect(w, bind!(v, |c| on(&v, |_, b| b.on_call(&v, c))));
+        p.extra_event.connect(w, bind!(v, |d| on(&v, |_, b| b.on_extra(&v, &d))));
         p.reader_state.connect(w, bind!(v, |d| on(&v, |_, b| b.on_reader(&v, &d))));
     }
     /// Główna strona karty = lewa/górna strona podziału (po podmianie tej strony – nowy tytuł i ikona karty).

@@ -47,6 +47,45 @@ void main() {
     expect([...urls('x'), ...urls('nic takiego')], isEmpty);
   });
 
+  test('literówki', () {
+    final i = index();
+    List<String> urls(String q) => [for (final p in i.pages(q, 5)) p.url.replaceFirst('https://', '')];
+    expect(urls('youtbe').first, 'www.youtube.com/');
+    expect(urls('alegro'), ['allegro.pl/']);
+    expect(urls('zółwei'), ['www.youtube.com/watch?v=1']);
+    expect(urls('youtube').length, 2);   // dokładne trafienia: bez zgadywania
+    expect(i.past('pogdoa', 5), ['pogoda w górach', 'pogoda']);
+    for (final (hay, w) in [('youtube.com', 'youtbe'), ('youtube.com', 'yotuube'), ('youtube.com', 'yuotube'), ('allegro.pl', 'lalegro'), ('facebook.com', 'fcebook'), ('zolta lodz', 'zolat'), ('wiadomosci sportowe', 'wiadmosic')]) {
+      expect(near(hay, w), true, reason: '$w → $hay');
+    }
+    for (final (hay, w) in [('kot', 'kos'), ('mapa', 'mala'), ('rok 12346', '12345'), ('allegro.pl', 'kalegro'), ('pogoda', 'przepis'), ('', 'pogoda'), ('a b c', 'pogoda'), ('pogoda', '')]) {
+      expect(near(hay, w), false, reason: '$w → $hay');
+    }
+  });
+
+  test('szukanie w listach', () {
+    final l = ['Żółta łódź podwodna', 'Przepis na żurek', 'Prognoza pogody'];
+    List<String> f(String q) => Query(q).pick(l, fold);
+    expect(f('Łódź żółta'), [l[0]]);
+    expect(f('  '), l);
+    expect(f('porgnoza'), [l[2]]);
+    expect(f('nic takiego'), isEmpty);
+    for (final q in ['%', r'\', '(', '[a-z', '"', '🙂', 'ẞ', 'długi tekst ' * 2000]) {
+      f(q);   // znaki specjalne i bardzo długi tekst niczego nie psują
+    }
+  });
+
+  test('brak sieci: przerwa zamiast kolejnych prób', () async {
+    wakeNet();
+    expect(await netSuggestions('Brave', 'kot'), null);   // testy Fluttera nie mają sieci: każda odpowiedź to błąd 400
+    expect(netResting, true);
+    final t = Stopwatch()..start();
+    expect(await netSuggestions('Brave', 'kotlet'), null);
+    expect(t.elapsedMilliseconds, lessThan(20));
+    wakeNet();
+    expect(netResting, false);
+  });
+
   test('dopełnianie adresów', () {
     final i = index();
     expect(i.inline('yo'), ('youtube.com', 'https://www.youtube.com/'));

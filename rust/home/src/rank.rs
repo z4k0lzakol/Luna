@@ -1,13 +1,9 @@
 //! Ocena podpowiedzi: co z historii, kafelków i zakładek pasuje do wpisywanego tekstu i jak wysoko ma stać.
 //! Liczy tylko na danych z tego komputera. Ta sama ocena działa na telefonie (mobile/lib/rank.dart) – zmieniaj obie naraz.
 use std::collections::HashMap;
-use unicode_normalization::{UnicodeNormalization, char::canonical_combining_class};
+use luna_base::near;
+pub use luna_base::fold;
 
-/// Małe litery bez polskich znaków i akcentów: „Łódź” → „lodz”.
-pub fn fold(s: &str) -> String {
-    if s.is_ascii() { return s.to_ascii_lowercase(); }
-    s.to_lowercase().replace('ł', "l").nfkd().filter(|c| canonical_combining_class(*c) == 0).collect()
-}
 #[derive(Clone, Copy, PartialEq, Eq, Debug)] pub enum Kind { History, Bookmark, Tile }
 /// Strona znana Lunie; `visits` – ile razy otwarta, `t` – kiedy ostatnio (sekundy).
 #[derive(Clone, Debug)] pub struct Page { pub url: String, pub title: String, pub visits: f64, pub t: f64, pub kind: Kind }
@@ -67,8 +63,10 @@ impl Row {
         if self.title.starts_with(w) || h == 2 { return Some(7.0); } if t == 2 { return Some(6.0); } let p = at_word(self.path(), w);
         if p == 2 && long { return Some(3.0); } if long && (h == 1 || t == 1) { return Some(2.0); } (long && p == 1).then_some(1.0)
     }
-    fn score(&self, words: &[&str], joined: &str) -> Option<f64> {
-        let all: Option<f64> = words.iter().map(|w| self.word(w)).sum(); let m = match all { Some(s) => s / words.len() as f64, None if words.len() > 1 && self.host.starts_with(joined) => 8.0, None => return None };
+    /// To samo z drobną literówką: „youtbe” → youtube.com. Tylko w nazwie strony i w tytule.
+    fn typo(&self, w: &str) -> Option<f64> { self.word(w).or_else(|| if near(&self.host, w) { Some(5.0) } else { near(&self.title, w).then_some(3.0) }) }
+    fn score(&self, words: &[&str], joined: &str, typo: bool) -> Option<f64> {
+        let all: Option<f64> = words.iter().map(|w| if typo { self.typo(w) } else { self.word(w) }).sum(); let m = match all { Some(s) => s / words.len() as f64, None if words.len() > 1 && self.host.starts_with(joined) => 8.0, None => return None };
         let root = matches!(self.path(), "" | "/"); let k = match self.p.kind { Kind::Tile => 1.3, Kind::Bookmark => 1.15, Kind::History => 1.0 };
         Some(m * (0.5 + self.usage) * k * if root { 1.2 } else if self.full.len() > 100 { 0.8 } else { 1.0 })
     }
@@ -97,11 +95,11 @@ impl Index {
         for h in &mut me.hosts { h.usage = usage(h.visits, h.t, now) + if h.sure { 0.7 } else { 0.0 }; } for x in &mut me.past { x.usage = usage(x.visits, x.t, now); }
         me
     }
-    /// Strony pasujące do tekstu, od najtrafniejszej; najwyżej dwie z jednej witryny.
+    /// Strony pasujące do tekstu, od najtrafniejszej; najwyżej dwie z jednej witryny. Gdy nic nie pasuje dokładnie – najwyżej trzy z drobną literówką.
     pub fn pages(&self, q: &str, max: usize) -> Vec<&Page> {
         let q = fold(q); let bare = |w: &'_ str| -> usize { ["https://www.", "http://www.", "https://", "http://", "www."].iter().find(|p| w.starts_with(**p)).map_or(0, |p| p.len()) };
         let words: Vec<&str> = q.split_whitespace().map(|w| &w[bare(w)..]).filter(|w| !w.is_empty()).collect(); if words.is_empty() { return vec![]; } let joined = words.concat();
-        let mut l: Vec<(f64, &Row)> = self.rows.iter().filter_map(|r| Some((r.score(&words, &joined)?, r))).collect(); desc(&mut l, |x| x.0);
+        let mut l: Vec<(f64, &Row)> = self.rows.iter().filter_map(|r| Some((r.score(&words, &joined, false)?, r))).collect(); let typo = l.is_empty(); if typo { l = self.rows.iter().filter_map(|r| Some((r.score(&words, &joined, true)?, r))).collect(); } desc(&mut l, |x| x.0); let max = if typo { max.min(3) } else { max };
         let mut n: HashMap<&str, i32> = HashMap::new(); l.into_iter().filter(|(_, r)| { let k = n.entry(&r.host).or_default(); *k += 1; *k <= 2 }).take(max).map(|x| &x.1.p).collect()
     }
     /// Wcześniejsze wyszukiwania pasujące do tekstu (pusty – ostatnie).
@@ -109,6 +107,7 @@ impl Index {
         let q = fold(q.trim()); let mut l: Vec<(f64, &Past)> = if q.is_empty() { self.past.iter().map(|x| (x.t, x)).collect() } else {
             self.past.iter().filter(|x| x.key != q).filter_map(|x| if x.key.starts_with(&q) { Some((2.0 * x.usage, x)) } else if q.len() >= 3 && q.split_whitespace().all(|w| at_word(&x.key, w) == 2) { Some((x.usage, x)) } else { None }).collect()
         };
+        if l.is_empty() && !q.is_empty() { l = self.past.iter().filter(|x| x.key != q && q.split_whitespace().all(|w| at_word(&x.key, w) == 2 || near(&x.key, w))).map(|x| (x.usage, x)).collect(); }   // „pogdoa” → „pogoda w górach”
         desc(&mut l, |x| x.0); l.into_iter().take(max).map(|x| &x.1.text[..]).collect()
     }
     /// Najczęściej otwierane witryny: (nazwa, adres).
@@ -151,6 +150,12 @@ mod tests {
         assert_eq!(urls("zolwie"), ["www.youtube.com/watch?v=1"]); assert_eq!(urls("film żółwie"), ["www.youtube.com/watch?v=1"]);   // bez polskich znaków i w innej kolejności
         assert_eq!(urls("you tube")[0], "www.youtube.com/"); assert_eq!(urls("github issues"), ["github.com/luna/luna/issues"]); assert_eq!(urls("https://github.com/luna/luna/i"), ["github.com/luna/luna/issues"]); assert_eq!(urls("www.you")[0], "www.youtube.com/"); assert!(urls("x").is_empty() && urls("nic takiego").is_empty());
         assert_eq!(urls("pogoda"), ["meteo.example/pogoda?utm_source=x"]);   // jedna strona mimo dwóch zapisów, a wyniki wyszukiwania to nie strony
+    }
+    #[test] fn literowki() {
+        assert_eq!(urls("youtbe")[0], "www.youtube.com/"); assert_eq!(urls("gihub")[0], "github.com/luna/luna/issues"); assert_eq!(urls("alegro"), ["allegro.pl/"]); assert_eq!(urls("konecrt").len(), 2); assert_eq!(urls("koncret drugi"), ["www.youtube.com/watch?v=3"]);
+        assert!(urls("kot").is_empty() && urls("192.169").is_empty() && urls("przepis").is_empty()); assert_eq!(urls("koncert").len(), 2);   // krótkie słowa, liczby i inne słowa – bez zgadywania
+        let i = index(); assert_eq!(i.past("pogdoa", 5), ["pogoda w górach", "pogoda"]); assert!(i.past("przepis", 5).is_empty() && i.past("pogoda xyz", 5).is_empty()); assert_eq!(i.inline("youtbe"), None);
+        for q in ["%", "\\", "(", "[a-z", "?", "#", "&", "://", "https://", "\u{0}", "🙂🙂🙂🙂🙂", &"długi tekst ".repeat(2000)] { i.pages(q, 8); i.past(q, 4); i.inline(q); }
     }
     #[test] fn dopelnianie() {
         let i = index(); let f = |s: &str| i.inline(s).unwrap_or_default();

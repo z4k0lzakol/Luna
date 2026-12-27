@@ -10,6 +10,8 @@ type Hook<F> = RefCell<Option<Rc<F>>>;
 pub struct Hooks {
     /// `getattr(okno, "notice", None)`: pasek powiadomień okna Luny; None – zwykłe okienko (wtedy pytanie w QMessageBox).
     pub notice: Hook<dyn Fn(&QWidget) -> Option<NoticeBar>>,
+    /// Strona zaczyna udostępniać ekran z włączoną Kurtyną.
+    pub curtain: Hook<dyn Fn(&QWebEnginePage)>,
     /// `qr_pixmap(tekst, px)`; None – tekst za długi (ValueError).
     pub qr_pixmap: Hook<dyn Fn(&str, i64) -> Option<QPixmap>>,
     /// `LINK[0].notify_phones(tytuł, treść, rodzaj)`: powiadomienie na połączone telefony.

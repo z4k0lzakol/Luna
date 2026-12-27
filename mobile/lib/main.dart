@@ -7,6 +7,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 import 'adblock.dart';
+import 'ai.dart';
+import 'plus.dart';
+import 'plus_js.dart';
 import 'region.dart';
 import 'state.dart';
 import 'system.dart';
@@ -25,7 +28,8 @@ Future<void> main() async {
   };
   if (const bool.fromEnvironment('LUNA_PERF')) _perf();
   final s = LunaState();
-  await s.load();
+  await Future.wait([s.load(), Plus.i.load(), loadPlusScripts()]);
+  Ai.i.load();   // bez czekania: lista asystentów i klucz LunaAI ze schowka telefonu
   await applyLanguage(s);   // przed pierwszą stroną
   // stan stron z poprzedniego uruchomienia (wstecz, przewinięcie) – przed pierwszym widokiem strony
   await PageStates.instance.load({for (final t in s.tabs) if (!t.private) t.id});
@@ -89,6 +93,7 @@ class _LunaAppState extends State<LunaApp> with WidgetsBindingObserver {
       if (!_guide) Place.refresh(widget.s);
       Updater.instance.resumed();   // nowa wersja: ponowne sprawdzenie albo propozycja instalacji
     } else if (state == AppLifecycleState.paused) {
+      Plus.i.save();
       widget.s.flush();   // system może zamknąć Lunę w tle bez ostrzeżenia
       Updater.instance.paused();    // pobrana nowa wersja instaluje się sama, gdy wyjdziesz z Luny (Android 12+)
     }

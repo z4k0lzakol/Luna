@@ -29,7 +29,7 @@ impl KeychainDialog {
         let search = glass_in("Szukaj w zapisanych danych…"); search.setClearButtonEnabled(true); d.head_widget(&search, true);
         let kind = QComboBox::new(); for (k, n) in KINDS { kind.addItem_s_v(n, &k.into()); } d.head_widget(&kind, false);
         let list = row_list(true); d.panel(&list, "key", "", ""); let w = d.w; let me = KeychainDialog::make(w, d.clone(), vault(), search, kind, list, RefCell::default());
-        search.on_textChanged(bind!(me, |_t| me.fill())); kind.on_currentIndexChanged(bind!(me, |_i| me.fill())); list.on_itemActivated(bind!(me, |it| me.open(&it)));
+        live_search(&search, bind!(me, | | me.fill())); kind.on_currentIndexChanged(bind!(me, |_i| me.fill())); list.on_itemActivated(bind!(me, |it| me.open(&it)));
         d.footer(vec![primary("Pokaż", bind!(me, | | me.open(&me.list.currentItem()))), btn("Usuń zaznaczone", bind!(me, | | me.remove()))],
             vec![btn("Dodaj kartę", bind!(me, | | me.edit("cards", None))), btn("Dodaj adres", bind!(me, | | me.edit("addresses", None)))]);
         shortcut("Delete", list, bind!(me, | | me.remove())); shortcut("Ctrl+F", w, move || { search.setFocus(); search.selectAll(); });
@@ -51,10 +51,11 @@ impl KeychainDialog {
         }).collect()
     }
     pub fn fill(&self) {
-        self.list.clear(); self.entries.borrow_mut().clear(); let t = self.search.text(); let q = strip(&t).to_lowercase(); let only = V::from(self.kind.currentData()).s();
+        self.list.clear(); self.entries.borrow_mut().clear(); let q = luna_base::Query::new(&self.search.text()); let only = V::from(self.kind.currentData()).s();
+        let all: Vec<_> = KINDS[1..].iter().filter(|k| only.is_empty() || only == k.0).flat_map(|(kind, name)| self.rows(kind).into_iter().map(move |r| (*kind, *name, fold(&format!("{} {}", r.1, r.2)), r))).collect(); let mut fits: std::collections::HashSet<usize> = q.pick(all.iter().map(|x| &x.2[..])).0.into_iter().collect(); let mut n = 0;
+        let mut all: Vec<_> = all.into_iter().filter(|_| { n += 1; fits.remove(&(n - 1)) }).collect();
         for (kind, name) in &KINDS[1..] {
-            if !only.is_empty() && only != *kind { continue; }
-            let rows: Vec<_> = self.rows(kind).into_iter().filter(|r| format!("{} {}", r.1, r.2).to_lowercase().contains(&q)).collect(); if rows.is_empty() { continue; }
+            let k = all.iter().take_while(|x| x.0 == *kind).count(); let rows: Vec<_> = all.drain(..k).map(|x| x.3).collect(); if rows.is_empty() { continue; }
             self.list.addItem(head_item(&format!("{name} ({})", rows.len())));
             for (x, title, sub, side) in rows { self.list.addItem(row_item(&title, Row { sub: &sub, side: &side, icon: Some(glyph(icon_of(kind))), data: V::Int(self.entries.borrow().len() as i64).into(), ..Row::default() })); self.entries.borrow_mut().push((kind.to_string(), x)); }
         }

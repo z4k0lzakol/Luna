@@ -1,26 +1,22 @@
-## Co nowego w 1.1.3
+## Co nowego w 1.1.4
 
-**Podpowiedzi jak w dużych przeglądarkach, nowe ustawienia i siedem nowych funkcji.** Motyw, karty, hasła i dotychczasowe opcje zostają.
+**LunaAI na Twoim własnym kluczu, pięć nowych funkcji i przewodnik po całej Lunie.** Motyw, karty, hasła i dotychczasowe opcje zostają.
 
-- **Lepsze podpowiedzi w pasku adresu** – najwyżej są strony, które otwierasz często i niedawno. Luna dopełnia adres po pierwszych literach, pamięta wcześniejsze wyszukiwania i od razu liczy: wpisz `15% z 200` albo `10 km na mile`. Liczenie działa bez sieci, a w oknie prywatnym wpisywany tekst nadal nie jest wysyłany po podpowiedzi.
-- **Nowe ustawienia i krótsze menu** – dziesięć działów, wyszukiwarka i rzadsze opcje pod „Więcej opcji”. Żadna opcja nie zniknęła.
-- **Okno i karta prywatna** mają własny ekran z zaćmieniem, bez widgetów i kafelków, więc od razu widać, gdzie jesteś.
-- **Język, region i lokalizacja** – Luna raz zapyta, czy może użyć lokalizacji urządzenia. Dobierze do niej pogodę i region wyszukiwarki, a strony poprosi o wersję w Twoim języku. Zmienisz to w Ustawienia → Ogólne.
-- **Tablica** – obrazy, cytaty, linki i notatki na jeden temat obok siebie, każde z pamięcią, skąd pochodzi (menu Luny → Tablica).
-- **Mikser** – osobna głośność każdej karty. Gdy zaczynasz rozmowę, pozostałe karty przycichają.
-- **Mapa strony** – nagłówki, zakreślenia i trafienia wyszukiwania przy prawej krawędzi długich stron.
-- **Spokojny ekran** – po kilku minutach bez ruchu ekran główny przygasa i wschodzi Księżyc w dzisiejszej fazie.
-- **Do włączenia w ustawieniach** (domyślnie wyłączone): **Nocne światło** – cieplejsze kolory stron po zachodzie słońca, **Szlak** – droga między stronami jako gwiazdozbiór, **Przypływ** – dzienny limit czasu dla wybranych stron.
-- **Płynniej** – szybszy pasek kart i otwieranie nowej karty.
+- **Twoja noc** – wpisz datę, a zobaczysz Księżyc z tamtej nocy. Zapiszesz go jako plakat albo ustawisz na ekranie głównym (menu Luny → Więcej Twoich rzeczy).
+- **Kurtyna** – gdy udostępniasz ekran, Luna chowa pozostałe karty, powiadomienia, panele i podpowiedzi z historii. Przy osobnych programach, np. Zoomie, włączysz ją skrótem `Ctrl+Alt+K`.
+- **Żywe kafelki** – kawałek dowolnej strony na ekranie głównym: wynik, tabela, kurs albo odjazdy. Odświeża się sam, ale tylko wtedy, gdy go widać (prawy przycisk na stronie → Przypnij kawałek do ekranu głównego).
+- **Ciasteczka bez pytania** – Luna sama odmawia zgody na reklamy i śledzenie. Nigdy nie klika zgody za Ciebie, a nierozpoznane okienko zostawia bez zmian.
+- **Szukanie w treści stron** (domyślnie wyłączone) – znajdziesz przeczytaną stronę po kilku słowach z jej tekstu. Tekst zostaje na Twoim urządzeniu, a na komputerze jest zaszyfrowany. Włączysz je w Ustawienia → Wyszukiwanie.
+- **LunaAI** (domyślnie ukryta) – wbudowany asystent, który łączy się prosto z wybranym dostawcą: OpenAI, Anthropic, Google Gemini, DeepSeek, Inferaft, modelem na Twoim komputerze albo innym adresem. Za rozmowy płacisz dostawcy. Jeśli na to pozwolisz, pogrupuje karty albo znajdzie stronę. Włączysz ją w Ustawienia → Asystent AI.
+- **Panel asystentów i komunikatorów** ma nowy, prostszy wygląd, a kolejność asystentów ustawisz po swojemu.
+- **Wyszukiwanie** jest szybsze, wybacza drobne literówki i działa także bez sieci.
+- **Poprawki:** strony bez własnego tła są białe, jak w innych przeglądarkach, a „Zrzut całej strony” działa przy każdym skalowaniu ekranu.
 
-**Android:**
+**Android:** te same nowe funkcje i nowy panel. Komunikaty pokazują się nad dolnym paskiem i same znikają. Kurtyna na telefonie chowa tylko rzeczy w Lunie.
 
-- **Edycja widgetów** pod plusem: kolejność, dodawanie i usuwanie. Nowe widgety: Kalendarz, Notatki, Na później i Tarcza.
-- **Pasek adresu** – pisanie nie zacina, pierwsze dotknięcie zaznacza cały adres, a podpowiedzi działają tak samo jak na komputerze.
-- Nowe ustawienia z wyszukiwarką, menu w grupach i ekran zaćmienia w karcie prywatnej.
-- Android może zapytać o zgodę na lokalizację. Bez niej Luna działa dalej, a pogoda używa wybranego miasta.
+**Przewodnik po Lunie** – [wszystkie funkcje, ustawienia i skróty](https://z4k0lzakol.github.io/Luna/przewodnik.html) z przykładami. W polu „Coś nie działa?” wpiszesz problem własnymi słowami i dostaniesz poradę.
 
-Nowe dane zostają na Twoim urządzeniu, a do sieci trafia tylko to, co opisuje [polityka prywatności](https://z4k0lzakol.github.io/Luna/privacy.html).
+Co trafia do sieci i jak to wyłączyć, opisuje [polityka prywatności](https://z4k0lzakol.github.io/Luna/privacy.html). W tym wydaniu doszły do niej LunaAI, żywe kafelki i szukanie w treści stron.
 
 Na Linuksie i macOS nowa wersja przeszła testy automatyczne, ale nie była jeszcze używana na co dzień. Jeśli coś nie działa, użyj „Zgłoś problem” w menu Pomoc i skróty.
 

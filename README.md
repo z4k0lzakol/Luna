@@ -29,6 +29,7 @@
   <a href="https://z4k0lzakol.github.io/Luna/#film">Film</a> ·
   <a href="#jak-zainstalować">Jak zainstalować</a> ·
   <a href="#co-potrafi">Co potrafi</a> ·
+  <a href="https://z4k0lzakol.github.io/Luna/przewodnik.html">Przewodnik</a> ·
   <a href="#do-czego-się-przyda">Do czego się przyda</a> ·
   <a href="#co-dalej">Co dalej</a> ·
   <a href="https://z4k0lzakol.github.io/Luna/privacy.html">Prywatność</a> ·
@@ -82,6 +83,8 @@
 </tr>
 </table>
 
+**[Przewodnik po Lunie](https://z4k0lzakol.github.io/Luna/przewodnik.html)** opisuje każdą funkcję, ustawienie i skrót, z przykładami i poradami, gdy coś nie działa.
+
 **Karty i okna**
 - Grupy kart, przestrzenie robocze (np. Praca, Zakupy), karty przypięte, pionowy panel kart.
 - Podział ekranu na 2–3 strony z podglądem przy przeciąganiu i zapisanymi układami („Praca: Gmail + Kalendarz + Notion”).
@@ -95,16 +98,20 @@
 - Tablica: obrazy, cytaty, linki i notatki z różnych stron na jeden temat, ułożone obok siebie. Każdy wycinek pamięta, skąd pochodzi.
 - Mapa strony: nagłówki, zakreślenia i trafienia wyszukiwania przy prawej krawędzi długich stron.
 - Mikser: osobna głośność każdej karty, a podczas rozmowy pozostałe karty same przycichają.
+- Żywe kafelki: kawałek dowolnej strony na ekranie głównym, np. wynik, kurs albo odjazdy. Odświeża się sam, gdy go widać.
 - Szlak (domyślnie wyłączony): droga między stronami narysowana jako gwiazdozbiór.
 - Ustawienia w dziesięciu działach z wyszukiwarką i łagodne animacje okien, które możesz wyłączyć.
 - Na Windows: lista skoków na pasku zadań (Nowa karta, Nowe okno prywatne), postęp pobierania na ikonie i powiadomienie o pobranym pliku.
 - Rok w Lunie: pokaz slajdów i plakat z Księżycami, na którym każdy dzień ma swoją prawdziwą fazę. Podsumowanie całego roku albo wybranego miesiąca.
 - Księżyc na ekranie głównym do wyboru: za zegarem, na horyzoncie albo nad zegarem, w prawdziwej fazie z dzisiejszej nocy (Ustawienia → Wygląd).
+- Twoja noc: Księżyc z wybranego dnia, np. urodzin, jako plakat albo na ekranie głównym.
 - Spokojny ekran: po kilku minutach bez ruchu ekran główny przygasa i wschodzi Księżyc w dzisiejszej fazie. Nocne światło (domyślnie wyłączone) po zachodzie słońca ociepla kolory stron.
 
 **Prywatność i bezpieczeństwo**
 - Blokada reklam i śledzenia (listy uBlock Origin, EasyList, polskie filtry), także reklam na YouTube i wyskakujących okien. Gdy YouTube po zablokowaniu reklamy każe czekać na start filmu, Luna od razu wczytuje go ponownie w trybie bez reklam (start po ok. 5 s zamiast 11 s), a filmy otwarte z paska adresu czy zakładki uruchamiają się same.
 - Pomijanie sponsorowanych wstawek na YouTube (SponsorBlock).
+- Ciasteczka bez pytania: Luna sama odmawia zgody na reklamy i śledzenie, a zgody nigdy nie udziela.
+- Kurtyna (**Ctrl+Alt+K**): gdy udostępniasz ekran, pozostałe karty, powiadomienia i podpowiedzi z historii są schowane.
 - Pęk kluczy szyfrowany na Twoim komputerze: hasła, kody 2FA, karty płatnicze (bez kodu CVC), adresy i formularze. Luna pyta, czy zapisać dane, a potem pomaga je wypełnić; zapisane wpisy obejrzysz i usuniesz w jednym oknie.
 - Blokada Luny (domyślnie wyłączona): PIN, zamek z faz Księżyca albo Windows Hello z odciskiem palca lub twarzą. Włączysz ją w Ustawienia → Hasła i blokada; do tego kod awaryjny i blokowanie po bezczynności.
 - Okno i karta prywatna mają własny ekran z zaćmieniem, bez widgetów i kafelków, więc od razu widać, gdzie jesteś.
@@ -115,6 +122,7 @@
 **Wygoda na co dzień**
 - Paleta poleceń **Ctrl+K** – polecenia, karty, historia i ustawienia w jednym polu.
 - Podpowiedzi w pasku adresu: najpierw strony, które otwierasz często i niedawno, dopełnianie adresu po pierwszych literach, wcześniejsze wyszukiwania i gotowe wyniki, np. `15% z 200` albo `10 km na mile`.
+- Szukanie w treści stron (domyślnie wyłączone): przeczytana strona wraca po kilku słowach z jej tekstu, a tekst jest zaszyfrowany na Twoim komputerze.
 - Strony w Twoim języku, a pogoda i region wyszukiwarki dobrane do lokalizacji urządzenia, jeśli się na nią zgodzisz (Ustawienia → Ogólne).
 - Przypływ (domyślnie wyłączony): dzienny limit czasu dla wybranych stron.
 - Wyszukiwanie w aplikacjach z paska adresu: `yt koncert`, `sp lofi`, `tt @nazwa`, `ig #morze`.
@@ -124,7 +132,8 @@
 - Menedżer zakładek z eksportem i importem (plik HTML zgodny z Chrome, Edge, Firefoksem i Safari).
 
 **AI i komunikatory**
-- Panel AI z boku: ChatGPT, Claude, Gemini albo DeepSeek – „Podsumuj stronę”, „Zapytaj o stronę”, „Porównaj karty”.
+- Panel AI z boku: ChatGPT, Claude, Gemini albo DeepSeek – „Podsumuj stronę”, „Zapytaj o stronę”, „Porównaj karty”. Kolejność ustawisz po swojemu.
+- LunaAI (domyślnie ukryta): wbudowany asystent na Twoim własnym kluczu API albo z modelem na Twoim komputerze. Łączy się prosto z wybranym dostawcą, a jeśli pozwolisz, grupuje karty i szuka w historii.
 - Panel komunikatorów: WhatsApp, Messenger, Telegram, Instagram, Discord i dowolne strony.
 
 **Widgety** – seria aktywności, zadania, notatnik, Pomodoro, zegar, pogoda, rynki i waluty, wiadomości RSS, paczki (InPost, DPD, DHL…), odtwarzacz (steruje też Spotify), monitor zasobów, kalkulator, tłumacz i inne – wszystkie w Rynku Widgetów (Ctrl+Shift+E).
@@ -242,6 +251,7 @@ Wszystko jest w Twoim folderze użytkownika (np. `C:\Users\<Ty>`), w plikach i f
 - `.luna_teksty.bin` i `.luna_blokada.bin` – zachowane teksty i ustawienia blokady, też zaszyfrowane,
 - `.luna_polka.json`, `.luna_obserwowane.json`, `.luna_rok.json` – Półka (jej obrazy leżą w folderze `.luna_polka`), obserwowane fragmenty stron i liczby do „Roku w Lunie”,
 - `.luna_tablica.json`, `.luna_przyplyw.json` – Tablica (jej obrazy leżą w folderze `.luna_tablica`) i dzisiejszy czas na stronach z limitem,
+- `.luna_ai.json`, `.luna_kafelki.dat`, `.luna_przeczytane` – ustawienia LunaAI z kluczem API, żywe kafelki (zdjęcia w folderze `.luna_kafelki`) i zapamiętany tekst stron, wszystko zaszyfrowane,
 - `.luna_profile` – profil przeglądarki (logowania do stron, ciasteczka),
 - `.luna_profile_uzytkownikow\<nazwa>` – dodatkowe profile.
 

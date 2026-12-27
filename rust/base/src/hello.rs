@@ -5,6 +5,10 @@ thread_local! { static LOCKED: Cell<bool> = const { Cell::new(false) }; }
 /// Luna jest zablokowana: dymki systemu nie pokazują treści powiadomień.
 pub fn screen_locked() -> bool { LOCKED.with(Cell::get) }
 pub fn set_screen_locked(on: bool) { LOCKED.with(|l| l.set(on)) }
+thread_local! { static CURTAIN: Cell<bool> = const { Cell::new(false) }; }
+/// Kurtyna jest opuszczona: ktoś ogląda ekran, więc powiadomienia, historia i inne karty czekają.
+pub fn curtain_down() -> bool { CURTAIN.with(Cell::get) }
+pub fn set_curtain_down(on: bool) { CURTAIN.with(|l| l.set(on)) }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Hello { /** Tożsamość potwierdzona. */ Ok, /** Anulowano albo nie rozpoznano. */ No, /** Nie ma czym potwierdzić (brak czytnika, wyłączone, inny system). */ Missing }

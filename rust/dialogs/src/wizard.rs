@@ -112,8 +112,8 @@ impl WelcomeWizard {
         v.addLayout(g); v.addSpacing(16); self.feature(&v, "everywhere", "Panele także na stronach", "Domyślnie widgety są tylko na ekranie głównym."); v.addStretch_i(1); ("Widgety", w)
     }
     fn p_ai(&self) -> (&'static str, QWidget) {
-        let (w, v) = page("Asystent AI i komunikatory", "Panele z boku okna – logujesz się raz, Luna pamięta sesję."); self.feature(&v, "assistant", "Asystent AI (Ctrl+J)", "ChatGPT, Claude, Gemini albo DeepSeek obok strony; „Podsumuj stronę” jednym kliknięciem.");
-        let row = QHBoxLayout::new(); let grp = QButtonGroup::new_Object(w); let cur = self.st.settings.get("ai_provider").s_or("ChatGPT"); let prov = txt::PROVIDERS(); let names = prov.dict().map(|d| d.keys()).unwrap_or_else(|| prov.l().iter().map(|x| if x.list().is_some() { x.at(0).s() } else { x.s() }).collect());
+        let (w, v) = page("Asystent AI i komunikatory", "Panele z boku okna – logujesz się raz, Luna pamięta sesję."); self.feature(&v, "assistant", "Asystent AI (Ctrl+J)", "ChatGPT, Claude, Gemini albo DeepSeek obok strony; „Podsumuj stronę” jednym kliknięciem. LunaAI na własnym kluczu API włączysz w ustawieniach.");
+        let row = QHBoxLayout::new(); let grp = QButtonGroup::new_Object(w); let cur = self.st.settings.get("ai_provider").s_or("ChatGPT"); let names = luna_secure::ai::ai_active(&self.st.settings);
         for name in names { let rb = QRadioButton::new_s(&name); rb.setChecked(name == cur); grp.addButton(rb); row.addWidget(rb); let st = self.st.clone(); rb.on_toggled(move |on| if on { st.settings.set("ai_provider", &name[..]); st.save_soon(); }); }
         row.addStretch(); inline(&v, row);
         self.feature(&v, "webapps", "Panel komunikatorów (Ctrl+Shift+K)", "Wiadomości obok przeglądanej strony. Zaznacz, które chcesz mieć:"); let have: Vec<String> = webapps(&self.st).iter().map(|x| x.at(0).s()).collect(); let r2 = QHBoxLayout::new(); let me = self.clone();

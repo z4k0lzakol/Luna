@@ -5,7 +5,7 @@ use std::{cell::RefCell, rc::Rc};
 
 unsafe extern "C" {
     fn t_system_resize(_: P, _: i32) -> i32; fn t_get_text(_: P, _: *const u8, _: usize, _: *const u8, _: usize, _: *const u8, _: usize) -> P;
-    fn t_local_epoch(_: i64, _: i32) -> i64;
+    fn t_local_epoch(_: i64, _: i32) -> i64; fn t_loading(_: P) -> i32;
 }
 /// `windowHandle().startSystemResize(krawędzie)`
 pub(crate) fn system_resize(w: &QWidget, edges: i64) -> bool { alive(w.0) && unsafe { t_system_resize(w.0, edges as i32) != 0 } }
@@ -13,6 +13,8 @@ pub(crate) fn system_resize(w: &QWidget, edges: i64) -> bool { alive(w.0) && uns
 pub(crate) fn get_text(parent: &QWidget, title: &str, label: &str, text: &str) -> Option<String> {
     let p = unsafe { t_get_text(parent.0, title.as_ptr(), title.len(), label.as_ptr(), label.len(), text.as_ptr(), text.len()) }; if p.is_null() { None } else { Some(take_str(p)) }
 }
+/// Czy strona właśnie się wczytuje.
+pub fn page_loading(p: &QWebEnginePage) -> bool { alive(p.0) && unsafe { t_loading(p.0) != 0 } }
 pub(crate) fn local_epoch(day: i64, sec: i64) -> i64 { unsafe { t_local_epoch(day, sec as i32) } }
 
 /// Okno trzymane przez widżet. Puszczane, gdy widżet znika – nawet jeśli ktoś trzyma jeszcze jego uchwyt (bez cykli Rc).
@@ -34,7 +36,7 @@ pub(crate) fn no_brush(p: &QPainter) { p.setBrush_BrushStyle(Qt::BrushStyle::NoB
         fn t_send(_: P, _: P); fn t_flush(); fn t_count(_: P) -> i32; fn t_close_button(_: P, _: i32) -> P; fn t_enter(_: i32, _: i32) -> P; fn t_leave_drag() -> P;
         fn t_drag(_: P, _: i32, _: i32, _: i32, _: *const u8, _: usize, _: *const u8, _: usize, _: *mut i32); fn t_group(_: P, _: i32, _: i32); fn t_tool_button(_: P, _: i32) -> P;
         fn t_visual(_: P, _: P) -> P; fn t_scroll_y(_: P) -> i32; fn t_history(_: P, _: i32) -> i32; fn t_lifecycle(_: P) -> i32; fn t_actions(_: P) -> P; fn t_trigger(_: P, _: i32); fn t_popup_menu() -> P;
-        fn t_handle(_: P, _: i32) -> P; fn t_tree(_: P) -> P; fn t_tree_info(_: P) -> P; fn t_loading(_: P) -> i32; fn t_setup(); fn t_props(_: P) -> P; fn t_item_clicked(_: P, _: i32); 
+        fn t_handle(_: P, _: i32) -> P; fn t_tree(_: P) -> P; fn t_tree_info(_: P) -> P; fn t_setup(); fn t_props(_: P) -> P; fn t_item_clicked(_: P, _: i32); 
     }
     pub fn send(o: &QObject, e: P) { if alive(o.0) { unsafe { t_send(o.0, e) } } }
     pub fn flush_deletes() { unsafe { t_flush() } }
@@ -58,7 +60,7 @@ pub(crate) fn no_brush(p: &QPainter) { p.setBrush_BrushStyle(Qt::BrushStyle::NoB
     /// Pozycje drzewa z góry na dół (dwa poziomy); `tree_info` – „1|podpowiedź”, gdy rozwinięta.
     pub fn tree_items(t: &QTreeWidget) -> Vec<QTreeWidgetItem> { take_list(unsafe { t_tree(t.0) }).into_iter().map(QTreeWidgetItem).collect() }
     pub fn tree_info(i: &QTreeWidgetItem) -> (bool, String) { let s = take_str(unsafe { t_tree_info(i.0) }); (s.starts_with('1'), s[2..].into()) }
-    pub fn loading(p: &QWebEnginePage) -> bool { alive(p.0) && unsafe { t_loading(p.0) != 0 } }
+    pub fn loading(p: &QWebEnginePage) -> bool { super::page_loading(p) }
     /// Kursor w polach bez migania.
     pub fn setup() { unsafe { t_setup() } }
     pub fn item_clicked(l: &QListWidget, i: i64) { unsafe { t_item_clicked(l.0, i as i32) } }

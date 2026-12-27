@@ -161,4 +161,4 @@ pub fn dark_for(url: &str) -> bool { let d = txt::DARK(); d.get("on").truthy() &
 pub fn set_dark(on: bool, except: &[String]) { let d = txt::DARK().d(); d.set("on", on); d.set("except", except.to_vec()); for p in luna_pages() { p.apply_dark(None); } }
 
 /// Tryb skupienia: true – powiadomienie ma czekać (i zostało doliczone).
-pub(crate) fn held_by_focus() -> bool { let on = focus_active(); if on { let f = txt::FOCUS().d(); f.set("held", f.get("held").i() + 1); } on }
+pub(crate) fn held_by_focus() -> bool { let on = focus_active() || luna_base::curtain_down(); if on { let f = txt::FOCUS().d(); f.set("held", f.get("held").i() + 1); } on }

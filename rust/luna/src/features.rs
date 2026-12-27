@@ -5,15 +5,17 @@ impl Browser {
     pub fn update_engine_ui(&self) {
         let (u, cur) = (&self.ui, current_engine()); let eng = txt::ENGINES().d(); u.chip.setText(&cur); u.chip.setIcon(&mini_icon(&cur, &eng.get(&cur).s())); u.address.setPlaceholderText("Szukaj lub wpisz adres");
         let m = u.chip.menu(); m.clear(); self.engine_items(&m, &cur); u.chip.adjustSize();
-        u.address.setTextMargins(0, 0, if u.chip.isVisibleTo(u.address) { u.chip.sizeHint().width() + 12 } else { 0 }, 0);
+        self.fit_chips();
     }
+    /// Tekst adresu kończy się przed znacznikami po prawej.
+    pub fn fit_chips(&self) { let u = &self.ui; let w: i64 = [u.consent, u.curtain, u.chip].iter().filter(|c| c.isVisibleTo(u.address)).map(|c| c.sizeHint().width() + 6).sum(); u.address.setTextMargins(0, 0, if w > 0 { w + 6 } else { 0 }, 0); }
     pub fn engine_items(&self, m: &QMenu, cur: &str) {
         for (n, url) in txt::ENGINES().d().items() { let a = m.addAction_Icon_s(&mini_icon(&n, &url.s()), &n); a.setCheckable(true); a.setChecked(*n == *cur); let me = self; a.on_triggered(bind!(me, |_c| { let n = n.clone(); me.later(0, move |me| me.store.set_engine(&n)); })); }
     }
     pub fn ui_refresh(&self) { self.update_engine_ui(); self.update_star(); }
     pub fn setup_shortcuts(&self) {
         type F = fn(&Browser);
-        let defs: [(&str, F); 50] = [("Ctrl+Shift+H", |b| b.toggle_shelf()), ("Ctrl+T", |b| { b.new_tab_here(); }), ("Ctrl+W", |b| if let Some(t) = b.cur() { b.close_tab(&t, true) }), ("F5", |b| b.reload_current()), ("Ctrl+R", |b| b.reload_current()), ("Ctrl+Tab", |b| b.cycle_tab(1)), ("Ctrl+Shift+Tab", |b| b.cycle_tab(-1)),
+        let defs: [(&str, F); 51] = [("Ctrl+Alt+K", |b| b.toggle_curtain()), ("Ctrl+Shift+H", |b| b.toggle_shelf()), ("Ctrl+T", |b| { b.new_tab_here(); }), ("Ctrl+W", |b| if let Some(t) = b.cur() { b.close_tab(&t, true) }), ("F5", |b| b.reload_current()), ("Ctrl+R", |b| b.reload_current()), ("Ctrl+Tab", |b| b.cycle_tab(1)), ("Ctrl+Shift+Tab", |b| b.cycle_tab(-1)),
             ("Ctrl+Backtab", |b| b.cycle_tab(-1)), ("Ctrl+PgDown", |b| b.cycle_tab(1)), ("Ctrl+PgUp", |b| b.cycle_tab(-1)), ("Ctrl+J", |b| b.toggle_assistant()), ("Ctrl+,", |b| b.open_settings("")), ("Ctrl+\\", |b| b.split_current()), ("F9", |b| b.toggle_reader()), ("Ctrl+Alt+R", |b| b.toggle_reader()),
             ("Ctrl+Shift+T", |b| b.restore_closed(None)), ("Ctrl+Shift+L", |b| b.translate_page()), ("Ctrl+Shift+K", |b| b.toggle_webapps()), ("Ctrl+K", |b| b.palette()), ("Ctrl+Shift+B", |b| b.show_bookmarks()), ("Ctrl+Shift+X", |b| b.image_search()), ("Ctrl+Shift+O", |b| b.read_later_add()),
             ("Ctrl+Shift+Space", |b| b.search_tabs()), ("Shift+Esc", |b| b.task_manager()), ("Ctrl+Shift+S", |b| b.screenshot("region")), ("Ctrl+Shift+P", |b| b.pip()), ("Ctrl+Shift+G", |b| b.group_dialog(b.cur().as_ref())), ("Ctrl+Shift+A", |b| b.toggle_tab_popup()), ("Ctrl+N", |b| { b.new_window(false); }),
@@ -42,7 +44,7 @@ impl Browser {
     /// pierwszeństwo. Zwraca strony paneli, które mogą być rozwinięte.
     pub fn update_sidebars(&self, prefer: Option<&str>) -> Vec<String> {
         const MIN_CENTER: i64 = 480; const HARD_CENTER: i64 = 300;   // minimalna szerokość środka (px) przy automatycznym zwijaniu paneli
-        let host = self.host(); let both = [host.left.clone(), host.right.clone()]; let ok = (self.cur().is_some_and(|t| t.on_home()) || self.feature("everywhere") || self.s.force_widgets.get()) && !self.focusing();   // tryb skupienia: bez paneli z widgetami
+        let host = self.host(); let both = [host.left.clone(), host.right.clone()]; let ok = (self.cur().is_some_and(|t| t.on_home()) || self.feature("everywhere") || self.s.force_widgets.get()) && !self.focusing() && !curtain_down();   // tryb skupienia: bez paneli z widgetami
         let sbs: Vec<Sidebar> = both.iter().filter(|s| self.feature(&s.side) && ok && s.has_widgets()).cloned().collect(); for s in &both { s.w.setVisible(sbs.contains(s)); }
         let side = [self.ai(), self.apps()].into_iter().find(|p| p.w.isVisible()); if let Some(p) = &side { p.w.setFixedWidth(self.side_w()); }   // panel asystenta / aplikacji też się dopasowuje do szerokości okna
         let total = self.w.width() - 12 - side.map_or(0, |p| p.w.width()); let rails = sbs.len() as i64 * SIDEBAR_RAIL; let mut cap = (total - rails - MIN_CENTER).div_euclid(SIDEBAR_W).max(0);
@@ -158,7 +160,13 @@ impl Browser {
         if !self.feature("webapps") { return; } let (p, o) = (self.apps(), self.ai()); let show = !p.w.isVisible(); if show && o.w.isVisible() { return self.switch_side_panel("webapps", 0); }
         self.slide(1, show); self.ui.apps.setIcon(&glyph(if show { "chatfill" } else { "chat" })); if show { self.fill_panel(&p); } self.update_sidebars_soon();
     }
-    pub fn side_w(&self) -> i64 { ((self.w.width() as f64 * 0.27) as i64).clamp(320, 440) }   // jak w filmie: ~27% szerokości okna
+    /// Szerokość panelu bocznego: ustawiona przeciągnięciem krawędzi albo ~27% okna (jak w filmie).
+    pub fn side_w(&self) -> i64 { let all = self.w.width(); match self.store.settings.get("side_panel_w").int() { Some(w) if w > 0 => w.clamp(320, (all * 55 / 100).clamp(320, 900)), _ => ((all as f64 * 0.27) as i64).clamp(320, 440) } }
+    /// Przeciąganie krawędzi panelu; 0 – zwykła szerokość.
+    pub fn side_width(&self, px: i64, done: bool) {
+        let s = &self.store.settings; if px <= 0 { s.pop("side_panel_w"); } else { s.set("side_panel_w", px.clamp(320, 900)); let w = self.side_w(); s.set("side_panel_w", w); }
+        for p in [self.ai(), self.apps()] { if p.w.isVisible() { p.w.setFixedWidth(self.side_w()); } } if done { self.store.save_soon(); self.update_sidebars_soon(); }
+    }
     /// Przełącznik „Asystent AI | Komunikatory”: drugi panel pojawia się w tym samym miejscu (bez zwijania).
     pub fn switch_side_panel(&self, to: &str, from: i64) {
         let ai = to == "assistant"; let (new, old) = if ai { (self.ai(), self.apps()) } else { (self.apps(), self.ai()) }; if !self.feature(if ai { "assistant" } else { "webapps" }) { return; }
@@ -198,7 +206,7 @@ impl Browser {
     /// zalogowany. true – link przejęty.
     pub fn ai_login_link(&self, url: &str) -> bool {
         let q = QUrl::new_s(&if url.contains("://") { url.to_owned() } else { format!("https://{url}") }); let (h, p) = (q.host().to_lowercase(), q.path());
-        if !self.feature("assistant") || !["claude.ai", "claude.com"].iter().any(|d| (h == *d || h.ends_with(&format!(".{d}"))) && p.starts_with("/magic-link")) { return false; }
+        if !self.feature("assistant") || !["claude.ai", "claude.com"].iter().any(|d| (h == *d || h.ends_with(&format!(".{d}"))) && p.starts_with("/magic-link")) || !luna_secure::ai::ai_active(&self.store.settings).iter().any(|n| n == "Claude") { return false; }
         if !self.ai().w.isVisible() { self.toggle_assistant(); } self.ai().open_in_panel(&q.toString()); self.notice().info("Link logowania otwarty w panelu AI – sesja zostanie zapamiętana.", 5000, "key"); true
     }
     pub fn open_url_new_tab(&self, url: &str, container: &str) {

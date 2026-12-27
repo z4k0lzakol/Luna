@@ -1,4 +1,4 @@
-//! Strony ustawień: dziesięć działów. Najczęstsze opcje od razu, rzadsze pod „Więcej opcji”.
+//! Strony ustawień. Najczęstsze opcje od razu, rzadsze pod „Więcej opcji”.
 use crate::{backup::BackupDialog, extras, hooks::*, import::ImportDialog, kit::*, moon::moon_section, problem::ProblemDialog, settings::{SettingsDialog, part}, tour::LunaTour};
 use luna_base::{Located, country, country_name, language, open_location_settings, system_languages, COUNTRIES, current_engine, is_default_browser, make_default_browser, odm, py_to_int, txt};
 use luna_core::{qt::*, *};
@@ -20,7 +20,8 @@ const SHORT: &[(&str, &str, &str)] = &[
     ("passwords", "Zapisuj hasła", "Luna pyta po zalogowaniu i sama wypełnia formularz."), ("autofill", "Karty, adresy i formularze", "Luna pyta, czy zapisać. Kodu CVC nigdy nie zapisuje."), ("otp_offer", "Podpowiadaj kody 2FA", "Gdy strona prosi o kod, a jej klucz jest w sejfie."),
     ("shelf", "Półka", "Odłóż obraz, tekst, link albo plik na bok i wyjmij na innej stronie."), ("board", "Tablica", "Obrazy, cytaty i notatki na jeden temat."), ("page_notes", "Notatki do stron", "Krótka notatka przypięta do strony."), ("text_rescue", "Ratunek tekstu", "Dłuższy wpis z formularza nie przepada. Zaszyfrowany, znika po 24 godzinach."),
     ("watch", "Obserwowanie stron", "Luna da znać, gdy zmieni się cena, termin albo ocena."), ("page_map", "Mapa strony", "Nagłówki i zakreślenia przy prawej krawędzi."), ("mixer", "Mikser", "Osobna głośność każdej karty."), ("trail", "Szlak", "Droga między stronami jako gwiazdozbiór."), ("tide", "Przypływ", "Dzienny limit czasu dla wybranych stron."),
-    ("assistant", "Asystent AI", "Panel z ChatGPT, Claude, Gemini i DeepSeek (Ctrl+J)."), ("webapps", "Komunikatory", "WhatsApp, Messenger i inne strony w panelu z boku (Ctrl+Shift+K)."), ("year", "Rok w Lunie", "Podsumowanie roku i miesięcy, liczone tylko na tym komputerze."), ("focus_pomodoro", "Pomodoro włącza skupienie", "Start pracy w widgecie chowa karty, panele i powiadomienia."),
+    ("assistant", "Asystent AI", "Asystent obok przeglądanej strony. Skrót: Ctrl+J."), ("webapps", "Komunikatory", "WhatsApp, Messenger i inne strony w panelu z boku (Ctrl+Shift+K)."), ("year", "Rok w Lunie", "Podsumowanie roku i miesięcy, liczone tylko na tym komputerze."), ("your_night", "Twoja noc", "Księżyc z wybranego dnia i plakat do zapisania."), ("curtain", "Kurtyna", "Chowa resztę kart i powiadomienia, gdy udostępniasz ekran. Skrót: Ctrl+Alt+K."), ("consent", "Ciasteczka bez pytania", "Luna sama odmawia zgody na reklamy i śledzenie. Nigdy jej nie udziela."),
+    ("live_tiles", "Żywe kafelki", "Kawałek strony na ekranie głównym, zawsze świeży."), ("recall", "Szukanie w treści stron", "Znajdź przeczytaną stronę po kilku słowach. Tekst zostaje zaszyfrowany na tym komputerze."), ("focus_pomodoro", "Pomodoro włącza skupienie", "Start pracy w widgecie chowa karty, panele i powiadomienia."),
     ("shortcuts", "Skróty i gesty", "Wyłącz, jeśli przeszkadzają innym programom.")];
 
 /// Wiersz przełącznika funkcji.
@@ -28,7 +29,7 @@ pub(crate) fn feature_row(dlg: &SettingsDialog, id: &str) -> QWidget {
     let f = txt::FEATURES().get(id); let (st, k) = (dlg.store.clone(), id.to_owned()); let (name, long) = (f.at(0).s(), f.at(1).s()); let (t, d) = SHORT.iter().find(|x| x.0 == id).map_or((&name[..], &long[..]), |x| (x.1, x.2));
     let r = switch_row(t, d, dlg.store.feature(id), move |v| st.set_feature(&k, v)); if long != d { r.setToolTip(&format!("<p>{long}</p>")); set_attr(&r, "_szukaj", format!("{name} {long}")); } r
 }
-fn feats(dlg: &SettingsDialog, l: &QVBoxLayout, ids: &[&str]) { for id in ids { if *id != "battery_saver" || has_battery() { add_row(l, feature_row(dlg, id)); } } }   // stacjonarny – bez baterii
+pub(crate) fn feats(dlg: &SettingsDialog, l: &QVBoxLayout, ids: &[&str]) { for id in ids { if *id != "battery_saver" || has_battery() { add_row(l, feature_row(dlg, id)); } } }   // stacjonarny – bez baterii
 fn finish(w: QWidget, l: QVBoxLayout) -> SmoothScroll { l.addStretch_i(1); scroll_page(&w) }
 /// Zamyka ustawienia, a potem otwiera inne okno.
 fn then(dlg: &SettingsDialog, f: impl Fn(&Br) + 'static) -> impl Fn() + 'static { let (w, b, f) = (dlg.w, dlg.browser.clone(), Rc::new(f)); move || { w.accept(); let (b, f) = (b.clone(), f.clone()); single_shot(120, move || if alive(b.window().0) { f(&b); }); } }
@@ -109,18 +110,24 @@ pub(crate) fn page_search(dlg: &SettingsDialog) -> SmoothScroll {
     let (w, l) = page_box("Wyszukiwanie", "Wyszukiwarka i podpowiedzi w pasku adresu."); let st = dlg.store.clone();
     let c = QComboBox::new(); for (n, url) in txt::ENGINES().d().items() { c.addItem_Icon_s_v(&mini_icon(&n, &url.s()), &n, &n[..].into()); } c.setCurrentIndex(c.findData(&current_engine()[..].into()).max(0));
     c.on_currentIndexChanged(move |_| st.set_engine(&V::from(c.currentData()).s()));
-    section(&l, "Pasek adresu", ""); add_row(&l, row("Wyszukiwarka", "Używana w pasku adresu i na ekranie głównym.", in_column(c))); feats(dlg, &l, &["suggest", "suggest_inline", "suggest_net", "app_keywords"]); finish(w, l)
+    section(&l, "Pasek adresu", ""); add_row(&l, row("Wyszukiwarka", "Używana w pasku adresu i na ekranie głównym.", in_column(c))); feats(dlg, &l, &["suggest", "suggest_inline", "suggest_net", "app_keywords"]); section(&l, "Przeczytane strony", ""); feats(dlg, &l, &["recall"]); recall_row(dlg, &l); finish(w, l)
+}
+/// Ile tekstu stron Luna pamięta i przycisk, który go usuwa.
+fn recall_row(dlg: &SettingsDialog, l: &QVBoxLayout) {
+    let m = luna_secure::recall::reads(); let text = move || { let n = m.len() as i64; if n == 0 { "Nic nie jest zapamiętane. Banki, poczta, rozmowy i karty prywatne są zawsze pomijane.".to_owned() } else { format!("{n} {}, {:.1} MB. Banki, poczta, rozmowy i karty prywatne są zawsze pomijane.", odm(n, "strona", "strony", "stron"), (m.bytes() as f64 / 1_048_576.0).max(0.1)).replacen('.', ",", 1) } };
+    let b = QPushButton::new_s("Wyczyść…"); let r = row("Zapamiętany tekst", &text(), b); add_row(l, r); let d = row_desc(&r); b.setEnabled(!luna_secure::recall::reads().is_empty()); let w = dlg.w;
+    b.on_clicked(move |_| if luna_confirm(w, "Wyczyścić zapamiętany tekst stron?", "Luna zapomni treść przeczytanych stron. Historia i zakładki zostaną. Tej operacji nie można cofnąć.", "Wyczyść", "trash") { luna_secure::recall::reads().clear(); d.setText(&text()); b.setEnabled(false); });
 }
 
 pub(crate) fn page_extras(dlg: &SettingsDialog) -> SmoothScroll {
     let (w, l) = page_box("Dodatki", "Włącz tylko to, czego używasz. Wyłączone dodatki niczego nie wczytują.");
-    section(&l, "Zbieranie i notowanie", ""); feats(dlg, &l, &["shelf", "board", "page_notes", "text_rescue"]); section(&l, "Strony i dźwięk", ""); feats(dlg, &l, &["watch", "page_map", "mixer", "trail"]);
-    section(&l, "Panele z boku", ""); feats(dlg, &l, &["assistant", "webapps"]); section(&l, "Limit czasu", ""); feats(dlg, &l, &["tide"]); extras::tide_rows(dlg, &l);
-    more(&l, "Więcej opcji", |l| { feats(dlg, l, &["year", "focus_pomodoro"]); let all = txt::FEATURES().d().keys(); for id in all.iter().filter(|f| !PLACED.contains(&&f[..])) { add_row(l, feature_row(dlg, id)); } }); finish(w, l)
+    section(&l, "Zbieranie i notowanie", ""); feats(dlg, &l, &["shelf", "board", "page_notes", "text_rescue"]); section(&l, "Strony i dźwięk", ""); feats(dlg, &l, &["watch", "live_tiles", "page_map", "mixer", "curtain", "trail"]);
+    section(&l, "Panele z boku", ""); let d = dlg.clone(); add_row(&l, row("Asystent AI", "Wybór asystentów, ich kolejność i LunaAI na Twoim kluczu API.", push("Ustaw…", bind!(d, | | d.show_page("ai"))))); feats(dlg, &l, &["webapps"]); section(&l, "Limit czasu", ""); feats(dlg, &l, &["tide"]); extras::tide_rows(dlg, &l);
+    more(&l, "Więcej opcji", |l| { feats(dlg, l, &["year", "your_night", "focus_pomodoro"]); let all = txt::FEATURES().d().keys(); for id in all.iter().filter(|f| !PLACED.contains(&&f[..])) { add_row(l, feature_row(dlg, id)); } }); finish(w, l)
 }
 /// Funkcje, które mają już swoje miejsce; nowa funkcja spoza listy sama trafi do „Dodatki → Więcej opcji”.
 const PLACED: &[&str] = &["restore_tabs", "translate_offer", "spellcheck", "whats_new", "dark_pages", "night_light", "calm", "left", "right", "sidebars_start_hidden", "everywhere", "markets", "animations", "window_animations", "ui_sounds", "vertical_tabs", "tab_preview", "tab_drag_split", "later_tabs", "workspaces", "sleep_tabs", "battery_saver",
-    "instant_back", "link_peek", "suggest", "suggest_inline", "suggest_net", "app_keywords", "adblock", "sponsorblock", "login_guard", "privacy_report", "history_thumbs", "passwords", "autofill", "otp_offer", "shelf", "board", "page_notes", "text_rescue", "watch", "page_map", "mixer", "trail", "tide", "assistant", "webapps", "year", "focus_pomodoro", "shortcuts", "updates", "auto_update"];
+    "instant_back", "link_peek", "suggest", "suggest_inline", "suggest_net", "app_keywords", "adblock", "sponsorblock", "login_guard", "privacy_report", "history_thumbs", "passwords", "autofill", "otp_offer", "shelf", "board", "page_notes", "text_rescue", "watch", "page_map", "mixer", "trail", "tide", "assistant", "webapps", "year", "your_night", "curtain", "consent", "live_tiles", "recall", "focus_pomodoro", "shortcuts", "updates", "auto_update"];
 
 pub(crate) fn page_devices(dlg: &SettingsDialog) -> SmoothScroll {
     let (w, l) = page_box("Urządzenia", "Telefon, inne komputery i synchronizacja."); for id in ["devices", "sync"] { if let Some(p) = part(dlg, id) { l.addWidget(p); } } finish(w, l)
@@ -182,7 +189,7 @@ mod t {
     /// Każda funkcja ma miejsce w ustawieniach, a każdy krótki opis odpowiada istniejącej funkcji.
     #[test] fn nic_nie_zginelo() {
         let all = txt::FEATURES().d(); for f in all.keys() { assert!(PLACED.contains(&&f[..]), "{f} bez miejsca"); } for f in PLACED { assert!(all.has(f), "{f} nie istnieje"); }
-        for s in SHORT { assert!(all.has(s.0), "{}", s.0); } let src = include_str!("pages.rs"); let src = &src[..src.find("const PLACED").unwrap()].to_owned(); let rest = [&src[src.find("pub(crate) fn page_general").unwrap()..], include_str!("extras.rs"), include_str!("privacy.rs"), include_str!("passwords.rs"), &include_str!("pages.rs")[include_str!("pages.rs").find("type Keys").unwrap()..include_str!("pages.rs").find("#[cfg(test)]").unwrap()]].concat();
+        for s in SHORT { assert!(all.has(s.0), "{}", s.0); } let src = include_str!("pages.rs"); let src = &src[..src.find("const PLACED").unwrap()].to_owned(); let rest = [&src[src.find("pub(crate) fn page_general").unwrap()..], include_str!("extras.rs"), include_str!("ai.rs"), include_str!("privacy.rs"), include_str!("passwords.rs"), &include_str!("pages.rs")[include_str!("pages.rs").find("type Keys").unwrap()..include_str!("pages.rs").find("#[cfg(test)]").unwrap()]].concat();
         for f in PLACED.iter().filter(|f| !["updates", "auto_update"].contains(f)) { assert!(rest.contains(&format!("\"{f}\"")), "{f} nie jest na żadnej stronie"); }
     }
 }

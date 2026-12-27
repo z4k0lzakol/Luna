@@ -64,6 +64,8 @@ pub trait TabBrowser: HomeBrowser + PageBrowser {
     fn on_draft(&self, v: &WebView, d: &Dict);
     /// Strona zaczęła albo skończyła używać mikrofonu (Mikser przycisza wtedy inne karty).
     fn on_call(&self, _v: &WebView, _on: bool) {}
+    /// Wiadomość strony dla nowszych funkcji; `k` – rodzaj.
+    fn on_extra(&self, _v: &WebView, _d: &Dict) {}
     fn on_reader(&self, v: &WebView, d: &Dict);
     /// `peek(adres, kontener)`: podgląd linku.
     fn peek(&self, url: &str, container: &str);
@@ -92,10 +94,25 @@ pub trait TabBrowser: HomeBrowser + PageBrowser {
     // --- panel AI i aplikacji, „Do przeczytania” ---
     /// `switch_side_panel("assistant"|"webapps", poprzedni)`: po pokazaniu nowego panelu wywołaj jego `switch.slide_in(poprzedni)`.
     fn switch_side_panel(&self, to: &str, from: i64);
+    /// Zamyka otwarty panel boczny.
+    fn close_side_panel(&self) {}
+    /// Szerokość panelu bocznego podczas przeciągania krawędzi (`done` – puszczona); 0 – zwykła, zależna od okna.
+    fn side_width(&self, _px: i64, _done: bool) {}
+    /// Nieprzeczytane wiadomości w panelu komunikatorów (kropka na przełączniku obu paneli).
+    fn apps_unread(&self) -> i64 { 0 }
+    fn apps_unread_changed(&self) {}
     /// `ai_ask("summary"|"ask"|"compare")`
     fn ai_ask(&self, mode: &str);
     /// `open_read_later(wpis, offline)`; `HomeBrowser::open_read_later(wpis)` = to samo z offline=false.
     fn open_read_later_as(&self, it: &Dict, offline: bool);
+
+    // --- LunaAI ---
+    /// Otwiera ustawienia na danej stronie.
+    fn show_settings(&self, _page: &str) {}
+    /// Narzędzia dla modelu (puste – LunaAI tylko rozmawia).
+    fn ai_tools(&self) -> Vec<luna_secure::talk::Tool> { vec![] }
+    /// Wykonuje jedno narzędzie; `c.done` woła dokładnie raz.
+    fn ai_run(&self, _call: &luna_secure::talk::Call, c: Ctx) { (c.done)(Done { out: "Brak narzędzi.".into(), bad: true, ..Done::default() }); }
 
     // --- gotowe ---
     /// `cur()` jako karta.

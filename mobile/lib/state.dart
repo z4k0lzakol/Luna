@@ -353,8 +353,8 @@ class LunaState extends ChangeNotifier {
   }
 
   /// Kolejna / poprzednia karta (przesunięcie paska w bok).
-  void step(int d) {
-    final list = current.private ? privateTabs : openTabs;
+  void step(int d, [Set<String> skip = const {}]) {
+    final list = [for (final t in current.private ? privateTabs : openTabs) if (!skip.contains(t.id)) t];
     final i = list.indexWhere((t) => t.id == currentId);
     if (i < 0 || list.length < 2) return;
     currentId = list[(i + d) % list.length].id;

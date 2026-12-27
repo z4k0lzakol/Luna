@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../plus.dart';
 import '../state.dart';
 import '../ui/common.dart';
 import '../update.dart' show messengerKey;
@@ -370,17 +371,10 @@ class LinkManager extends LinkHandler with ChangeNotifier {
 
   void _say(String text, {SnackBarAction? action, bool long = false}) {
     final m = messengerKey.currentState;
-    if (m == null) return;
+    if (m == null || Plus.i.hold()) return;
     m
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        content: Text(text, style: const TextStyle(color: C.text)),
-        action: action,
-        backgroundColor: const Color(0xFF1C1C1C),
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: C.border2)),
-        duration: Duration(milliseconds: long ? 8000 : 3000),
-      ));
+      ..showSnackBar(lunaSnack(text, action: action, ms: long ? 8000 : 3000));
   }
 }
 

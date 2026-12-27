@@ -693,16 +693,35 @@ class _CityPickerState extends State<_CityPicker> {
   String _error = '';
   Timer? _deb;
 
+  /// Numer ostatniego pytania – spóźniona odpowiedź na wcześniejszy tekst nie podmienia nowszej.
+  int _ask = 0;
+
+  /// Dlaczego lista jest pusta: nie ma takiej miejscowości albo nie ma sieci.
+  String _none = '';
+
   void _search(String q) {
     _deb?.cancel();
+    q = q.trim();
+    final n = ++_ask;
+    if (q.length < 2) {
+      return setState(() {
+        _res = [];
+        _none = '';
+        _busy = false;
+      });
+    }
     _deb = Timer(const Duration(milliseconds: 350), () async {
-      if (q.trim().length < 2) return;
       setState(() => _busy = true);
+      List<Map<String, dynamic>>? r;
       try {
-        final r = await Weather.searchCity(q.trim(), languageOf(widget.s));
-        if (mounted) setState(() => _res = r);
+        r = await Weather.searchCity(q, languageOf(widget.s));
       } catch (_) {}
-      if (mounted) setState(() => _busy = false);
+      if (!mounted || n != _ask) return;
+      setState(() {
+        _busy = false;
+        _res = r ?? [];
+        _none = r == null ? 'Brak połączenia. Sprawdź internet i spróbuj jeszcze raz.' : r.isEmpty ? 'Nic nie znaleziono. Sprawdź nazwę miejscowości.' : '';
+      });
     });
   }
 
@@ -753,6 +772,7 @@ class _CityPickerState extends State<_CityPicker> {
               onTap: _busy ? null : (_denied ? LunaSystem.openAppSettings : _mine)),
           Expanded(
             child: ListView(children: [
+              if (_none.isNotEmpty) Padding(padding: const EdgeInsets.all(24), child: Text(_none, textAlign: TextAlign.center, style: const TextStyle(color: C.muted))),
               for (final r in _res)
                 ListTile(
                   title: Text(r['name'] as String),

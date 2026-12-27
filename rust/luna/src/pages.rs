@@ -149,23 +149,29 @@ impl Browser {
         let Some(v) = self.web() else { return };
         match mode {
             "visible" => self.shot_done(&v.w.grab()), "region" => self.pick_region(&v, |b, p| b.shot_done(&p)),
-            _ => { let (me, v2) = (self, v.clone()); safe_js_cb(&v.w, "JSON.stringify([document.documentElement.scrollHeight, window.innerHeight, window.scrollY])", bind!(me, |r| if v2.exists() { me.full_shot(&v2, &json(&r)) })); }
+            _ => { let (me, v2) = (self, v.clone()); safe_js_cb(&v.w, SHOT_SIZE_JS, bind!(me, |r| if v2.exists() { me.full_shot(&v2, &json(&r)) })); }
         }
     }
     fn full_shot(&self, v: &WebView, r: &V) {
-        let (total, inner) = (r.at(0).i(), r.at(1).i()); if r.l().len() != 3 || total <= inner + 2 { return self.shot_done(&v.w.grab()); }
+        if r.l().len() != 3 || r.at(0).i() <= r.at(1).i() + 2 { return self.shot_done(&v.w.grab()); }
+        // pasek z komunikatem zmniejsza stronę, więc wysokość kadru mierzymy dopiero, gdy już stoi
+        self.notice().info("Robię zrzut całej strony…", 20000, "copy"); let v = v.clone();
+        self.later(200, move |b| { if !v.exists() { return; } let (me, v2) = (b.clone(), v.clone()); safe_js_cb(&v.w, SHOT_SIZE_JS, bind!(me, |r| if v2.exists() { me.shot_start(&v2, &json(&r)) })); });
+    }
+    fn shot_start(&self, v: &WebView, r: &V) {
+        let (total, inner) = (r.at(0).i(), r.at(1).i()); if r.l().len() != 3 || inner <= 0 { return self.shot_done(&v.w.grab()); }
         let k = v.w.height() as f64 / inner.max(1) as f64; let total = total.min((20000.0 / k) as i64); let d = v.w.grab().devicePixelRatio();   // k: piksele widoku na piksel CSS (powiększenie strony)
         let img = QImage::new_i_i_Format((v.w.width() as f64 * d) as i64, (total as f64 * k * d) as i64, QImageE::Format::Format_ARGB32_Premultiplied); img.fill_Color(&col("#111111"));
-        self.notice().info("Robię zrzut całej strony…", 20000, "copy"); self.shot_step(Rc::new(Shot { v: v.clone(), img, y: Cell::new(0), k, dpr: d, total, inner, y0: r.at(2).text() }));
+        luna_page::map_hide(v, true); self.shot_step(Rc::new(Shot { v: v.clone(), img, y: Cell::new(0), k, dpr: d, total, inner, y0: r.at(2).text() }));
     }
     fn shot_step(&self, s: Rc<Shot>) {
         if !s.v.exists() { return; } let (me, s2) = (self, s.clone()); safe_js_cb(&s.v.w, &format!("window.scrollTo({{top:{}, behavior:'instant'}}); window.scrollY", s.y.get()), bind!(me, |sy| { let (s, y) = (s2.clone(), sy.f()); me.later(260, move |b| b.shot_grab(&s, y)); }));
     }
     fn shot_grab(&self, s: &Rc<Shot>, sy: f64) {
-        let v = &s.v; if !v.exists() { return; } let pm = v.w.grab(); { let p = Pt::on(&s.img); p.drawImage_i_i_Image(0, (sy * s.k * s.dpr) as i64, &pm.toImage()); } let js = |x: &str| safe_js(&v.w, x);
+        let v = &s.v; if !v.exists() { return; } let i = page_image(v); { let p = Pt::on(&s.img); p.drawImage_i_i_Image(0, (sy * s.k * s.dpr).round() as i64, &i); } let js = |x: &str| safe_js(&v.w, x);
         if s.y.get() == 0 { js(&txt::SHOT_FIXED_JS.replace("%ON%", "true")); }
         if sy + s.inner as f64 >= s.total as f64 || s.y.get() > s.total {
-            js(&txt::SHOT_FIXED_JS.replace("%ON%", "false")); js(&format!("window.scrollTo({{top:{}, behavior:'instant'}})", s.y0)); let out = QPixmap::fromImage(&s.img); out.setDevicePixelRatio(s.dpr); return self.shot_done(&out);
+            js(&txt::SHOT_FIXED_JS.replace("%ON%", "false")); luna_page::map_hide(v, false); js(&format!("window.scrollTo({{top:{}, behavior:'instant'}})", s.y0)); let out = QPixmap::fromImage(&s.img); out.setDevicePixelRatio(s.dpr); return self.shot_done(&out);
         }
         s.y.set(s.y.get() + s.inner); self.shot_step(s.clone());
     }
@@ -194,7 +200,7 @@ impl Browser {
         }));
     }
     pub fn lens_url(&self, url: &str) { self.open_url_new_tab(&format!("https://lens.google.com/uploadbyurl?hl={}&url={}", language(), quote(url, "")), ""); }
-    pub fn ai_image(&self, pm: &QPixmap) { if self.feature("assistant") { self.ai_send("", false, Some(pm)); } else { self.notice().info("Asystent AI jest wyłączony (Ustawienia → Dodatki).", 4000, "assistant"); } }
+    pub fn ai_image(&self, pm: &QPixmap) { if self.feature("assistant") { self.ai_send("", "", false, Some(pm)); } else { self.notice().info("Asystent AI jest wyłączony (Ustawienia → Asystent AI).", 4000, "assistant"); } }
     /// Kopiuje obraz spod kursora (menu strony) i przekazuje go dalej, gdy trafi do schowka.
     pub fn clip_image_then(&self, v: &WebView, f: fn(&Browser, &QPixmap)) { v.page.w.triggerAction(A::CopyImageToClipboard); self.later(150, move |b| b.clip_check(0, f)); }
     fn clip_check(&self, tries: i64, f: fn(&Browser, &QPixmap)) {
@@ -271,6 +277,12 @@ impl Browser {
     }
     pub fn view_source(&self) { if let (Some(v), Some(t)) = (self.web(), self.cur()) { let c = t.container.borrow().clone(); self.open_url_new_tab(&format!("view-source:{}", v.url()), &c); } }
     pub fn about(&self) { let me = self; let d = about_dialog(self.w, bind!(me, |u| me.open_url_new_tab(u, ""))); d.exec(); d.w.deleteLater(); }
+}
+const SHOT_SIZE_JS: &str = "JSON.stringify([document.documentElement.scrollHeight, window.innerHeight, window.scrollY])";
+/// Kadr samej strony (bez zaokrąglonych rogów okna) w pikselach ekranu: przy powiększeniu 125–200% obraz z gęstością zostałby przy sklejaniu pomniejszony.
+fn page_image(v: &WebView) -> QImage {
+    let f = v.w.focusProxy(); let same = !f.is_null() && f.width() == v.w.width() && f.height() == v.w.height();
+    let i = if same { f.grab() } else { v.w.grab() }.toImage(); i.setDevicePixelRatio(1.0); i
 }
 /// Zrzut całej strony w toku.
 struct Shot { v: WebView, img: QImage, y: Cell<i64>, k: f64, dpr: f64, total: i64, inner: i64, y0: String }

@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import '../plus.dart';
+import '../rank.dart' show Query, fold;
 import 'common.dart';
 import 'settings.dart' show SettingsCard, wordStem;
 
@@ -38,6 +40,7 @@ const menuGroups = <(String, IconData, String, List<MenuItemDef>)>[
     MenuItemDef('addBookmark', Icons.bookmark_add_outlined, 'Dodaj do zakładek', ['dodaj zakładkę']),
     MenuItemDef('later', Icons.schedule, 'Odłóż na później', ['przeczytaj']),
     MenuItemDef('reader', Icons.chrome_reader_mode_outlined, 'Tryb czytania', ['czytanie']),
+    MenuItemDef('clip', Icons.push_pin_outlined, 'Przypnij kawałek do ekranu głównego', ['żywy kafelek', 'widget', 'fragment']),
     MenuItemDef('dark', Icons.dark_mode_outlined, 'Ciemny tryb strony'),
     MenuItemDef('desktop', Icons.desktop_windows_outlined, 'Wersja na komputer', ['pełna wersja', 'desktop', 'pc']),
     MenuItemDef('copy', Icons.link, 'Kopiuj adres', ['udostępnij']),
@@ -47,9 +50,11 @@ const menuGroups = <(String, IconData, String, List<MenuItemDef>)>[
     MenuItemDef('split', Icons.horizontal_split_outlined, 'Dwie strony naraz', ['podział', 'ekran']),
     MenuItemDef('space', Icons.layers_outlined, 'Przestrzenie', ['przestrzeń']),
     MenuItemDef('focus', Icons.center_focus_strong_outlined, 'Tryb skupienia'),
+    MenuItemDef('curtain', Icons.theater_comedy_outlined, 'Kurtyna', ['schowaj karty', 'udostępnianie ekranu', 'nagrywanie']),
   ]),
   ('luna', Icons.nightlight_outlined, 'Luna i dodatki', [
     MenuItemDef('panel', Icons.auto_awesome_outlined, 'Asystent AI i komunikatory', ['czat']),
+    MenuItemDef('night', Icons.nights_stay_outlined, 'Twoja noc', ['księżyc', 'urodziny', 'plakat']),
     MenuItemDef('devices', Icons.devices_outlined, 'Połączone urządzenia', ['komputer', 'telefon', 'synchronizacja', 'parowanie']),
     MenuItemDef('sendFiles', Icons.upload_file, 'Wyślij pliki', ['localsend', 'zdjęcia', 'komputer']),
     MenuItemDef('remote', Icons.settings_remote_outlined, 'Pilot do komputera', ['film', 'sterowanie']),
@@ -81,7 +86,7 @@ class _MenuSheetState extends State<MenuSheet> {
   String _q = '', _group = '';
   late int _zoom = widget.zoom;
 
-  bool? _active(String id) => switch (id) { 'dark' => widget.dark, 'focus' => widget.focus, 'desktop' => widget.desktop, _ => null };
+  bool? _active(String id) => switch (id) { 'dark' => widget.dark, 'focus' => widget.focus, 'desktop' => widget.desktop, 'curtain' => Plus.i.curtain, _ => null };
   MenuItemDef _item(String id) => menuItems().firstWhere((m) => m.id == id);
 
   Widget _line(IconData icon, String label, VoidCallback tap, {Widget? end}) => InkWell(
@@ -132,8 +137,7 @@ class _MenuSheetState extends State<MenuSheet> {
       );
 
   List<Widget> _found() {
-    final words = _q.trim().toLowerCase().split(RegExp(r'\s+')).map(wordStem).toList();
-    final f = menuItems().where((m) => !widget.hide.contains(m.id) && words.every([m.label, ...m.keywords].join(' ').toLowerCase().contains)).toList();
+    final f = Query(_q, wordStem).pick([for (final m in menuItems()) if (!widget.hide.contains(m.id)) m], (m) => fold([m.label, ...m.keywords].join(' ')));
     return [
       if (f.isEmpty) const Padding(padding: EdgeInsets.all(16), child: Text('Nic nie znaleziono', style: TextStyle(color: C.muted))) else SettingsCard([for (final m in f) _cmd(m)]),
     ];

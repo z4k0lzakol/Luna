@@ -37,6 +37,10 @@ pub fn normalize(text: &str) -> String {
 }
 
 pub fn icon_path(url: &str) -> PathBuf { icons_dir().join(host_of(url) + ".png") }
+thread_local! { static ICONS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) }; }
+/// Zmienia się po każdym zapisie ikony strony – gotowe ikony trzymane w pamięci wiedzą wtedy, że trzeba je wczytać od nowa.
+pub fn icons_version() -> u64 { ICONS.with(|x| x.get()) }
+pub fn icon_saved() { ICONS.with(|x| x.set(x.get() + 1)) }
 
 /// Tryb skupienia: `txt::FOCUS()` = {"until": do kiedy, "held": ile powiadomień stron wstrzymano}.
 pub fn focus_active() -> bool { txt::FOCUS().get("until").f() > now() }

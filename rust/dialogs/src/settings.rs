@@ -1,5 +1,5 @@
 //! Okno ustawień i rejestr stron. Części z innych pakietów (aktualizacje, synchronizacja, urządzenia) dokłada `settings_part`.
-use crate::{hooks::*, kit::{fold, glass_in, user_data}, pages, passwords, privacy};
+use crate::{ai, hooks::*, kit::{fold, glass_in, user_data}, pages, passwords, privacy};
 use luna_base::{Store, fit_size, fit_size_frac, split_ws, strip};
 use luna_core::{qt::*, *};
 use luna_ui::*;
@@ -19,13 +19,15 @@ pub(crate) fn part(dlg: &SettingsDialog, id: &str) -> Option<QWidget> { let f = 
 fn place(id: &str) -> (&str, &str) {
     match id { "" | "features" => ("general", ""), "lock" => ("passwords", "Włącz blokadę"), "sync" => ("devices", "Synchronizuj ten komputer"), "updates" => ("about", ""), x => (x, "") }
 }
+/// Tekst do szukania w ustawieniach: „Ctrl+T” znajduje też „Ctrl + T”.
+fn look(s: &str) -> String { fold(s).replace(" + ", "+") }
 /// Rdzeń słowa bez końcówki, więc „hasło” znajduje „hasła”, a „karta” – „karty”.
 fn stem(w: &str) -> &str { if w.chars().count() > 4 { let s = w.trim_end_matches(['a', 'e', 'i', 'o', 'u', 'y']); if s.chars().count() > 2 { s } else { w } } else { w } }
 thread_local! { static PAGES: RefCell<Vec<Page>> = RefCell::new(built_in()); }
 fn built_in() -> Vec<Page> {
     let f = |id, t, icon, f: fn(&SettingsDialog) -> SmoothScroll| -> Page { (id, t, icon, Rc::new(f)) };
     vec![f("general", "Ogólne", "home", pages::page_general), f("look", "Wygląd", "moon", pages::page_look), f("tabs", "Karty", "tabs", pages::page_tabs), f("search", "Wyszukiwanie", "search", pages::page_search), f("privacy", "Prywatność", "shield", privacy::page_privacy),
-        f("passwords", "Hasła i blokada", "key", passwords::page_passwords), f("extras", "Dodatki", "puzzle", pages::page_extras), f("devices", "Urządzenia", "signal", pages::page_devices), f("keys", "Skróty", "app", pages::page_keys), f("about", "O Lunie", "help", pages::page_about)]
+        f("passwords", "Hasła i blokada", "key", passwords::page_passwords), f("extras", "Dodatki", "puzzle", pages::page_extras), f("ai", "Asystent AI", "assistant", ai::page_ai), f("devices", "Urządzenia", "signal", pages::page_devices), f("keys", "Skróty", "app", pages::page_keys), f("about", "O Lunie", "help", pages::page_about)]
 }
 /// Działy po kolei: (identyfikator, tytuł).
 pub fn settings_pages() -> Vec<(String, String)> { PAGES.with(|p| p.borrow().iter().map(|x| (x.0.into(), x.1.into())).collect()) }
@@ -34,7 +36,7 @@ pub fn settings_pages() -> Vec<(String, String)> { PAGES.with(|p| p.borrow().ite
 fn nav_icon(kind: &str) -> QIcon { let i = glyph_c(kind, "#a8a8a8"); i.addPixmap_Pixmap_Mode(&glyph_c(kind, "#f2f2f2").pixmap_i_i(44, 44), 3 /* QIcon::Selected */); i }
 
 /// Zbudowana strona: identyfikator, widżet, opcje do wyszukiwania.
-pub struct Built { id: String, w: QWidget, area: SmoothScroll, opts: Vec<Opt> }
+pub struct Built { id: String, w: QWidget, area: SmoothScroll, opts: Vec<Opt>, /** Tytuł i cały opis każdej opcji, gotowe do szukania. */ hays: Vec<(String, String)> }
 class! {
     /// Okno ustawień: lista stron po lewej, strony budowane dopiero przy pierwszym wejściu.
     pub struct SettingsDialog(QDialog) { pub store: Store, pub browser: Br, pub nav: QListWidget, pub stack: QStackedWidget, built: RefCell<Vec<Built>>,
@@ -62,6 +64,8 @@ impl SettingsDialog {
         let me = SettingsDialog::make(w, b.store(), b.clone(), nav, stack, RefCell::default(), search, found, views, empty, RefCell::default(), Cell::new(false));
         nav.on_currentRowChanged(bind!(me, |r| if r >= 0 { me.show_page(&user_data(&me.nav.item(r)).s()) })); nav.setCurrentRow(0); nav.on_itemClicked(bind!(me, |_i| me.search.setText("")));
         search.on_textChanged(bind!(me, |_t| me.find())); found.on_itemClicked(bind!(me, |i| me.open_hit(me.found.row(&i)))); found.on_itemActivated(bind!(me, |i| me.open_hit(me.found.row(&i))));
+        // kliknięte pole szukania: brakujące strony powstają po kolei w wolnych chwilach, zanim padnie pierwsza litera
+        let o = QObject::new_Object(search); o.set_eventFilter(bind!(me => false, |_o, e| { if e.type_() == 8 /* FocusIn */ { me.build_next(); } false })); search.installEventFilter(o);
         search.set_keyPressEvent(bind!(me, |e| {
             use Qt::Key::{Key_Down, Key_Enter, Key_Return, Key_Up};
             let (k, n) = (e.key(), me.found.count()); let r = me.found.currentRow();
@@ -73,7 +77,9 @@ impl SettingsDialog {
     fn page(&self, id: &str) -> Option<QWidget> {
         if let Some(p) = self.built.borrow().iter().find(|x| x.id == id).map(|x| x.w) { return Some(p); }
         let f = PAGES.with(|p| p.borrow().iter().find(|x| x.0 == id).map(|x| x.3.clone()))?; let (area, opts) = collect_options(|| f(self));
-        let w: QWidget = ***area.w; self.stack.addWidget(w); self.built.borrow_mut().push(Built { id: id.into(), w, area, opts }); Some(w)
+        let w: QWidget = ***area.w; self.stack.addWidget(w); let page = look(PAGES.with(|p| p.borrow().iter().find(|x| x.0 == id).map_or("", |x| x.1)));
+        let hays = opts.iter().map(|o| { let t = look(&o.title); let all = format!("{t} {} {page} {}", look(&o.desc), get_attr::<String>(&o.w, "_szukaj").map_or(String::new(), |x| look(&x))); (t, all) }).collect();
+        self.built.borrow_mut().push(Built { id: id.into(), w, area, opts, hays }); Some(w)
     }
     /// Otwiera dział; przyjmuje też dawne nazwy stron („sync”, „lock”, „updates”…).
     pub fn show_page(&self, id: &str) {
@@ -84,22 +90,24 @@ impl SettingsDialog {
     }
     /// Wyniki dla tekstu z pola; strony, na których jeszcze nikt nie był, powstają po kolei, bez blokowania pisania.
     fn find(&self) {
-        let text = self.search.text(); let fold = |s: &str| fold(s).replace(" + ", "+"); let q = fold(strip(&text));   // „Ctrl+T” znajduje też „Ctrl + T”
+        let q = look(strip(&self.search.text()));
         self.views.setCurrentIndex(!q.is_empty() as i64); if q.is_empty() { self.hits.borrow_mut().clear(); self.found.clear(); return; }
-        let all = split_ws(&q); let words: Vec<&str> = all.iter().map(|w| stem(w)).collect(); let mut hits: Vec<(bool, String, String, Opt)> = vec![];
+        let all = split_ws(&q); let words: Vec<&str> = all.iter().map(|w| stem(w)).collect(); let mut hits: Vec<(bool, String, String, Opt)> = vec![]; let all_built = settings_pages().iter().all(|p| self.built.borrow().iter().any(|b| b.id == p.0));
+        for typo in [false, true] { if typo && !(hits.is_empty() && all_built) { break; }   // literówki dopiero wtedy, gdy na żadnej stronie nic nie pasuje dokładnie
+        let has = |hay: &str| words.iter().zip(&all).all(|(w, full)| hay.contains(w) || typo && luna_base::near(hay, full));
         for (id, page) in settings_pages() {
             let b = self.built.borrow(); let Some(b) = b.iter().find(|b| b.id == id) else { continue };
-            for o in &b.opts { if !alive(o.w.0) { continue; } let t = fold(&o.title); let all = format!("{t} {} {} {}", fold(&o.desc), fold(&page), get_attr::<String>(&o.w, "_szukaj").map_or(String::new(), |x| fold(&x))); if words.iter().all(|w| all.contains(w)) { hits.push((!words.iter().all(|w| t.contains(w)), id.clone(), page.clone(), o.clone())); } }
-        }
+            for (o, (t, hay)) in b.opts.iter().zip(&b.hays) { if alive(o.w.0) && has(hay) { hits.push((!has(t), id.clone(), page.clone(), o.clone())); } }
+        } }
         hits.sort_by_key(|h| h.0); let row = self.found.currentRow(); self.found.clear();   // najpierw trafienia w tytule
         for (_, _, page, o) in &hits { self.found.addItem(row_item(&format!("{page}  ›  {}", o.title), Row { sub: strip(&o.desc), ..Row::default() })); }
         let ready = !self.build_next(); if !hits.is_empty() { self.found.setCurrentRow(row.clamp(0, hits.len() as i64 - 1)); } self.empty.setCurrentIndex((hits.is_empty() && ready) as i64);
         *self.hits.borrow_mut() = hits.into_iter().map(|h| (h.1, h.3)).collect();
     }
-    /// Buduje następną brakującą stronę w wolnej chwili i odświeża wyniki; false – wszystkie są gotowe.
+    /// Buduje następną brakującą stronę w wolnej chwili (najpierw rysuje się wpisana litera) i odświeża wyniki; false – wszystkie są gotowe.
     fn build_next(&self) -> bool {
         let Some(id) = settings_pages().into_iter().map(|p| p.0).find(|id| !self.built.borrow().iter().any(|b| b.id == *id)) else { return false }; let me = self.clone();
-        if !self.building.replace(true) { single_shot(0, bind!(me, | | { me.building.set(false); if !me.search.text().is_empty() { me.page(&id); me.find(); } })); } true
+        if !self.building.replace(true) { single_shot(15, bind!(me, | | { me.building.set(false); if !me.search.text().is_empty() { me.page(&id); me.find(); } else if me.search.hasFocus() { me.page(&id); me.build_next(); } })); } true
     }
     /// Otwiera stronę z wynikiem, przewija do opcji i na chwilę ją podświetla.
     fn open_hit(&self, i: i64) {
@@ -121,5 +129,5 @@ pub fn open_settings(b: &Br, page: Option<&str>) { let d = SettingsDialog::new(b
 mod t {
     use super::*;
     #[test] fn slowa() { for (a, b) in [("haslo", "hasl"), ("karty", "kart"), ("tlo", "tlo"), ("kopia", "kop"), ("ksiezyca", "ksiezyc"), ("aeiou", "aeiou")] { assert_eq!(stem(a), b); } }
-    #[test] fn dawne_strony() { let ids: Vec<_> = settings_pages().into_iter().map(|p| p.0).collect(); for x in ["", "features", "tabs", "privacy", "passwords", "lock", "sync", "devices", "look", "keys", "updates", "general", "search", "extras", "about"] { assert!(ids.iter().any(|i| i == place(x).0), "{x}"); } }
+    #[test] fn dawne_strony() { let ids: Vec<_> = settings_pages().into_iter().map(|p| p.0).collect(); for x in ["", "features", "tabs", "privacy", "passwords", "lock", "sync", "devices", "look", "keys", "updates", "general", "search", "extras", "ai", "about"] { assert!(ids.iter().any(|i| i == place(x).0), "{x}"); } }
 }

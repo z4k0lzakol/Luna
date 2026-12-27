@@ -38,7 +38,7 @@ pub const GLYPHS: &[&str] = &["back", "forward", "reload", "home", "star", "star
     "external", "copy", "close", "assistant", "assistantfill", "send", "search", "shield", "lock", "card", "key", "split", "book", "splitv", "folder", "swap", "scrollsync", "layouts", "layers",
     "moon", "sun", "dots", "volume", "mute", "up", "grid", "timer", "ruler", "text", "qr", "droplet", "package", "signal", "menu", "window", "private", "sidebar", "bookmark", "download", "shelf", "year", "board", "sliders", "trail", "waves", "lamp",
     "puzzle", "trash", "zoom", "fullscreen", "pin", "print", "cut", "paste", "select", "share", "save", "tools", "help", "exit", "play", "pause", "prev", "next", "chat", "chatfill",
-    "edit", "eye", "target"];
+    "edit", "eye", "target", "grip", "stop", "curtain", "cookie", "recall", "check"];
 /// `glyph(kind)` w domyślnym kolorze #c9c9c9.
 pub fn glyph(kind: &str) -> QIcon { glyph_c(kind, "#c9c9c9") }
 /// Ikony paska rysowane liniowo (spójna, cienka kreska).
@@ -102,6 +102,8 @@ pub fn glyph_c(kind: &str, color: &str) -> QIcon {
             ec(22., 22., 6.5);
             for i in 0..8 { let a = i as f64 * PI / 4.0; lf(22. + 11. * a.cos(), 22. + 11. * a.sin(), 22. + 15. * a.cos(), 22. + 15. * a.sin()); }
         }
+        "grip" => { fill(); for y in [13., 22., 31.] { ec(17., y, 1.3); ec(27., y, 1.3); } }
+        "stop" => { fill(); rr(14., 14., 16., 16., 3.); }
         "dots" => { fill(); for x in [12., 22., 32.] { ec(x, 22., 1.6); } }
         "volume" | "mute" => {
             pg(&[(9., 18.), (15., 18.), (22., 12.), (22., 32.), (15., 26.), (9., 26.)]);
@@ -156,6 +158,12 @@ pub fn glyph_c(kind: &str, color: &str) -> QIcon {
         "edit" => { pg(&[(13., 31.), (14., 25.), (28., 11.), (33., 16.), (19., 30.)]); ln(25, 14, 30, 19); }   // ołówek – zakreślenia i notatki
         // oko – tryb kompaktowy / pokaż ukryte
         "eye" => { let q = QPainterPath::new(); q.moveTo_f_f(8., 22.); q.quadTo_f_f_f_f(22., 8., 36., 22.); q.quadTo_f_f_f_f(22., 36., 8., 22.); p.drawPath(&q); ec(22., 22., 4.5); }
+        // karnisz i dwie zebrane zasłony
+        "curtain" => { ln(8, 11, 36, 11); for s in [1., -1.] { let x = |v: f64| 22. + s * v; let q = QPainterPath::new(); q.moveTo_f_f(x(-11.), 11.); q.lineTo_f_f(x(-11.), 34.); q.lineTo_f_f(x(-6.), 34.); q.quadTo_f_f_f_f(x(-6.), 22., x(-0.5), 11.); p.drawPath(&q); } }
+        "check" => pl(&[(10., 23.), (18., 31.), (34., 13.)]),
+        "cookie" => { ec(22., 22., 13.); fill(); for (x, y) in [(17., 18.), (26., 17.), (18., 27.), (27., 26.)] { ec(x, y, 1.1); } }
+        // strona z lupą – szukanie w przeczytanych stronach
+        "recall" => { pl(&[(17., 34.), (11., 34.), (11., 10.), (31., 10.), (31., 17.)]); ln(16, 16, 26, 16); ln(16, 22, 20, 22); ec(27., 26., 5.5); ln(31, 30, 36, 35); }
         // celownik – „Ukryj ten element”
         "target" => { ec(22., 22., 9.); for (a, b, c, d) in [(22, 7, 22, 13), (22, 31, 22, 37), (7, 22, 13, 22), (31, 22, 37, 22)] { ln(a, b, c, d); } }
         _ => {}
@@ -215,8 +223,36 @@ pub fn brand_icon(name: &str, color: Option<&str>, size: i64) -> Option<QIcon> {
 /// Kolory kółek komunikatorów (`ChatRow.COLORS`).
 pub const CHAT_COLORS: &[(&str, &str)] = &[("WhatsApp", "#25d366"), ("Messenger", "#0a7cff"), ("Telegram", "#2aabee"), ("Instagram", "#e1306c"), ("Discord", "#5865f2"), ("Signal", "#3a76f0"), ("Slack", "#611f69"), ("Teams", "#5b5fc7")];
 pub fn chat_color(name: &str) -> Option<&'static str> { CHAT_COLORS.iter().find(|c| c.0 == name).map(|c| c.1) }
+/// Znak LunaAI: srebrny półksiężyc z gwiazdą na granatowo-fioletowym krążku.
+pub fn luna_ai_icon() -> QIcon {
+    let pm = clear_pixmap(128, 128); let p = Pt::aa(&pm); let r = QSvgRenderer::new_y(crate::LUNA_AI_SVG.as_bytes()); r.render_Painter_RectF(*p, &rf(0.0, 0.0, 128.0, 128.0)); r.deleteLater(); drop(p); QIcon::new_Pixmap(&pm)
+}
+/// Asystent na listach: logo usługi w jej kolorze na ciemnym kółku, znak LunaAI, favicon albo litera (ChatGPT nie ma wolnej ikony).
+pub fn ai_icon(name: &str, url: &str) -> QIcon {
+    if name == "LunaAI" { return luna_ai_icon(); }
+    if brand_svg(name, None).is_none() { return mini_icon(name, if icon_path(url).exists() { url } else { "" }); }
+    let pm = clear_pixmap(96, 96); let p = Pt::aa(&pm); p.no_pen(); p.brush("#232323"); p.drawEllipse_i_i_i_i(0, 0, 96, 96); draw_brand(&p, name, &rf(24., 24., 48., 48.), None); drop(p); QIcon::new_Pixmap(&pm)
+}
 /// Okrągła ikonka wyszukiwarki / AI / komunikatora: logo usługi na kółku w jej kolorze, favicon, logo Luny (strona bez ikony) albo monogram (wyszukiwarka).
+/// Raz narysowana zostaje w pamięci (wspólna dla całej witryny), więc długie listy nie czytają dysku przy każdym odświeżeniu.
 pub fn mini_icon(name: &str, url: &str) -> QIcon {
+    const MAX: usize = 300;
+    thread_local! { static DONE: std::cell::RefCell<(u64, std::collections::HashMap<String, QIcon>)> = std::cell::RefCell::default(); }
+    if name == "LunaAI" { return luna_ai_icon(); } let host = luna_base::host_of(url);
+    // logo usługi, wyszukiwarka i wpis bez adresu zależą od nazwy, a zwykła strona tylko od swojej ikony
+    let page = !(host.is_empty() || chat_color(name).is_some() || engine(url)); let key = if page { host } else { format!("{name}\n{url}") };
+    let v = luna_base::icons_version(); if let Some(i) = DONE.with(|d| { let mut d = d.borrow_mut(); if d.0 != v { *d = (v, Default::default()); } d.1.get(&key).cloned() }) { return i; }
+    thread_local! { static PLAIN: std::cell::OnceCell<QIcon> = const { std::cell::OnceCell::new() }; }   // wszystkie strony bez ikony mają jeden wspólny obrazek
+    let i = if page && !icon_path(url).exists() { PLAIN.with(|p| p.get_or_init(|| draw_mini("", "https://bez.ikony")).clone()) } else { draw_mini(name, url) }; let old = DONE.with(|d| { let mut d = d.borrow_mut(); let old = if d.1.len() >= MAX { std::mem::take(&mut d.1) } else { Default::default() }; d.1.insert(key, i.clone()); old }); drop(old); i
+}
+/// Sama ikona strony (bez kółka) albo logo Luny; też zapamiętana.
+pub fn site_icon(url: &str) -> QIcon {
+    thread_local! { static DONE: std::cell::RefCell<(u64, std::collections::HashMap<String, QIcon>)> = std::cell::RefCell::default(); }
+    let (h, v) = (luna_base::host_of(url), luna_base::icons_version()); if let Some(i) = DONE.with(|d| { let mut d = d.borrow_mut(); if d.0 != v || d.1.len() > 300 { *d = (v, Default::default()); } d.1.get(&h).cloned() }) { return i; }
+    let p = icon_path(url); let i = if p.exists() { QIcon::new_s(&p.to_string_lossy()) } else { site_logo() }; DONE.with(|d| d.borrow_mut().1.insert(h, i.clone())); i
+}
+fn engine(url: &str) -> bool { !url.is_empty() && luna_base::txt::ENGINES().d().values().iter().any(|u| u.s() == url) }
+fn draw_mini(name: &str, url: &str) -> QIcon {
     const S: i64 = 64;
     let pm = clear_pixmap(S, S); let p = Pt::on(&pm); p.setRenderHint(Antialiasing); p.setRenderHint(SmoothPixmapTransform); p.no_pen();
     if let (Some(c), true) = (chat_color(name), brand_svg(name, None).is_some()) {
@@ -229,10 +265,10 @@ pub fn mini_icon(name: &str, url: &str) -> QIcon {
         p.brush("#ececea"); p.drawEllipse_i_i_i_i(0, 0, S, S);
         let sc = fav.scaled_i_i_AspectRatioMode_TransformationMode(38, 38, KEEP, SMOOTH);
         p.drawPixmap_i_i_Pixmap((S - sc.width()).div_euclid(2), (S - sc.height()).div_euclid(2), &sc);
-    } else if !url.is_empty() && !luna_base::txt::ENGINES().d().values().iter().any(|u| u.s() == url) {
+    } else if chat_color(name).is_none() && !url.is_empty() && !engine(url) {
         p.brush("#171717"); p.drawEllipse_i_i_i_i(0, 0, S, S); p.drawPixmap_i_i_Pixmap(8, 8, &site_logo_px(48));   // kółko w kolorze tła logo
     } else {
-        p.brush("#303030"); p.drawEllipse_i_i_i_i(0, 0, S, S);
+        p.brush(chat_color(name).unwrap_or("#303030")); p.drawEllipse_i_i_i_i(0, 0, S, S);   // znany komunikator bez logo: litera na jego kolorze
         let f = QFont::new(); f.setPixelSize(34); f.setBold(true); p.setFont(&f); p.pen("#ececec");
         let l: String = name.chars().next().map(|c| c.to_uppercase().collect()).unwrap_or_default();
         p.drawText_Rect_i_s(&pm.rect(), Qt::AlignmentFlag::AlignCenter, &l);

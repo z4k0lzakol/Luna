@@ -29,7 +29,7 @@
 
 <article>
 <h1>Polityka prywatności</h1>
-<p class="meta">Obowiązuje od 14 listopada 2026 r. (aktualizacja 23 grudnia 2026 r.: Blokada Luny, Ratunek tekstu, Półka, obserwowane fragmenty stron i Rok w Lunie; 24 grudnia 2026 r.: lokalizacja urządzenia, język i region, Tablica, Przypływ i Szlak) · dotyczy programu Luna i strony z4k0lzakol.github.io/Luna</p>
+<p class="meta">Obowiązuje od 14 listopada 2026 r. (aktualizacja 23 grudnia 2026 r.: Blokada Luny, Ratunek tekstu, Półka, obserwowane fragmenty stron i Rok w Lunie; 24 grudnia 2026 r.: lokalizacja urządzenia, język i region, Tablica, Przypływ i Szlak; 27 grudnia 2026 r.: LunaAI, szukanie w treści stron, żywe kafelki i ciasteczka bez pytania) · dotyczy programu Luna i strony z4k0lzakol.github.io/Luna</p>
 
 <div class="box hi" id="skrot">
 <p><b>W skrócie:</b> Luna działa w całości na Twoim komputerze. Nie ma kont, własnych serwerów, reklam ani analityki.
@@ -55,9 +55,12 @@ własnych polityk prywatności.</p>
   <li>obrazy, cytaty, linki i notatki z Tablicy razem z adresem strony, z której pochodzą, oraz listę stron z limitem czasu i dzisiejszy czas na nich (Przypływ, domyślnie wyłączony). Droga między stronami w Szlaku (domyślnie wyłączony) jest tylko w pamięci i znika po zamknięciu Luny. Okna prywatne są pomijane;</li>
   <li>wybrany język i region, a za Twoją zgodą ostatnie miejsce: nazwę miejscowości i współrzędne zaokrąglone do około kilometra;</li>
   <li>ustawienia Blokady Luny – <b>zaszyfrowane</b>; zamiast PIN-u i wzoru z faz Księżyca Luna trzyma tylko ich skróty, a odcisk palca i twarz sprawdza Windows Hello – Luna dostaje jedynie odpowiedź „tak” albo „nie”;</li>
+  <li>tekst przeczytanych stron (Szukanie w treści stron, domyślnie wyłączone) – <b>zaszyfrowany</b>, najwyżej 365 dni i 10 MB. Okna prywatne, banki, poczta, komunikatory i strony z logowaniem są pomijane, a tekst nie trafia do synchronizacji ani kopii zapasowej;</li>
+  <li>żywe kafelki: adresy stron, wybrane miejsce i jego ostatnie zdjęcie – <b>zaszyfrowane</b>;</li>
+  <li>ustawienia LunaAI razem z Twoim kluczem API – <b>zaszyfrowane</b>; klucz nie trafia do synchronizacji, kopii zapasowej ani dziennika błędów. Rozmowy z LunaAI Luna trzyma tylko w pamięci, do zamknięcia okna;</li>
   <li>dziennik błędów programu (<code>.luna_bledy.log</code>) – tylko lokalnie, nigdzie nie jest wysyłany.</li>
 </ul>
-<p>Historię, ciasteczka, pamięć podręczną, hasła, karty, adresy i formularze usuniesz w menu Luny (Usuń dane przeglądania, Ctrl+Shift+Del), pojedyncze wpisy – w oknie Pęk kluczy, odłożone rzeczy, Tablicę, zachowane teksty i obserwowane strony – w ich oknach, dane podsumowania – w menu pokazu „Rok w Lunie”, a wszystkie dane – kasując te pliki. Profile Luny mają osobne dane w
+<p>Historię, ciasteczka, pamięć podręczną, hasła, karty, adresy i formularze usuniesz w menu Luny (Usuń dane przeglądania, Ctrl+Shift+Del; razem z historią znika zapamiętany tekst stron), pojedyncze wpisy – w oknie Pęk kluczy, odłożone rzeczy, Tablicę, zachowane teksty i obserwowane strony – w ich oknach, dane podsumowania – w menu pokazu „Rok w Lunie”, a wszystkie dane – kasując te pliki. Profile Luny mają osobne dane w
 folderze <code>.luna_profile_uzytkownikow</code>.</p>
 
 <h2 id="uslugi">Połączenia z usługami zewnętrznymi</h2>
@@ -70,6 +73,9 @@ Poza tym niektóre funkcje Luny korzystają z usług zewnętrznych:</p>
 <tr><td>Widget Tłumacz</td><td>MyMemory (translated.net)</td><td>wpisany tekst</td><td>tylko gdy używasz widgetu</td></tr>
 <tr><td>Szukaj obrazem</td><td>Google Lens</td><td>zaznaczony fragment strony lub obraz</td><td>tylko po wybraniu tej opcji</td></tr>
 <tr><td>Panel AI i komunikatory</td><td>wybrana usługa (np. ChatGPT, Claude, WhatsApp)</td><td>to, co wpiszesz; przy „Podsumuj stronę” – tekst strony</td><td>tylko gdy używasz panelu; funkcje wyłączysz w Ustawieniach</td></tr>
+<tr><td>LunaAI</td><td>wybrany dostawca: OpenAI, Anthropic, Google, DeepSeek, Inferaft, model na Twoim komputerze albo podany przez Ciebie adres</td><td>Twoje pytania, wcześniejsze wiadomości z tej rozmowy, dołączona strona lub obraz i Twój klucz API; jeśli pozwolisz LunaAI zarządzać przeglądarką – także to, co odczyta na Twoją prośbę: tytuły i adresy kart, wyniki z historii i zakładek, treść otwartej strony. Wszystko prosto do dostawcy, bez pośrednictwa Autora</td><td>domyślnie wyłączona; włączasz ją i podajesz klucz w Ustawieniach → Asystent AI</td></tr>
+<tr><td>Żywe kafelki</td><td>strona, której kawałek przypniesz</td><td>to samo co przy zwykłym otwarciu strony (adres IP, ciasteczka tej strony)</td><td>co 1–60 minut, tylko gdy widać ekran główny; odepniesz kafelek prawym przyciskiem albo wyłączysz w Ustawieniach → Dodatki</td></tr>
+<tr><td>Ciasteczka bez pytania</td><td>strona, która pyta o zgodę</td><td>odmowa kliknięta w jej okienku, tak jak przy ręcznej odmowie</td><td>domyślnie włączone; wyłączysz w Ustawieniach → Prywatność albo dla jednej strony w menu tarczy</td></tr>
 <tr><td>Pogoda</td><td>Open-Meteo; ipwho.is</td><td>współrzędne miasta; adres IP do ustalenia przybliżonej lokalizacji, gdy nie wybrano miasta</td><td>gdy widget Pogoda jest włączony; wybierz miasto, aby nie używać lokalizacji z IP</td></tr>
 <tr><td>Lokalizacja urządzenia i nazwa miejscowości</td><td>usługa lokalizacji systemu (Windows, macOS, Linux, Android); na komputerze Photon (OpenStreetMap)</td><td>współrzędne zaokrąglone do około kilometra – do nazwy miejscowości i pogody; strona dostaje lokalizację tylko wtedy, gdy na to pozwolisz</td><td>dopiero po Twojej zgodzie; wyłączysz w Ustawienia → Ogólne → Język i region</td></tr>
 <tr><td>Język i region</td><td>odwiedzane strony; Google, Bing i DuckDuckGo</td><td>wybrany język (nagłówek Accept-Language), a do wyszukiwarki także kraj</td><td>zmienisz w Ustawienia → Ogólne → Język i region</td></tr>
@@ -94,7 +100,7 @@ miejscowości – wyłączysz w Ustawieniach), a podpowiedzi wyszukiwania z wybr
 wyłączysz w Ustawieniach). Ikonę odwiedzanej strony aplikacja pobiera z tej samej strony (adres ikony podany przez stronę,
 najwyżej raz w tygodniu, tylko w zwykłych kartach) i zapisuje na telefonie – „Ikony stron” wyłączysz w Ustawieniach, a „Wyczyść historię”
 usuwa też zapisane ikony. Pobierane pliki ściąga systemowy menedżer pobierania Androida z serwera pliku (z ciasteczkami tej strony,
-jak w każdej przeglądarce) do folderu Pobrane/Luna. Asystent AI i komunikatory otwierają swoje strony dopiero po wybraniu. Karty,
+jak w każdej przeglądarce) do folderu Pobrane/Luna. Asystent AI i komunikatory otwierają swoje strony dopiero po wybraniu. LunaAI, żywe kafelki, ciasteczka bez pytania i szukanie w treści stron działają jak na komputerze. Klucz API jest zaszyfrowany w telefonie, a zapamiętany tekst stron i zdjęcia kafelków leżą w prywatnym folderze aplikacji, do którego inne aplikacje nie mają dostępu. Karty,
 historia, zakładki, notatki, zadania i zapamiętany stan stron (historia wstecz, miejsce przewinięcia) zostają na telefonie; prywatne
 karty niczego nie zapisują. Aktualizacje: po otwarciu (i przy powrocie po kilku godzinach) aplikacja sprawdza na GitHubie numer
 najnowszej wersji i może pobrać plik nowego wydania – samodzielne pobieranie wyłączysz w Menu → Aktualizacje. Na Androidzie 12
@@ -135,7 +141,7 @@ skarga do Prezesa Urzędu Ochrony Danych Osobowych) wobec usług zewnętrznych r
 <p><a href="en/privacy.html">Full English version</a>. Luna runs entirely on your computer. It has no accounts, no servers of its own, no ads and no analytics; the author receives no
 data about you. Your history, bookmarks, settings and browser profile stay in <code>.luna*</code> files in your user folder;
 passwords are encrypted by the system (Windows DPAPI, or the system keyring on Linux and macOS). Some features contact third-party services only when used (search suggestions,
-Google Translate, Google Lens, AI and messenger websites, Open-Meteo/ipwho.is for weather, CoinGecko/Yahoo Finance/ExchangeRate-API,
+Google Translate, Google Lens, AI and messenger websites, LunaAI with the provider and API key you choose (off by default), live tiles you pin, Open-Meteo/ipwho.is for weather, CoinGecko/Yahoo Finance/ExchangeRate-API,
 InPost tracking, DuckDuckGo icons, Have I Been Pwned with a 5-character hash prefix, SponsorBlock, filter-list, dictionary and update
 downloads) – see the table above. The phone app fetches a visited site's icon from that same site (normal tabs only; can be turned off) and keeps it on the phone. Optional sync and backups are encrypted with your own password and stored where you choose.
 This website is hosted on GitHub Pages and uses no cookies or analytics. Questions:

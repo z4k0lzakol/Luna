@@ -69,6 +69,11 @@ pub fn row_item(title: &str, r: Row) -> QListWidgetItem {
     if r.indent != 0 { it.setData(ROW_INDENT, &r.indent.into()); } if !r.data.is_null() { it.setData(Role::UserRole, &r.data.json()); }
     if !r.tip.is_empty() { it.setToolTip(r.tip); } it
 }
+/// Szukanie na żywo w liście: `f` rusza po krótkiej przerwie w pisaniu, a po wyczyszczeniu pola od razu – lista nie powstaje od nowa przy każdej literze.
+pub fn live_search(e: &QLineEdit, f: impl Fn() + 'static) {
+    let t = QTimer::new_Object(*e); t.setSingleShot(true); let f = std::rc::Rc::new(f); let g = f.clone(); t.on_timeout(move || g());
+    e.on_textChanged(move |s| if s.is_empty() { t.stop(); f() } else { t.start_i(80) });
+}
 /// Nagłówek grupy (dzień, strona).
 pub fn head_item(text: &str) -> QListWidgetItem { let it = QListWidgetItem::new_s(text); it.setData(ROW_HEAD, &true.into()); it.setFlags(Qt::ItemFlag::NoItemFlags); it }
 

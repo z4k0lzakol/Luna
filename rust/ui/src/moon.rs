@@ -1,8 +1,8 @@
 //! Księżyc na ekranie głównym: prawdziwa faza dnia i światło liczone z zapisanej rzeźby powierzchni (dane/ksiezyc.jpg: R i G – nachylenie, B – jasność).
 use crate::*;
-use luna_base::settings;
+use luna_base::{days_from_civil, from_iso, local_parts, settings};
 use luna_core::{qt::*, *};
-use std::{cell::{OnceCell, RefCell}, f64::consts::PI, time::{SystemTime, UNIX_EPOCH}};
+use std::{cell::{OnceCell, RefCell}, f64::consts::PI, time::{Duration, SystemTime, UNIX_EPOCH}};
 
 unsafe extern "C" { fn u_rgb(_: *const u8, _: usize, _: *mut u8, _: usize) -> i32; }
 static MAP: &[u8] = include_bytes!("../dane/ksiezyc.jpg");
@@ -24,14 +24,21 @@ pub struct MoonLook { pub kind: String, pub size: i64, pub light: i64, /// None 
 impl Default for MoonLook { fn default() -> Self { MoonLook { kind: "off".into(), size: 100, light: 100, phase: None, tint: 0, glow: true } } }
 pub fn moon_look() -> MoonLook {
     let s = settings(); let num = |k: &str, a: i64, b: i64| { let v = s.get(k); if v.is_null() { 100 } else { (v.f() as i64).clamp(a, b) } };
-    let kind = s.get("moon").s(); let phase = s.get("moon_phase"); let phase = if phase.is_null() { None } else { Some(phase.f() as i64).filter(|p| PHASES.iter().any(|x| x.0 == *p)) };
+    let kind = s.get("moon").s(); let phase = s.get("moon_phase"); let phase = if phase == "noc" { from_iso(&s.get("moon_night").s()).map(|d| night_angle(d).round() as i64 % 360) } else if phase.is_null() { None } else { Some(phase.f() as i64).filter(|p| PHASES.iter().any(|x| x.0 == *p)) };
     MoonLook { kind: if MOONS.iter().any(|m| m.0 == kind) { kind } else { "off".into() }, size: num("moon_size", 60, 140), light: num("moon_light", 40, 160), phase,
         tint: { let t = s.get("moon_tint").s(); TINTS.iter().position(|x| x.0 == t).unwrap_or(0) }, glow: s.get("moon_glow") != V::from(false) }
 }
 
 /// Kąt fazy w stopniach: 0 – nów, 90 – pierwsza kwadra, 180 – pełnia (J. Meeus, wzór skrócony).
-pub fn moon_angle(t: SystemTime) -> f64 {
-    let sec = t.duration_since(UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64()); let c = (sec / 86400.0 + 2440587.5 - 2451545.0) / 36525.0;
+pub fn moon_angle(t: SystemTime) -> f64 { angle_at(t.duration_since(UNIX_EPOCH).map_or_else(|e| -e.duration().as_secs_f64(), |d| d.as_secs_f64())) }
+/// Faza z wieczoru danego dnia (21:00 czasu lokalnego, dzień liczony od 1970-01-01), także sprzed 1970 roku.
+pub fn night_angle(day: i64) -> f64 { hour_angle(day, 21) }
+pub fn hour_angle(day: i64, hour: i64) -> f64 {
+    let sec = day * 86400 + hour * 3600; let t = if sec < 0 { UNIX_EPOCH.checked_sub(Duration::from_secs(sec.unsigned_abs())) } else { UNIX_EPOCH.checked_add(Duration::from_secs(sec as u64)) };
+    let off = t.map_or(0, |t| { let p = local_parts(t); days_from_civil(p[0], p[1], p[2]) * 86400 + p[3] * 3600 + p[4] * 60 - sec }); angle_at((sec - if off.abs() < 90000 { off } else { 0 }) as f64)
+}
+fn angle_at(sec: f64) -> f64 {
+    let c = (sec / 86400.0 + 2440587.5 - 2451545.0) / 36525.0;
     let (d, m, a) = (297.8501921 + 445267.1114034 * c, 357.5291092 + 35999.0502909 * c, 134.9633964 + 477198.8675055 * c); let s = |x: f64| (x * PI / 180.0).sin();
     (d + 6.289 * s(a) - 2.1 * s(m) + 1.274 * s(2.0 * d - a) + 0.658 * s(2.0 * d) + 0.214 * s(2.0 * a) + 0.11 * s(d)).rem_euclid(360.0)
 }
