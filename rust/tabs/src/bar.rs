@@ -23,8 +23,6 @@ class! {
 impl TabBar {
     /// Krzyżyk 18 px + 8 px odstępu od prawej krawędzi karty.
     pub const CLOSE_W: i64 = 26;
-    /// Jak max-width w arkuszu stylów (206) + marginesy – karta jak w filmie.
-    pub const MAX_W: i64 = 210;
     pub fn new() -> TabBar {
         let slot: Rc<RefCell<W<TabBar>>> = Rc::new(RefCell::new(W::none())); let s = slot.clone();
         let (d, f, r) = pack_cr(move |a| { let me = s.borrow().up(); me.is_some_and(|me| me.handle(a[0], a[1])) as u64 });

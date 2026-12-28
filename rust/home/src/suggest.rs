@@ -224,6 +224,7 @@ impl SuggestController {
         let old = self.inline.take().filter(|x| raw.starts_with(&x.0)).map_or(old, |x| x.0);   // dopełnienie przyjęte strzałką: dalej dopełnia się ścieżka
         let t = strip(raw).to_owned();
         if t.is_empty() || !self.store.feature("suggest") { self.hide(); return; }
+        if self.net_on() && !Self::looks_like_url(&t) { self.br.connect_early(); }
         self.complete(raw, &old); let net = self.net_on() && t.chars().count() >= 2 && !Self::looks_like_url(&t); let q = self.net_text().unwrap_or_default();
         let known = net && self.recall(&q); if !known { self.keep_net(&q, false); } self.rebuild(); if !net || known || q.is_empty() { self.timer.stop(); return; }
         // pauza 90 ms w pisaniu, ale przy szybkim pisaniu bez przerw i tak najwyżej 300 ms od ostatniego pytania

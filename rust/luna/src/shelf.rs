@@ -3,7 +3,7 @@
 use crate::{pages::open_file, prelude::*};
 
 unsafe extern "C" {
-    fn l_shelf_watch(_: P, _: Cb, _: Dr); fn l_mouse_down() -> i32; fn l_mime_read(_: P) -> P; fn l_mime_image(_: P, _: *const u8, _: usize) -> i32; fn l_pixmap_save(_: P, _: *const u8, _: usize) -> i32; fn l_image_kind(_: *const u8, _: usize) -> P;
+    fn l_shelf_watch(_: P, _: Cb, _: Dr); fn l_mouse_down() -> i32; fn l_mime_read(_: P) -> P; fn l_mime_image(_: P, _: *const u8, _: usize) -> i32; fn l_image_kind(_: *const u8, _: usize) -> P;
     fn l_data_url(_: *const u8, _: usize, _: *mut usize) -> P; fn l_bytes(_: P) -> *const u8; fn l_bytes_free(_: P); fn l_thumb(_: *const u8, _: usize, _: i32, _: i32, _: f64) -> P; fn l_mime_make(_: i32, _: *const u8, _: usize, _: *const u8, _: usize) -> P; fn l_copy_mime(_: P); fn l_resolve(_: *const u8, _: usize, _: *const u8, _: usize) -> P; fn l_origin(_: *const u8, _: usize) -> P; fn l_clip(_: P, _: f64, _: f64, _: f64, _: f64);
 }
 const COPY: i64 = 1;   // Qt::CopyAction
@@ -142,7 +142,7 @@ impl Shelf {
     // --- rysowanie ---
     fn fit_scroll(&self) { let need = self.len() as f64 * (CARD.1 + GAP) + TOP + 6.0 - self.w.height() as f64; self.scroll.set(self.scroll.get().clamp(0.0, need.max(0.0))); }
     fn paint(&self) {
-        let p = Pt::aa(&self.w); let (w, h) = (self.w.width() as f64, self.w.height() as f64); let over = self.over.get(); let font = |px: i64, wt: i64| { let f = QFont::new_s("Inter, Segoe UI, Noto Sans"); f.setPixelSize(px); f.setWeight(wt); p.setFont(&f); };
+        let p = Pt::aa(&self.w); let (w, h) = (self.w.width() as f64, self.w.height() as f64); let over = self.over.get(); let font = |px: i64, wt: i64| { let f = sans_font(); f.setPixelSize(px); f.setWeight(wt); p.setFont(&f); };
         p.setPen_Pen(&pen(&col(if over { "#efe9d8" } else { "#2f2f34" }), if over { 1.6 } else { 1.0 })); p.brush(if over { "#1a1a1d" } else { "#131315" }); p.drawRoundedRect(&rf(1.0, 1.0, w - 2.0, h - 2.0), 14.0, 14.0);
         font(12, 600); p.pen("#d8d8dc"); p.drawText_RectF_i_s(&rf(14.0, 0.0, w - 40.0, TOP - 4.0), 0x81, "Półka"); let x = self.on_x.get() && self.hot.get() < 0; p.setPen_Pen(&round_pen(&col(if x { "#ffffff" } else { "#8a8a90" }), 1.5)); for (a, b, c, d) in [(-4.0, -4.0, 4.0, 4.0), (4.0, -4.0, -4.0, 4.0)] { p.polyline(&[(w - 20.0 + a, 17.0 + b), (w - 20.0 + c, 17.0 + d)]); }
         let d = data(); let l = d.items.borrow();
@@ -180,7 +180,6 @@ impl Browser {
     fn shelf_told(&self) { if let Some(s) = self.shelf() { s.peek(); s.idle.set(0); } }
     /// Obraz ze strony: pobiera go i zapisuje na Półce; gdy się nie uda – odkłada sam link.
     pub fn shelf_image(&self, src: &str, from: &str, title: &str) { let me = self.weak(); fetch_image(self, src, from, title, &dir(), Rc::new(move |i| { put(i); if let Some(b) = me.up() { b.shelf_told(); } })); }
-    pub fn shelf_pixmap(&self, pm: &QPixmap) { let _ = std::fs::create_dir_all(dir()); let n = format!("obraz-{}.png", (now() * 1000.0) as i64); let p = dir().join(&n).to_string_lossy().into_owned(); if unsafe { l_pixmap_save(pm.0, p.as_ptr(), p.len()) } != 0 { let (u, t) = self.web().map(|v| (v.url(), v.w.title())).unwrap_or_default(); put(new_item(Kind::Image, "", &t, &u, &n)); self.shelf_told(); } }
 }
 /// Przeciąganie nad dowolnym oknem wysuwa jego Półkę.
 pub fn watch_drags() { let (d, c, r) = pack_cb(|a| if let Some(s) = window_of(&QWidget(a[0] as P)).and_then(|b| b.shelf()) { s.peek(); }); unsafe { l_shelf_watch(d, c, r) } }

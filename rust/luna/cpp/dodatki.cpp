@@ -192,7 +192,6 @@ E void* l_mime_read(void* mime) {
     QJsonObject o{{"urls", a}, {"text", m->hasText() ? m->text().left(20000) : QString()}, {"html", m->hasHtml() ? m->html().left(200000) : QString()}, {"image", m->hasImage()}}; return new QString(QString::fromUtf8(QJsonDocument(o).toJson(QJsonDocument::Compact)));
 }
 E int l_mime_image(void* mime, const char* p, size_t n) { auto i = qvariant_cast<QImage>(((const QMimeData*)mime)->imageData()); return !i.isNull() && i.save(u(p, n), "PNG"); }
-E int l_pixmap_save(void* pm, const char* p, size_t n) { return ((QPixmap*)pm)->save(u(p, n), "PNG"); }
 // Rozszerzenie pliku obrazu z jego treści; pusty – to nie obraz.
 E void* l_image_kind(const uchar* d, size_t n) { QByteArray b = QByteArray::fromRawData((const char*)d, (qsizetype)n); QBuffer f(&b); f.open(QIODevice::ReadOnly); QImageReader r(&f); r.setDecideFormatFromContent(true); return new QString(r.canRead() ? QString::fromLatin1(r.format()) : QString()); }
 E void* l_data_url(const char* s, size_t n, size_t* len) {   // data:image/…;base64,… → bajty

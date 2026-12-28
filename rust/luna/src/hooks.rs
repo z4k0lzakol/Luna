@@ -6,7 +6,12 @@ type B = Browser;
 fn tw(t: &QWidget) -> Option<Tab> { tab_of(t) }
 
 impl HomeBrowser for Browser {
-    fn window(&self) -> QWidget { *self.w } fn store(&self) -> Store { self.store.clone() } fn private(&self) -> bool { self.private } fn suggest(&self) -> &SuggestSlot { &self.slot } fn address(&self) -> QLineEdit { self.ui.address }
+    fn window(&self) -> QWidget { *self.w } fn store(&self) -> Store { self.store.clone() } fn private(&self) -> bool { self.private } fn suggest(&self) -> &SuggestSlot { &self.slot }
+    fn connect_early(&self) {   // po narysowaniu wpisanej litery; tylko w zwykłej karcie i tylko gdy podpowiedzi i tak pytają tę wyszukiwarkę
+        let e = luna_base::current_engine(); if self.private || !txt::SUGGEST_URLS().d().has(&e) || !B::cur(self).is_some_and(|t| t.container.borrow().is_empty()) { return; }
+        let w = *self.w; let u = txt::ENGINES().get(&e).s(); single_shot(30, move || if alive(w.0) { luna_page::connect_early(&w, &u); });
+    }
+    fn address(&self) -> QLineEdit { self.ui.address }
     fn tabs(&self) -> Vec<QWidget> { let s = self.ui.stack; (0..s.count()).map(|i| s.widget(i)).collect() } fn cur(&self) -> QWidget { self.ui.stack.currentWidget() }
     fn activate(&self, t: &QWidget) { if let Some(t) = tw(t) { B::activate(self, &t); } } fn go(&self, t: &QWidget, s: &str) { if let Some(t) = tw(t) { if self.ui.stack.currentWidget().0 == t.w.0 { self.trail_root(); } t.go(s); } }
     fn go_read(&self, t: &QWidget, e: &Dict) { if let Some(t) = tw(t) { self.open_read(&t, e); } }

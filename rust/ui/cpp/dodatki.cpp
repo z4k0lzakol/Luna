@@ -5,6 +5,15 @@
 // Okno ze stroną WWW rysuje karta graficzna i każde odmalowanie czekało na odświeżenie ekranu (do 16 ms) – panele i widgety się
 // przycinały. Bez czekania; obraz i tak składa system (bez rozrywania). Wołać przed utworzeniem programu.
 E void u_no_vsync() { auto f = QSurfaceFormat::defaultFormat(); f.setSwapInterval(0); QSurfaceFormat::setDefaultFormat(f); }
+// Lista czcionek w stylu każe Qt przy pierwszym napisie przeczytać wszystkie czcionki systemu (ok. 200 ms, zanim pojawi się okno), jedna nazwa – nie.
+// Bez listy arabski i hebrajski dostałyby inną czcionkę zapasową niż dotąd, więc jest wskazana wprost.
+E void u_fallback_fonts() {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+    for (auto s : {QChar::Script_Arabic, QChar::Script_Hebrew}) QFontDatabase::addApplicationFallbackFontFamily(s, QStringLiteral("Segoe UI"));
+#endif
+}
+// Pozostałe czcionki (litery, których Inter nie ma: emoji, inne alfabety) czyta po starcie osobny wątek; baza czcionek ma własną blokadę.
+E void u_read_fonts() { auto* t = QThread::create([] { for (const QString& f : QFontDatabase::families()) QFontDatabase::writingSystems(f); }); QObject::connect(t, &QThread::finished, t, &QObject::deleteLater); t->start(QThread::LowPriority); }
 // Rączka nad wszystkim, co się klika: przyciski, przełączniki, listy rozwijane – chyba że mają już własny kursor – oraz nad
 // wierszami i kafelkami list (tylko nad samym wpisem).
 struct HandFilter : QObject {

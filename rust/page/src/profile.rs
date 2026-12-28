@@ -4,7 +4,7 @@ use luna_base::{Store, accept_language, dict_dir, focus_active, paths, txt};
 use luna_core::{qt::*, *};
 use luna_secure::{base_domain, util::random};
 use regex::Regex;
-use std::{cell::RefCell, path::Path, rc::Rc, sync::LazyLock};
+use std::{cell::RefCell, path::Path, rc::Rc, sync::LazyLock, time::Instant};
 
 thread_local! {
     static PROFILE: RefCell<Option<QWebEngineProfile>> = const { RefCell::new(None) };
@@ -43,6 +43,15 @@ fn delete_when_unused(p: QWebEngineProfile) {
     // profil z pobranymi plikami zostaje (należą do niego wpisy na liście, a trwające pobieranie by się przerwało)
     if !luna_pages().iter().any(|x| x.w.profile() == p) { if !downloads().is_some_and(|d| d.items().iter().any(|r| r.parent().0 == p.0)) { p.deleteLater(); } return; }
     single_shot(500, move || delete_when_unused(p));
+}
+/// Łączy się z witryną, zanim użytkownik ją otworzy (nazwa serwera, połączenie i szyfrowanie: ok. 80 ms). Serwer nie dostaje żadnego zapytania.
+/// Robi to pusta, niewidoczna strona należąca do okna; ta sama witryna najwyżej raz na 30 s.
+pub fn connect_early(window: &QWidget, url: &str) {
+    thread_local! { static LAST: RefCell<Option<(String, Instant)>> = const { RefCell::new(None) }; }
+    let o = origin_of(&QUrl::new_s(url).toString()); if !o.starts_with("https://") { return; }
+    if LAST.with(|l| { let mut l = l.borrow_mut(); let again = l.as_ref().is_some_and(|l| l.0 == o && l.1.elapsed().as_secs() < 30); if !again { *l = Some((o.clone(), Instant::now())); } again }) { return; }
+    let p = QWebEnginePage::new_WebEngineProfile_Object(&get_profile(""), *window); p.setHtml(&format!("<link rel=preconnect href='{o}'>"));
+    single_shot(3000, move || if living(p.0) { p.deleteLater(); });
 }
 /// Wszystkie istniejące profile: główny i kontenery.
 pub fn all_profiles() -> Vec<QWebEngineProfile> { PROFILE.with(|p| *p.borrow()).into_iter().chain(container_profiles().into_iter().map(|x| x.1)).filter(|p| living(p.0)).collect() }
@@ -99,7 +108,7 @@ fn setup_profile(p: &QWebEngineProfile, base: Option<&Path>) {
     p.setHttpUserAgent(&UA.replace_all(&p.httpUserAgent(), ""));
     if let Some(s) = shield() { s.install(p); }   // osobny interceptor profilu, schemat zasobów zastępczych, kosmetyka
     use QWebEngineScriptE::InjectionPoint::{DocumentCreation, DocumentReady};
-    for (name, src, world, point) in [("luna-hasla", txt::PW_JS, APP_WORLD, DocumentReady), ("luna-ddg", txt::DDG_JS, MAIN_WORLD, DocumentCreation), ("luna-peek", txt::PEEK_JS, APP_WORLD, DocumentCreation),
+    for (name, src, world, point) in [("luna-hasla", txt::PW_JS, APP_WORLD, DocumentReady), ("luna-peek", txt::PEEK_JS, APP_WORLD, DocumentCreation),
         ("luna-formularze", txt::FORM_JS, APP_WORLD, DocumentReady)] {
         let s = QWebEngineScript::new(); s.setName(name); s.setSourceCode(&with_key(src)); s.setWorldId(world); s.setInjectionPoint(point); s.setRunsOnSubFrames(name == "luna-formularze"); p.scripts().insert(&s);   // pola karty często są w ramce operatora płatności
     }

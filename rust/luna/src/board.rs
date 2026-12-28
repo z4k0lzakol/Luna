@@ -3,7 +3,7 @@
 use crate::{pages::open_file, prelude::*, shelf::{Item, Kind, cut_line, fetch_image, from_mime, new_item, shelf_items}};
 use luna_ui::btn;
 
-unsafe extern "C" { fn l_thumb(_: *const u8, _: usize, _: i32, _: i32, _: f64) -> P; fn l_image_size(_: *const u8, _: usize) -> i64; fn l_text_height(_: *const u8, _: usize, _: i32, _: i32, _: i32) -> i32; fn l_clip(_: P, _: f64, _: f64, _: f64, _: f64); fn l_copy_mime(_: P); fn l_pixmap_save(_: P, _: *const u8, _: usize) -> i32; }
+unsafe extern "C" { fn l_thumb(_: *const u8, _: usize, _: i32, _: i32, _: f64) -> P; fn l_image_size(_: *const u8, _: usize) -> i64; fn l_text_height(_: *const u8, _: usize, _: i32, _: i32, _: i32) -> i32; fn l_clip(_: P, _: f64, _: f64, _: f64, _: f64); fn l_copy_mime(_: P); }
 const COLORS: [(&str, &str, &str, &str); 5] = [("", "Ciemna", "#1d1d20", "#e6e6ea"), ("sand", "Piaskowa", "#e9dfc6", "#2a2418"), ("blue", "Niebieska", "#22344a", "#dbe7f4"), ("green", "Zielona", "#25382c", "#dcefe1"), ("rose", "Różowa", "#47282f", "#f6dee3")];
 const MAX: usize = 400; const PAD: f64 = 14.0;
 
@@ -133,7 +133,7 @@ impl Board {
     }
     fn paint(&self) {
         let p = Pt::aa(&self.sky); let (w, h) = (self.sky.width() as f64, self.sky.height() as f64); let over = self.over.get(); p.setPen_Pen(&pen(&col(if over { "#efe9d8" } else { "#26262a" }), if over { 1.8 } else { 1.0 })); p.brush("#0d0d0f"); p.drawRoundedRect(&rf(1.0, 1.0, w - 2.0, h - 2.0), 14.0, 14.0); unsafe { l_clip(p.0.0, 2.0, 2.0, w - 4.0, h - 4.0) };
-        let font = |px: i64, wt: i64| { let f = QFont::new_s("Inter, Segoe UI, Noto Sans"); f.setPixelSize(px); f.setWeight(wt); p.setFont(&f); }; let (see, clips) = page(|p| (p.see, p.clips.clone())); let step = 28.0 * see.2 * if see.2 < 0.6 { 2.0 } else { 1.0 }; p.no_pen(); p.brush("#1c1c20"); let mut y = see.1.rem_euclid(step); while y < h { let mut x = see.0.rem_euclid(step); while x < w { p.drawRect(&rf(x, y, 1.5, 1.5)); x += step; } y += step; }
+        let font = |px: i64, wt: i64| { let f = sans_font(); f.setPixelSize(px); f.setWeight(wt); p.setFont(&f); }; let (see, clips) = page(|p| (p.see, p.clips.clone())); let step = 28.0 * see.2 * if see.2 < 0.6 { 2.0 } else { 1.0 }; p.no_pen(); p.brush("#1c1c20"); let mut y = see.1.rem_euclid(step); while y < h { let mut x = see.0.rem_euclid(step); while x < w { p.drawRect(&rf(x, y, 1.5, 1.5)); x += step; } y += step; }
         if clips.is_empty() { font(17, 600); p.pen("#d8d8dc"); p.drawText_RectF_i_s(&rf(40.0, h / 2.0 - 40.0, w - 80.0, 26.0), 0x84, "Przeciągnij tu obraz, cytat albo link"); font(14, 400); p.pen("#8a8a90"); p.drawText_RectF_i_s(&rf(40.0, h / 2.0 - 8.0, w - 80.0, 48.0), 0x84 | 0x1000, "Możesz też kliknąć coś na stronie prawym przyciskiem i wybrać „Przypnij na Tablicę”. Dwuklik w pustym miejscu dodaje notatkę."); return; }
         let ratio = dpr(&self.sky); p.translate_f_f(see.0, see.1); p.scale(see.2, see.2); let (vx, vy) = ((-see.0 / see.2, -see.1 / see.2), ((w - see.0) / see.2, (h - see.1) / see.2));
         for c in &clips {
@@ -164,7 +164,6 @@ impl Browser {
     pub fn board_text(&self, t: &str) { let (u, n) = self.page_source(); self.pinned(add(new_item(Kind::Text, t, &n, &u, ""), false, None)); }
     pub fn board_link(&self, url: &str, title: &str) { let (u, _) = self.page_source(); self.pinned(add(new_item(Kind::Link, url, title, &u, ""), false, None)); }
     pub fn board_image(&self, src: &str) { let (u, n) = self.page_source(); let me = self.weak(); fetch_image(self, src, &u, &n, &dir(), Rc::new(move |i| { let i = add(i, false, None); if let Some(b) = me.up() { b.pinned(i); } })); }
-    pub fn board_pixmap(&self, pm: &QPixmap) { let _ = std::fs::create_dir_all(dir()); let n = format!("obraz-{}.png", (now() * 1000.0) as i64); let p = dir().join(&n).to_string_lossy().into_owned(); if unsafe { l_pixmap_save(pm.0, p.as_ptr(), p.len()) } != 0 { let (u, t) = self.page_source(); self.pinned(add(new_item(Kind::Image, "", &t, &u, &n), false, None)); } }
 }
 #[doc(hidden)] pub fn test_board() -> Vec<String> { page(|p| p.clips.iter().map(|c| format!("{:?}{} „{}” z {} plik {} {}x{}", c.it.kind, if c.note { " notatka" } else { "" }, cut(&c.it.text, 30), host_of(&c.it.from), !c.it.file.is_empty() && Path::new(&path(&c.it)).exists(), c.w as i64, c.h as i64)).collect()) }
 #[doc(hidden)] pub fn test_note(t: &str, color: &str) { let i = add(new_item(Kind::Text, t, "", "", ""), true, None); if let Some(i) = i { page(|p| if let Some(c) = p.clips.iter_mut().find(|c| c.it.id == i) { c.color = color.into(); }); save(); } }

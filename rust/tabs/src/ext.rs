@@ -35,7 +35,7 @@ pub(crate) fn no_brush(p: &QPainter) { p.setBrush_BrushStyle(Qt::BrushStyle::NoB
     unsafe extern "C" {
         fn t_send(_: P, _: P); fn t_flush(); fn t_count(_: P) -> i32; fn t_close_button(_: P, _: i32) -> P; fn t_enter(_: i32, _: i32) -> P; fn t_leave_drag() -> P;
         fn t_drag(_: P, _: i32, _: i32, _: i32, _: *const u8, _: usize, _: *const u8, _: usize, _: *mut i32); fn t_group(_: P, _: i32, _: i32); fn t_tool_button(_: P, _: i32) -> P;
-        fn t_visual(_: P, _: P) -> P; fn t_scroll_y(_: P) -> i32; fn t_history(_: P, _: i32) -> i32; fn t_lifecycle(_: P) -> i32; fn t_actions(_: P) -> P; fn t_trigger(_: P, _: i32); fn t_popup_menu() -> P;
+        fn t_visual(_: P, _: P) -> P; fn t_lifecycle(_: P) -> i32; fn t_actions(_: P) -> P; fn t_trigger(_: P, _: i32);
         fn t_handle(_: P, _: i32) -> P; fn t_tree(_: P) -> P; fn t_tree_info(_: P) -> P; fn t_setup(); fn t_props(_: P) -> P; fn t_item_clicked(_: P, _: i32); 
     }
     pub fn send(o: &QObject, e: P) { if alive(o.0) { unsafe { t_send(o.0, e) } } }
@@ -49,8 +49,6 @@ pub(crate) fn no_brush(p: &QPainter) { p.setBrush_BrushStyle(Qt::BrushStyle::NoB
     pub fn menu_at(w: &QWidget, x: i64, y: i64) { unsafe { t_group(w.0, x as i32, y as i32) } }
     pub fn tool_buttons(w: &QWidget) -> Vec<QToolButton> { (0..).map(|i| QToolButton(unsafe { t_tool_button(w.0, i) })).take_while(|b| !b.is_null()).collect() }
     pub fn tree_rect(t: &QTreeWidget, i: &QTreeWidgetItem) -> QRect { QRect(unsafe { t_visual(t.0, i.0) }) }
-    pub fn scroll_y(p: &QWebEnginePage) -> i64 { unsafe { t_scroll_y(p.0) as i64 } }
-    pub fn history_back(p: &QWebEnginePage) -> i64 { unsafe { t_history(p.0, 1) as i64 } }
     /// 0 – aktywna, 1 – wstrzymana, 2 – uśpiona
     pub fn lifecycle(p: &QWebEnginePage) -> i64 { unsafe { t_lifecycle(p.0) as i64 } }
     /// „tekst|-1” / „tekst|1” kolejnych pozycji menu.
@@ -66,5 +64,4 @@ pub(crate) fn no_brush(p: &QPainter) { p.setBrush_BrushStyle(Qt::BrushStyle::NoB
     pub fn item_clicked(l: &QListWidget, i: i64) { unsafe { t_item_clicked(l.0, i as i32) } }
     /// (ukryty, lewy margines, kształt kursora, podpowiedź)
     pub fn props(w: &QWidget) -> (bool, i64, i64, String) { let s = take_str(unsafe { t_props(w.0) }); let v: Vec<&str> = s.splitn(4, '|').collect(); (v[0] == "1", v[1].parse().unwrap_or(-1), v[2].parse().unwrap_or(-1), v[3].into()) }
-    pub fn popup_menu() -> QMenu { QMenu(unsafe { t_popup_menu() }) }
 }

@@ -248,8 +248,6 @@ impl Tab {
         let us: Vec<String> = self.views().iter().map(|v| v.url()).filter(|u| !u.is_empty() && u != "about:blank").collect(); let Some(first) = us.first() else { return Default::default() };
         let ps = self.split().filter(|_| us.len() > 1).map(|s| dict! {"url" => us[1].clone(), "more" => us[2..].to_vec(), "v" => s.orientation() == Orientation::Vertical}); (first.clone(), ps)
     }
-    /// Do zapisu sesji: adresy pozostałych stron podziału i układ (pionowy?).
-    pub fn split_state(&self) -> Option<Dict> { self.saved().1 }
     /// Odtwarza zapisany podział ekranu na karcie z wczytaną główną stroną.
     pub fn apply_split(&self, ps: &V) {
         let url = ps.get("url").s(); if url.is_empty() { return; }

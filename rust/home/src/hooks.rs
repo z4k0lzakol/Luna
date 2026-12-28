@@ -32,6 +32,8 @@ pub trait HomeBrowser {
     fn private(&self) -> bool;
     /// Wspólne okienko podpowiedzi tego okna (pole `_suggest`): trzymaj w oknie `SuggestSlot::default()`.
     fn suggest(&self) -> &SuggestSlot;
+    /// Zaczęło się pisanie zapytania: okno może z góry połączyć się z wyszukiwarką.
+    fn connect_early(&self) {}
     /// Pasek adresu (`address`).
     fn address(&self) -> QLineEdit;
 

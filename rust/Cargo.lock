@@ -996,7 +996,7 @@ checksum = "47d9d19d1d6efa0109d2f65ff4c85cddd50bd572e5a00127ab10987290bcefae"
 
 [[package]]
 name = "luna"
-version = "1.1.4"
+version = "1.1.5"
 dependencies = [
  "luna-adblock",
  "luna-base",
@@ -1072,7 +1072,6 @@ dependencies = [
  "luna-secure",
  "luna-ui",
  "regex",
- "unicode-normalization",
  "windows",
 ]
 
@@ -1084,7 +1083,6 @@ dependencies = [
  "luna-budowa",
  "luna-core",
  "luna-ui",
- "unicode-normalization",
 ]
 
 [[package]]
@@ -1148,7 +1146,6 @@ dependencies = [
  "luna-ui",
  "regex",
  "ring",
- "serde_json",
 ]
 
 [[package]]

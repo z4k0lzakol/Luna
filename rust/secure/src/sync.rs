@@ -179,8 +179,6 @@ pub fn link_feature(settings: &Dict, key: &str) -> bool {
 }
 /// Nazwy włączonych funkcji (`Handler::features`).
 pub fn link_features(settings: &Dict) -> Vec<String> { txt::LINK_FEATS().l().iter().map(|f| f.at(0).s()).filter(|k| link_feature(settings, k)).collect() }
-/// `LinkManager.allowed` – `on`: główny przełącznik. Komputer prosi telefon o zgodę, nie odwrotnie.
-pub fn link_allowed(settings: &Dict, on: bool, feature: &str) -> bool { on && feature != "approve" && link_feature(settings, feature) }
 /// (kolekcje, hasła) do synchronizacji w sieci – według przełączników.
 pub fn link_sync_parts(settings: &Dict) -> (&'static [&'static str], bool) { if link_feature(settings, "sync") { (&LINK_COLS, link_feature(settings, "passwords")) } else { (&[], false) } }
 /// Domyślna nazwa tego komputera w sieci.

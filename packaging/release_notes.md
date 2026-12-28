@@ -1,22 +1,16 @@
-## Co nowego w 1.1.4
+## Co nowego w 1.1.5
 
-**LunaAI na Twoim własnym kluczu, pięć nowych funkcji i przewodnik po całej Lunie.** Motyw, karty, hasła i dotychczasowe opcje zostają.
+**Szybszy start, szybsze wyszukiwanie i strony, których nie zatrzymują reklamy.** Wygląd, funkcje i ustawienia zostają bez zmian.
 
-- **Twoja noc** – wpisz datę, a zobaczysz Księżyc z tamtej nocy. Zapiszesz go jako plakat albo ustawisz na ekranie głównym (menu Luny → Więcej Twoich rzeczy).
-- **Kurtyna** – gdy udostępniasz ekran, Luna chowa pozostałe karty, powiadomienia, panele i podpowiedzi z historii. Przy osobnych programach, np. Zoomie, włączysz ją skrótem `Ctrl+Alt+K`.
-- **Żywe kafelki** – kawałek dowolnej strony na ekranie głównym: wynik, tabela, kurs albo odjazdy. Odświeża się sam, ale tylko wtedy, gdy go widać (prawy przycisk na stronie → Przypnij kawałek do ekranu głównego).
-- **Ciasteczka bez pytania** – Luna sama odmawia zgody na reklamy i śledzenie. Nigdy nie klika zgody za Ciebie, a nierozpoznane okienko zostawia bez zmian.
-- **Szukanie w treści stron** (domyślnie wyłączone) – znajdziesz przeczytaną stronę po kilku słowach z jej tekstu. Tekst zostaje na Twoim urządzeniu, a na komputerze jest zaszyfrowany. Włączysz je w Ustawienia → Wyszukiwanie.
-- **LunaAI** (domyślnie ukryta) – wbudowany asystent, który łączy się prosto z wybranym dostawcą: OpenAI, Anthropic, Google Gemini, DeepSeek, Inferaft, modelem na Twoim komputerze albo innym adresem. Za rozmowy płacisz dostawcy. Jeśli na to pozwolisz, pogrupuje karty albo znajdzie stronę. Włączysz ją w Ustawienia → Asystent AI.
-- **Panel asystentów i komunikatorów** ma nowy, prostszy wygląd, a kolejność asystentów ustawisz po swojemu.
-- **Wyszukiwanie** jest szybsze, wybacza drobne literówki i działa także bez sieci.
-- **Poprawki:** strony bez własnego tła są białe, jak w innych przeglądarkach, a „Zrzut całej strony” działa przy każdym skalowaniu ekranu.
+- **Szybszy start** – okno Luny pokazuje się o około jedną trzecią szybciej.
+- **Szybsze wyszukiwanie** – gdy zaczynasz pisać, Luna z góry łączy się z Twoją wyszukiwarką, więc wyniki otwierają się prędzej. W kartach prywatnych i przy wyłączonych „Podpowiedziach z sieci” tego nie robi.
+- **Płynniejsze strony** – reklamy i odtwarzacze z innych witryn działają w osobnych procesach. Zawieszona reklama nie zatrzymuje już strony, na której jest.
+- **Bezpieczniej** – ten sam podział oddziela dane strony od wstawionych w nią obcych ramek. Strony nie widzą też wewnętrznego klucza, którym Luna oznacza własne wiadomości.
+- **Lżejszy kod** – usunięte nieużywane fragmenty i biblioteki.
 
-**Android:** te same nowe funkcje i nowy panel. Komunikaty pokazują się nad dolnym paskiem i same znikają. Kurtyna na telefonie chowa tylko rzeczy w Lunie.
+Oddzielone ramki potrzebują trochę więcej pamięci: w pomiarze z pięcioma dużymi stronami było to około 90 MB.
 
-**Przewodnik po Lunie** – [wszystkie funkcje, ustawienia i skróty](https://z4k0lzakol.github.io/Luna/przewodnik.html) z przykładami. W polu „Coś nie działa?” wpiszesz problem własnymi słowami i dostaniesz poradę.
-
-Co trafia do sieci i jak to wyłączyć, opisuje [polityka prywatności](https://z4k0lzakol.github.io/Luna/privacy.html). W tym wydaniu doszły do niej LunaAI, żywe kafelki i szukanie w treści stron.
+**Android:** działa tak samo jak 1.1.4, zmienia się tylko numer wersji.
 
 Na Linuksie i macOS nowa wersja przeszła testy automatyczne, ale nie była jeszcze używana na co dzień. Jeśli coś nie działa, użyj „Zgłoś problem” w menu Pomoc i skróty.
 

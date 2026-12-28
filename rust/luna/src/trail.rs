@@ -65,7 +65,7 @@ impl TrailDialog {
     fn at(&self, x: f64, y: f64) -> i64 { let o = self.off.get(); self.spots().0.into_iter().map(|(i, a, b)| (i, (a + o.0 - x).hypot(b + o.1 - y), (a + o.0 - x).abs() < 70.0 && (12.0..34.0).contains(&(y - b - o.1)))).filter(|s| s.1 < 20.0 || s.2).min_by(|a, b| a.1.total_cmp(&b.1)).map_or(0, |s| s.0) }
     fn paint(&self) {
         let p = Pt::aa(&self.sky); let (w, h) = (self.sky.width() as f64, self.sky.height() as f64); p.no_pen(); p.setBrush(&brush("#0a0a0b")); p.drawRoundedRect(&rf(0.0, 0.0, w, h), 14.0, 14.0); for d in &self.dust { p.setBrush(&QBrush::new_Color(&rgba(255, 255, 255, d.3))); p.drawEllipse_PointF_f_f(&pf(d.0 * w, d.1 * h), d.2, d.2); }
-        let font = |px: i64, wt: i64| { let f = QFont::new_s("Inter, Segoe UI, Noto Sans"); f.setPixelSize(px); f.setWeight(wt); p.setFont(&f); }; let (l, ..) = self.spots();
+        let font = |px: i64, wt: i64| { let f = sans_font(); f.setPixelSize(px); f.setWeight(wt); p.setFont(&f); }; let (l, ..) = self.spots();
         if l.is_empty() { font(15, 400); p.pen("#9a9aa0"); p.drawText_RectF_i_s(&rf(40.0, 0.0, w - 80.0, h), 0x84 | 0x1000, "Szlak zaczyna się od pierwszej strony, którą otworzysz. Potem każdy kliknięty link dorysuje kolejną gwiazdę."); return; }
         let here = self.here(); let way = trail(|t| t.path(here)); let o = self.off.get(); let at = |i: i64| l.iter().find(|s| s.0 == i).map(|s| (s.1 + o.0, s.2 + o.1)); let stars: Vec<Star> = trail(|t| l.iter().filter_map(|s| t.get(s.0).cloned()).collect());
         for s in &stars { if let (Some(a), Some(b)) = (at(s.from), at(s.id)) { let on = way.contains(&s.id); p.setPen_Pen(&round_pen(&if on { rgba(239, 233, 216, 190) } else { rgba(255, 255, 255, 52) }, if on { 1.8 } else { 1.1 })); p.polyline(&[a, b]); } }

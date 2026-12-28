@@ -74,12 +74,9 @@ E void t_drag(void* o, int type, int x, int y, const char* mime, size_t mn, cons
 E void t_group(void* w, int x, int y) { emit ((QWidget*)w)->customContextMenuRequested(QPoint(x, y)); }
 E void* t_tool_button(void* w, int i) { return reg(((QWidget*)w)->findChildren<QToolButton*>().value(i)); }
 E void* t_visual(void* tree, void* item) { return new QRect(((QTreeWidget*)tree)->visualItemRect((QTreeWidgetItem*)item)); }
-E int t_scroll_y(void* page) { return (int)((QWebEnginePage*)page)->scrollPosition().y(); }
-E int t_history(void* page, int back) { auto* h = ((QWebEnginePage*)page)->history(); return back ? h->backItems(99).size() : h->currentItemIndex(); }
 E int t_lifecycle(void* page) { return (int)((QWebEnginePage*)page)->lifecycleState(); }
 E void* t_actions(void* menu) { QStringList l; for (auto* a : ((QMenu*)menu)->actions()) l << a->text() + "|" + (a->isSeparator() ? "-" : "") + (a->isEnabled() ? "1" : "0"); return new QString(l.join("\n")); }
 E void t_trigger(void* menu, int i) { auto* a = ((QMenu*)menu)->actions().value(i); if (a) a->trigger(); }
-E void* t_popup_menu() { return reg(QApplication::activePopupWidget()); }
 E void* t_handle(void* s, int i) { return reg(((QSplitter*)s)->handle(i)); }
 E void* t_tree(void* t) { auto* w = (QTreeWidget*)t; auto* l = new QList<void*>; for (int i = 0; i < w->topLevelItemCount(); i++) { auto* x = w->topLevelItem(i); l->append(x); for (int j = 0; j < x->childCount(); j++) l->append(x->child(j)); } return l; }
 E void* t_tree_info(void* i) { auto* x = (QTreeWidgetItem*)i; return new QString((x->isExpanded() ? "1|" : "0|") + x->toolTip(0)); }

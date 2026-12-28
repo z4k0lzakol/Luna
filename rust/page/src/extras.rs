@@ -100,6 +100,7 @@ const SHARE_JS: &str = r#"(function(){var m=window.MediaDevices&&MediaDevices.pr
 function say(n){D.dispatchEvent(new C('%E%s',{detail:n}))}function chk(){L.forEach(function(x){if(x.readyState!=='live')L.delete(x)});if(!L.size){if(t){X(t);t=0}say(0)}}
 m.getDisplayMedia=new Proxy(m.getDisplayMedia,{apply:function(f,s,a){var r=Reflect.apply(f,s,a);r.then(function(st){st.getVideoTracks().forEach(function(x){L.add(x);x.addEventListener('ended',chk)});say(1);if(!t)t=I(chk,700)},function(){if(!L.size)say(0)});return r}})})();"#;
 const SHARE_IN_JS: &str = r#"(function(){var o=0;function s(v){o=v;console.log('%K%x:'+JSON.stringify({k:'share',on:v}))}document.addEventListener('%E%s',function(e){s(e.detail?1:0)});addEventListener('pagehide',function(){if(o)s(0)})})();"#;
+const DDG_IN_JS: &str = r#"/(^|\.)duckduckgo\.com$/.test(location.hostname)&&document.addEventListener('%E%d',function(e){typeof e.detail==='string'&&console.log('%K%ddg:'+e.detail)})"#;
 static EVENT: LazyLock<String> = LazyLock::new(|| format!("e{}", random::<8>().iter().map(|b| format!("{b:02x}")).collect::<String>()));
 
 fn put(p: &QWebEngineProfile, name: &str, src: &str, world: i64, point: i64, sub: bool, on: bool) {
@@ -112,7 +113,7 @@ fn scripts(p: &QWebEngineProfile, map: bool, call: bool, night: bool) {
     if night { put(p, NIGHT, &night_src(on.night), APP_WORLD, DocumentCreation, false, on.night > 0.0); }
 }
 /// Skrypty nowego profilu zgodnie z przełącznikami.
-pub(crate) fn extra_scripts(p: &QWebEngineProfile) { put(p, PAPER, PAPER_JS, APP_WORLD, DocumentReady, false, true); scripts(p, true, true, true); share_scripts(p); consent_script(p); }
+pub(crate) fn extra_scripts(p: &QWebEngineProfile) { put(p, PAPER, PAPER_JS, APP_WORLD, DocumentReady, false, true); scripts(p, true, true, true); share_scripts(p); consent_script(p); put(p, "luna-ddg", luna_base::txt::DDG_JS, MAIN_WORLD, DocumentCreation, false, true); put(p, "luna-ddg2", DDG_IN_JS, APP_WORLD, DocumentCreation, false, true); }
 fn night_src(k: f64) -> String { NIGHT_JS.replace("%V%", &format!("{k:.3}")) }
 fn each(src: &str) { for p in luna_pages() { p.w.runJavaScript_s_i(src, APP_WORLD); } }
 

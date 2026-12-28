@@ -14,7 +14,7 @@ fn run() -> i32 {
     let w = open_main(); if !smoke() { lock_at_start(); } let list: luna_base::Windows = Rc::new(|| windows().into_iter().map(|b| Rc::new(b) as Rc<dyn LunaWindow>).collect()); let _srv = listen_for_instances(&app, list.clone());
     for u in urls { w.later(300, move |b| b.open_url_new_tab(&u, "")); }   // link, którym uruchomiono Lunę (np. z innego programu)
     if !cmd.is_empty() { w.later(400, move |b| { run_instance_cmd(Rc::new(b.clone()), cmd, &list); }); }   // start z listy skoków, gdy Luna nie działała
-    if smoke() { single_shot(12000, smoke_done); } drop(w); QApplication::exec() as i32
+    single_shot(1500, luna_ui::read_fonts_later); if smoke() { single_shot(12000, smoke_done); } drop(w); QApplication::exec() as i32
 }
 /// Główne okno; wołane też przez testy.
 pub fn open_main() -> Browser { let w = Browser::new(None, false); crate::hooks::install_downloads(); w.w.setAttribute_WidgetAttribute_b(Qt::WidgetAttribute::WA_DeleteOnClose, true); w.w.show(); w }

@@ -80,8 +80,6 @@ impl FluidAnimation {
     pub fn easing(&self) -> i64 { self.curve.borrow().type_() }
     pub fn set_start(&self, v: impl Into<Num>) { self.a.set(v.into()); }
     pub fn set_end(&self, v: impl Into<Num>) { self.b.set(v.into()); }
-    pub fn start_value(&self) -> Num { self.a.get() }
-    pub fn end_value(&self) -> Num { self.b.get() }
     pub fn running(&self) -> bool { self.beat.active() }
     pub fn start(&self) {
         if !feature_on("animations") { self.apply(1.0); self.finished.emit(()); return; }   // animacje wyłączone – od razu wartość końcowa

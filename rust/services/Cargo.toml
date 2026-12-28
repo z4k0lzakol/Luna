@@ -12,7 +12,6 @@ luna-secure = { path = "../secure" }
 luna-ui = { path = "../ui" }
 regex = "1"
 ring = "0.17"
-serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 [build-dependencies]

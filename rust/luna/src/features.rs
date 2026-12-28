@@ -214,11 +214,6 @@ impl Browser {
         let g = self.cur().filter(|c| *c.container.borrow() == container).map(|c| c.group.borrow().clone()).unwrap_or_default();   // link z karty w grupie trafia do tej samej grupy
         let from = self.cur().filter(|c| !c.on_home()); let t = self.new_tab(NewTab { container: container.into(), group: g, activate: true, ..NewTab::default() }); self.trail_from(&t, from.as_ref()); t.go(url);
     }
-    /// Panele z widgetami: „on” – także na stronach, „auto” – tylko na ekranie głównym, „off” – bez paneli.
-    pub fn sidebar_mode(&self) -> &'static str { if !(self.feature("left") || self.feature("right")) { "off" } else if self.feature("everywhere") { "on" } else { "auto" } }
-    pub fn set_sidebar_mode(&self, mode: &str) {
-        let f = self.store.settings.sub("features"); f.set("left", mode != "off"); f.set("right", mode != "off"); f.set("everywhere", mode == "on"); self.store.save_settings(); self.store.features_changed.emit(()); self.store.layout_changed.emit(());
-    }
     pub fn apply_dark(&self) { set_dark(self.feature("dark_pages"), &self.store.settings.get("dark_except").l().strs()); self.later(300, |b| b.update_page_bg()); }
     pub fn set_dark_except(&self, dom: &str, on: bool) {
         let mut l = self.store.settings.get("dark_except").l().strs(); l.retain(|d| d != dom); if on { l.push(dom.into()); } self.store.settings.set("dark_except", l); self.store.save_soon(); for w in windows() { w.apply_dark(); }

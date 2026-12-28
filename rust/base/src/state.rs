@@ -53,7 +53,8 @@ pub fn prepare_process() {
     if std::env::var_os("QTWEBENGINE_DICTIONARIES_PATH").is_none() { set_env("QTWEBENGINE_DICTIONARIES_PATH", &dict_dir().to_string_lossy()); }
     // rasteryzacja stron na GPU i przesyłanie bez kopiowania – płynniejsze przewijanie i animacje (można nadpisać zmienną)
     // --process-per-site: karty tej samej witryny dzielą jeden proces strony – wyraźnie mniej RAM przy wielu kartach
-    if std::env::var_os("QTWEBENGINE_CHROMIUM_FLAGS").is_none() { set_env("QTWEBENGINE_CHROMIUM_FLAGS", "--enable-gpu-rasterization --enable-zero-copy --process-per-site --enable-quic"); }
+    // --site-per-process: ramka z obcej witryny (reklama, odtwarzacz) ma osobny proces: nie zatrzymuje strony i nie dzieli z nią pamięci. Qt samo tego nie włącza
+    if std::env::var_os("QTWEBENGINE_CHROMIUM_FLAGS").is_none() { set_env("QTWEBENGINE_CHROMIUM_FLAGS", "--enable-gpu-rasterization --enable-zero-copy --process-per-site --site-per-process --enable-quic"); }
     crate::set_process_app_id();
 }
 /// Przenosi dane z poprzednich nazw programu (Lekka przeglądarka, Lumen) do Luna.

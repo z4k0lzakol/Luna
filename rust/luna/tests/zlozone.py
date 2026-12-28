@@ -8,7 +8,7 @@ from pathlib import Path
 TU = Path(__file__).resolve().parent; sys.path.insert(0, str(TU)); import serwer
 CEL = Path(os.environ["CARGO_TARGET_DIR"]) / "debug"; SRC = {"rs": [str(CEL / "examples/okno.exe")], "py": [sys.executable, str(TU / "okno.py")]}; WERSJE = os.environ.get("WERSJE", "rs").split(",")
 ENV = {"QT_QPA_PLATFORM": "offscreen", "QT_QPA_FONTDIR": "C:/Windows/Fonts", "LUNA_NO_SOUND": "1", "LUNA_NO_WELCOME": "1", "PYTHONIOENCODING": "utf-8"}
-FLAGI = '--disable-gpu --log-level=3 --mute-audio --process-per-site --host-resolver-rules="MAP * ~NOTFOUND , EXCLUDE *.localhost , EXCLUDE 127.0.0.1"'; ENV["QTWEBENGINE_CHROMIUM_FLAGS"] = ENV["LUNA_TEST_FLAGS"] = FLAGI
+FLAGI = '--disable-gpu --log-level=3 --mute-audio --process-per-site ' + ('' if os.environ.get('BEZ_IZOLACJI') else '--site-per-process ') + '--host-resolver-rules="MAP * ~NOTFOUND , EXCLUDE *.localhost , EXCLUDE 127.0.0.1"'; ENV["QTWEBENGINE_CHROMIUM_FLAGS"] = ENV["LUNA_TEST_FLAGS"] = FLAGI
 UST = {"tour_seen": True, "onboarded": True, "default_asked": True, "install_never": True, "last_ver": "1.0.20", "features": {"updates": False, "auto_update": False, "spellcheck": False, "suggest_net": False, "ui_sounds": False, "translate_offer": False, "adblock": False}}
 ILE = [0, 0]; ILE_TYPOW = 24
 
@@ -47,6 +47,10 @@ class Strony(serwer.H):
                 if "brak" in q: self.close_connection = True
             elif u.path == "/pola":
                 self.out(f"<!doctype html><meta charset=utf-8><title>{q.get('t', 'Pola')}</title><style>body{{margin:0;background:#222}}form{{padding:10px}}input,button{{display:block;width:300px;height:30px;margin:6px 0;box-sizing:border-box}}</style><form method=post action=/przyjmij>{FORM[q['f']]}<button id=ok>Wyślij</button></form>".encode())
+            elif u.path == "/ramka":   # formularz w ramce z obcej witryny; ramka mówi stronie, co ma w polach
+                self.out(f"<!doctype html><meta charset=utf-8><title>Ramka</title><style>body{{margin:0;background:#222}}iframe{{border:0;width:520px;height:420px;display:block}}</style><iframe src='http://b.localhost:{PORT}/wramce?f={q['f']}'></iframe><script>window.W=null;window.M=0;let o=performance.now();setInterval(()=>{{const n=performance.now();window.M=Math.max(window.M,n-o);o=n}},10);addEventListener('message',e=>{{if(Array.isArray(e.data))window.W=e.data;else window.F=e.data}})</script>".encode())
+            elif u.path == "/wramce":
+                self.out(f"<!doctype html><meta charset=utf-8><title>W ramce</title><style>body{{margin:0;background:#333}}form{{padding:10px}}input,button,a{{display:block;width:300px;height:30px;margin:6px 0;box-sizing:border-box}}</style><form method=post action=/przyjmij>{FORM[q['f']]}<button>Wyślij</button></form><a href='/s?t=Z+ramki' target=_blank style='position:absolute;left:10px;top:300px'>nowa karta</a><script>setInterval(()=>{{parent.postMessage([...document.querySelectorAll('input')].map(x=>x.value),'*');parent.postMessage({{pole:(document.activeElement||{{}}).name||'',ma:document.hasFocus()}},'*')}},60);addEventListener('message',e=>{{if(e.data==='licz'){{const t=performance.now();while(performance.now()-t<1200);}}}})</script>".encode())
             elif u.path == "/okienka":
                 self.out(f"<!doctype html><title>{q['co']}</title><body style='background:#222'><script>window.N=0;setTimeout(()=>{{{OKIENKA[q['co']]}}},300)</script>".encode())
             else: super().do_GET()
@@ -346,6 +350,31 @@ def formularze(z):
         for k in wyn["py"]: ok(wyn["py"].get(k) == wyn["rs"].get(k), f"{k} inaczej niż w oryginale", f"\n     py {str(wyn['py'].get(k))[:500]}\n     rs {str(wyn['rs'].get(k))[:500]}")
 
 
+def ramki(z):
+    """Ramka z obcej witryny ma własny proces: jej skrypt nie zatrzymuje strony, a pisanie, hasła, karty i linki w ramce działają jak dotąd."""
+    A = lambda f: f"http://a.localhost:{PORT}/ramka?f={f}"; KARTA = "4242424242424242"
+    d = T / "ramki"; l = Luna("rs", d, {"look_film": True, "toolbar_pins": ["home", "key", "gear"]}); w = {}; Strony.dane.clear(); l.krok("nowa", S("Baza"), {}); l.gotowe(); W = lambda: l.js("window.W")
+    def otworz(f): l.adres(A(f)); az(lambda: W() is not None, 8); time.sleep(0.4)
+    def wejdz():   # osobny proces ramki przejmuje klawiaturę chwilę po kliknięciu
+        for _ in range(4):
+            l("klik", 100, 30)
+            if az(lambda: (l.js("window.F") or {}).get("pole") and l.js("window.F")["ma"], 1.5): time.sleep(0.15); return
+        ok(False, "kliknięcie nie wchodzi w pole ramki")
+    otworz("login"); wejdz(); l("pisz", "ala\tZaq1!xsw2"); r = az(lambda: (W() or ["", ""])[1] and W(), 4) or W(); w["pisanie"] = r; ok(r == ["ala", "Zaq1!xsw2"], "pisanie w ramce", r)
+    l("pisz", "\n"); time.sleep(1.2); w["pytanie"] = l.pasek(); w["wysłane"] = list(Strony.dane); l.pasek() and l.krok("guzik", "Zapisz"); time.sleep(0.4); w["sejf"] = [x.get("site") or x.get("host") or x.get("url") for x in l("sejf")["logins"]]
+    otworz("karta"); wejdz(); l("pisz", "\t".join(["Ala Testowa", KARTA, "1230", "123"])); time.sleep(0.5); w["karta"] = W(); l("pisz", "\n"); time.sleep(1.2); w["pytanie o kartę"] = l.pasek(); l.pasek() and l.krok("guzik", "Zapisz"); time.sleep(0.4); w["karty"] = len(l("sejf").get("cards") or [])
+    otworz("login"); time.sleep(1); w["po powrocie"] = [W(), l.pasek()]; l.pasek() and l.krok("guzik", "Wypełnij"); time.sleep(0.8); w["wypełnione"] = W()
+    otworz("karta"); wejdz(); time.sleep(0.3); w["menu karta"] = str(l.krok("guzik", "Hasła", {"odp": [["wybierz", "Wypełnij kartę"]]}))[:300]; time.sleep(0.9); w["wypełniona karta"] = az(lambda: (W() or ["", ""])[1] and W(), 4) or W(); ok(w["wypełniona karta"] == ["Ala Testowa", KARTA, "12/30", ""], "karta w ramce", w["wypełniona karta"])
+    n = len(l("stan")["karty"]); l("klik", 60, 315); az(lambda: len(l("stan")["karty"]) > n, 5); l.gotowe(); w["link z ramki"] = [x[0] for x in l("stan")["karty"]][n:]; ok(w["link z ramki"] == ["Z ramki"], "link z ramki w nowej karcie", w["link z ramki"])
+    otworz("login"); l.js("window.M=0;document.querySelector('iframe').contentWindow.postMessage('licz','*');1"); time.sleep(1.9); m = l.js("window.M"); w["przerwa"] = m > 600; ok(m < 600 or os.environ.get("BEZ_IZOLACJI"), "ramka zatrzymuje stronę", m)
+    # token DuckDuckGo: strona nie widzi klucza sesji Luny, a Luna i tak go zapisuje
+    l.krok("nowa", S("Kaczka"), {}); l.gotowe()
+    l("html", "<!doctype html><title>Kaczka</title><script>window.Z=[];for(const k of ['log','info','warn','debug','error']){const o=console[k];console[k]=function(){Z.push([...arguments].join(' '));return o.apply(this,arguments)}}</script><body>x", "https://duckduckgo.com/"); time.sleep(0.8)
+    w["kaczka"] = l.js("location.hostname"); l.js("fetch('https://quack.duckduckgo.com/api/email/addresses',{method:'POST',headers:{Authorization:'Bearer probny-token-1'}}).catch(()=>0);1"); az(lambda: l("sejf").get("ddg"), 4)
+    w["token"] = l("sejf").get("ddg"); ok(w["kaczka"] != "duckduckgo.com" or w["token"] == "probny-token-1", "token DuckDuckGo w sejfie", w["token"]); w["konsola strony"] = l.js("window.Z"); ok(not any("luna" in x or "ddg" in x for x in w["konsola strony"] or []), "klucz sesji w konsoli strony", w["konsola strony"])
+    l.zamknij(); bez_awarii(l, "ramki"); WYNIKI["ramki"] = w; print(json.dumps(w, ensure_ascii=False, indent=1))
+
+
 # --- 10. połączone urządzenia: pełne okno Rust i pełne okno Pythona ---
 def lacze(z):
     """Parowanie, karty, schowek, pliki, synchronizacja danych i haseł w obie strony, zerwanie i powrót."""
@@ -410,8 +439,8 @@ def regresje(z):
         for k in wyn["py"]: ok(wyn["py"][k] == wyn["rs"][k], f"{k} inaczej niż w oryginale", f"\n     py {str(wyn['py'][k])[:500]}\n     rs {str(wyn['rs'][k])[:500]}")
 
 
-CZ = {f.__name__: f for f in (awaria, uszkodzone, blokady, sto_kart, pamiec, profile, szybkie, strona, pobieranie, formularze, lacze, regresje)}
-WSZYSTKIE = ["awaria:1", "awaria:2", "uszkodzone:1", "uszkodzone:2", "uszkodzone:3", "blokady:1", "sto_kart:1", "pamiec:1", "profile:1", "szybkie:1", "szybkie:2", "strona:1", "pobieranie:1", "formularze:1", "lacze:1", "lacze:2", "regresje:1"]
+CZ = {f.__name__: f for f in (awaria, uszkodzone, blokady, sto_kart, pamiec, profile, szybkie, strona, pobieranie, formularze, lacze, regresje, ramki)}
+WSZYSTKIE = ["awaria:1", "awaria:2", "uszkodzone:1", "uszkodzone:2", "uszkodzone:3", "blokady:1", "sto_kart:1", "pamiec:1", "profile:1", "szybkie:1", "szybkie:2", "strona:1", "pobieranie:1", "formularze:1", "lacze:1", "lacze:2", "regresje:1", "ramki:1"]
 
 
 def czesc(n, kat):

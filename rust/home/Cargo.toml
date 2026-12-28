@@ -9,6 +9,5 @@ description = "Luna: ekran główny, podpowiedzi, paleta poleceń, szukanie kart
 luna-base = { path = "../base" }
 luna-core = { path = "../core" }
 luna-ui = { path = "../ui" }
-unicode-normalization = "0.1"
 [build-dependencies]
 luna-budowa = { path = "../budowa" }

@@ -97,8 +97,6 @@ impl WidgetFrame {
     pub fn host(&self) -> Option<WidgetHost> { self.host.up() }
     /// Zachowanie widgetu (None dopiero po usunięciu ramki).
     pub fn widget(&self) -> Option<Rc<dyn Widget>> { self.imp.borrow().clone() }
-    /// Czy widget jeszcze działa (po wyłączeniu odpowiedzi z sieci trzeba pominąć).
-    pub fn is_live(&self) -> bool { self.live.get() }
     /// Opakowuje wywołanie zwrotne tak, by nie wywołać go po usunięciu widgetu.
     pub fn guard<A>(&self, f: impl Fn(A) + 'static) -> impl Fn(A) + 'static { let me = self.weak(); move |a| if me.up().is_some_and(|m| m.live.get()) { f(a) } }
     pub fn set_badge(&self, n: i64) { self.badge.setText(&n.to_string()); self.badge.setVisible(n != 0); }

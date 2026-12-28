@@ -2,7 +2,8 @@
 use crate::ext::*;
 use luna_base::{font_dir, icons_dir, txt};
 use luna_core::qt::*;
-use std::path::Path;
+use std::{cell::Cell, path::Path};
+unsafe extern "C" { fn u_fallback_fonts(); fn u_read_fonts(); }
 
 /// Ścieżka z ukośnikami `/` (jak `Path.as_posix()`), tak jak wymaga tego QSS.
 pub fn posix(p: &Path) -> String { let s = p.to_string_lossy().into_owned(); if cfg!(windows) { s.replace('\\', "/") } else { s } }
@@ -41,10 +42,21 @@ pub fn ui_images() -> Vec<(&'static str, String)> {
 }
 /// Cały styl programu ze ścieżkami obrazków.
 pub fn full_style() -> String {
-    let mut s = txt::STYLE.replace("%CHEV%", &chevron_path()); let imgs = ui_images();
+    let have = |f: &str| cfg!(windows) && font_dir().join(f).is_file(); OWN.set((have("Inter.ttf"), have("PlayfairDisplay.ttf")));   // także po pobraniu czcionek w trakcie pracy
+    let mut s = txt::STYLE.replace("%CHEV%", &chevron_path()); let imgs = ui_images(); if OWN.get().0 { s = s.replace(SANS, "\"Inter\""); } if OWN.get().1 { s = s.replace(SERIF, "\"Playfair Display\""); }
     for (tok, key) in [("%SWOFF%", "sw_off"), ("%SWON%", "sw_on"), ("%CKOFF%", "ck_off"), ("%CKON%", "ck_on")] { s = s.replace(tok, imgs.iter().find(|i| i.0 == key).map_or("", |i| &i.1)); }
     s
 }
+// Czcionki Luny: jedna nazwa, gdy plik jest na miejscu; lista zapasowych tylko bez niego (dlaczego – cpp/dodatki.cpp, u_fallback_fonts).
+const SANS: &str = r#""Inter","Segoe UI","Roboto","Noto Sans",sans-serif"#;
+const SERIF: &str = r#""Playfair Display","Playfair","Georgia","Times New Roman",serif"#;
+thread_local! { static OWN: Cell<(bool, bool)> = const { Cell::new((false, false)) }; }
+/// Czcionka napisów malowanych bez arkusza stylu.
+pub fn sans_font() -> QFont { QFont::new_s(if OWN.get().0 { "Inter" } else { "Inter, Segoe UI, Noto Sans" }) }
+/// Ozdobna czcionka nagłówków.
+pub fn serif_font() -> QFont { QFont::new_s(if OWN.get().1 { "Playfair Display" } else { "Playfair Display, Georgia, Noto Serif" }) }
+/// Po starcie: reszta czcionek systemu w osobnym wątku, żeby pierwsze emoji w tytule strony nie zatrzymało okna.
+pub fn read_fonts_later() { if cfg!(windows) { unsafe { u_read_fonts() } } }
 /// Czcionki pobrane wcześniej do ~/.luna_fonty (*.ttf, *.otf). Pobieranie: `Store.ensure_fonts`.
 pub fn load_local_fonts() {
     let Ok(d) = std::fs::read_dir(font_dir()) else { return };
@@ -53,4 +65,5 @@ pub fn load_local_fonts() {
         let n = f.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(); let n = if cfg!(windows) { n.to_lowercase() } else { n };
         if n.ends_with(".ttf") || n.ends_with(".otf") { QFontDatabase::addApplicationFont(&f.to_string_lossy()); }
     }
+    if cfg!(windows) { unsafe { u_fallback_fonts() } }
 }

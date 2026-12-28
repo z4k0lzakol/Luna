@@ -36,7 +36,7 @@ fn again(day: i64, now: i64) -> Option<i64> {
 fn light_text(day: i64, now: i64) -> String { let n = lit(day); if n < 3 { return "Tarczy prawie nie widać na niebie.".into(); } format!("{} {n}% tarczy.", if day < now { "Świeciło" } else if day == now { "Świeci" } else { "Będzie świecić" }) }
 fn poster_text(day: i64, now: i64) -> (&'static str, &'static str) { ("Taki Księżyc", if day < now { "świecił tamtej nocy" } else if day == now { "świeci tej nocy" } else { "zaświeci tamtej nocy" }) }
 
-fn font(p: &QPainter, px: f64, weight: i64) { let f = QFont::new_s("Inter, Segoe UI, Noto Sans"); f.setPixelSize(px.round().max(1.0) as i64); f.setWeight(weight); if px >= 36.0 { f.setLetterSpacing(1, -px * 0.03); } p.setFont(&f); }
+fn font(p: &QPainter, px: f64, weight: i64) { let f = sans_font(); f.setPixelSize(px.round().max(1.0) as i64); f.setWeight(weight); if px >= 36.0 { f.setLetterSpacing(1, -px * 0.03); } p.setFont(&f); }
 fn text(p: &QPainter, s: &str, r: (f64, f64, f64, f64), px: f64, wt: i64, c: &str, al: i64) { font(p, px, wt); p.setPen(&col(c)); p.drawText_RectF_i_s(&rf(r.0, r.1, r.2, r.3), al, s); }
 fn stars(p: &QPainter, w: f64, h: f64, n: usize, k: f64) {
     let mut r: u32 = 4217; let mut f = || { r = r.wrapping_mul(1103515245).wrapping_add(12345); ((r >> 16) & 0x7fff) as f64 / 32767.0 }; p.setPen_PenStyle(Qt::PenStyle::NoPen);

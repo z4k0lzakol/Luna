@@ -5,8 +5,6 @@ use luna_base::json_loads;
 use luna_core::{qt::*, *};
 use std::cell::Cell;
 
-/// Od tylu znaków tekst jest zachowywany.
-pub const DRAFT_MIN: i64 = 40;
 const NAME: &str = "luna-teksty";
 const DRAFT_JS: &str = r#"(function(){if(window.__lunaDraft||window!==window.top)return;var K="%K%draft:",MIN=40,MAX=100000,seen=new Map();
 var SKIP=/otp|one-time|jednoraz|captcha|kod.?(sms|weryf|autor)|\bpin\b|pesel|iban|passw|has[lł]o|search|szuk|query|cc-|card.?n|cvc|cvv|numer.?karty|(seed|recovery|mnemonic|private|secret|wallet).?(phrase|key)|mnemonic|klucz.?pryw|fraz[aę].?odzysk/;

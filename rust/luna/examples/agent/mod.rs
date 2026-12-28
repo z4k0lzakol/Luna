@@ -20,6 +20,7 @@ fn cmd(c: &V) -> Option<V> {
         "klik" => { let v = b.web()?; let x = v.w.focusProxy(); v.w.setFocus(); for t in ['m', 'd', 'u'] { mysz(&x, t, a.at(0).f(), a.at(1).f(), 1, 0); } V::Null }
         "licz" => { testy::flush(); dict! {"widzety" => testy::widgets() as i64, "obiekty" => okna().iter().map(|b| testy::children(&b.w) as i64).sum::<i64>() + testy::children(&QCoreApplication::instance()) as i64, "okna" => windows().len(), "karty" => b.tabs().len()}.into() }
         "plik" => std::fs::read_to_string(data_file(&s(0))).ok().and_then(|t| json_loads(&t)).unwrap_or_default(), "sejf" => vault().map(|v| V::from(v.data())).unwrap_or_default(), "sejf_plik" => Vault::new().data().into(),
+        "html" => { b.web()?.page.w.setHtml_s_Url(&s(0), &QUrl::new_s(&s(1))); V::Null }
         "zapisz" => { b.store.settings.set(&s(0), a.at(1)); b.store.save_settings(); V::Null } "kafelki" => { b.store.set_items(a.at(0).l()); b.store.save(true); V::Null } "zakladki" => { Bookmarks::set_items(a.at(0).l()); Bookmarks::save(); V::Null } "sejf_ustaw" => { let v = vault()?; v.data().set(&s(0), a.at(1)); v.save(); V::Null }
         "kontenery" => okna().iter().map(|b| b.tabs().iter().map(|t| t.container.borrow().clone()).lst()).lst().into(),
         "dane" => dict! {"kafelki" => b.store.items(), "zakladki" => Bookmarks::items(), "zakreslenia" => Highlights::data(), "czytaj" => ReadLater::get().items(), "ostatnie" => b.store.recent(), "polaczone" => lm().other_tabs().into_iter().map(|t| V::from(list![t.0, t.2])).lst()}.into(),

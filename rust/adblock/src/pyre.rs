@@ -286,6 +286,4 @@ impl PyRe {
         let a = s.is_ascii() && !s.contains('\n');
         match if a { self.ascii.get_or_init(|| self.build(true)) } else { self.general.get_or_init(|| self.build(false)) } { Eng::Fast(r) => r.is_match(s.as_bytes()), Eng::Fancy(r) => r.is_match(s).unwrap_or(false), Eng::Bad => false }
     }
-    /// Czy silnik dał się zbudować (do testów).
-    pub fn usable(&self) -> bool { !matches!(self.ascii.get_or_init(|| self.build(true)), Eng::Bad) }
 }

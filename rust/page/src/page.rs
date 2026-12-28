@@ -119,5 +119,3 @@ impl LunaPage {
         else if let Some(d) = json(body) { d.set("origin", origin_of(&self.w.url().toString())); self.pw_captured.emit(d); }
     }
 }
-/// Widok, na którym jest strona, jako widok Luny.
-pub fn view_of(page: &QWebEnginePage) -> Option<WebView> { WebView::from_qt(QWebEngineView::forPage(page).0) }

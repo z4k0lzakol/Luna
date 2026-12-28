@@ -394,5 +394,3 @@ pub fn parse_forecast(j: &V, name: &str) -> Option<Dict> {
 }
 /// Czy plik ma jedno z rozszerzeń (na Windows bez względu na wielkość liter, jak `glob`).
 pub fn has_ext(p: &Path, exts: &[&str]) -> bool { let e = p.extension().unwrap_or_default().to_string_lossy().into_owned(); exts.iter().any(|x| if cfg!(windows) { x.eq_ignore_ascii_case(&e) } else { *x == e }) }
-/// Pobrane wcześniej czcionki (przed utworzeniem okien).
-pub fn load_local_fonts() { for f in fs::read_dir(font_dir()).into_iter().flatten().flatten() { if has_ext(&f.path(), &["ttf", "otf"]) { QFontDatabase::addApplicationFont(&f.path().to_string_lossy()); } } }
