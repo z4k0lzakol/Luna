@@ -2,7 +2,7 @@
 
 **Szybszy start, szybsze wyszukiwanie i strony, których nie zatrzymują reklamy.** Wygląd, funkcje i ustawienia zostają bez zmian.
 
-- **Szybszy start** – okno Luny pokazuje się o około jedną trzecią szybciej.
+- **Szybszy start na Windowsie** – okno Luny pokazuje się o około jedną trzecią szybciej.
 - **Szybsze wyszukiwanie** – gdy zaczynasz pisać, Luna z góry łączy się z Twoją wyszukiwarką, więc wyniki otwierają się prędzej. W kartach prywatnych i przy wyłączonych „Podpowiedziach z sieci” tego nie robi.
 - **Płynniejsze strony** – reklamy i odtwarzacze z innych witryn działają w osobnych procesach. Zawieszona reklama nie zatrzymuje już strony, na której jest.
 - **Bezpieczniej** – ten sam podział oddziela dane strony od wstawionych w nią obcych ramek. Strony nie widzą też wewnętrznego klucza, którym Luna oznacza własne wiadomości.
